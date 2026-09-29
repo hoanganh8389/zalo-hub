@@ -1,0 +1,54 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "openai.chat.stream",
+  "notes": "cell -> Hub Branch 21 (01 §5.7, service-on-behalf D-L26'): OpenAI-compatible `POST bizcity/v1/ai/openai/chat/completions` with tools + stream. Auth = Bearer cell_secret + X-BizCity-On-Behalf-Of (key_id) + X-BizCity-Account (bridge account id); the cell adds X-BizCity-Cell-Id. `response.sse` lists the `data:` payloads in order (objects are JSON chunks, the string \"[DONE]\" is the terminator); the wire form is `data: <json>\\n\\n`. The sequence carries a text delta, one tool call (id + name, then arguments), finish_reason tool_calls and a final usage-only chunk (stream_options.include_usage). Consumed by @ai-sdk/openai-compatible.",
+  "request": {
+    "method": "POST",
+    "path": "/ai/openai/chat/completions",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-On-Behalf-Of": "123",
+      "X-BizCity-Account": "1711111111111",
+      "X-BizCity-Cell-Id": "zh-test-1",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "model": "openai/gpt-4o-mini",
+      "messages": [
+        { "role": "system", "content": "Bạn là tư vấn viên của shop." },
+        { "role": "user", "content": "Mấy giờ rồi?" }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_time",
+            "description": "Giờ hiện tại theo múi giờ",
+            "parameters": {
+              "type": "object",
+              "properties": { "tz": { "type": "string" } },
+              "required": ["tz"]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "stream": true,
+      "stream_options": { "include_usage": true }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "text/event-stream; charset=utf-8" },
+    "sse": [
+      { "id": "gen-1", "object": "chat.completion.chunk", "created": 1790000000, "model": "openai/gpt-4o-mini", "choices": [{ "index": 0, "delta": { "role": "assistant", "content": "" }, "finish_reason": null }] },
+      { "id": "gen-1", "object": "chat.completion.chunk", "created": 1790000000, "model": "openai/gpt-4o-mini", "choices": [{ "index": 0, "delta": { "content": "Để mình " }, "finish_reason": null }] },
+      { "id": "gen-1", "object": "chat.completion.chunk", "created": 1790000000, "model": "openai/gpt-4o-mini", "choices": [{ "index": 0, "delta": { "content": "xem giờ nhé." }, "finish_reason": null }] },
+      { "id": "gen-1", "object": "chat.completion.chunk", "created": 1790000000, "model": "openai/gpt-4o-mini", "choices": [{ "index": 0, "delta": { "tool_calls": [{ "index": 0, "id": "call_1", "type": "function", "function": { "name": "get_time", "arguments": "" } }] }, "finish_reason": null }] },
+      { "id": "gen-1", "object": "chat.completion.chunk", "created": 1790000000, "model": "openai/gpt-4o-mini", "choices": [{ "index": 0, "delta": { "tool_calls": [{ "index": 0, "function": { "arguments": "{\"tz\":\"Asia/Ho_Chi_Minh\"}" } }] }, "finish_reason": null }] },
+      { "id": "gen-1", "object": "chat.completion.chunk", "created": 1790000000, "model": "openai/gpt-4o-mini", "choices": [{ "index": 0, "delta": {}, "finish_reason": "tool_calls" }] },
+      { "id": "gen-1", "object": "chat.completion.chunk", "created": 1790000000, "model": "openai/gpt-4o-mini", "choices": [], "usage": { "prompt_tokens": 120, "completion_tokens": 18, "total_tokens": 138 } },
+      "[DONE]"
+    ]
+  }
+}

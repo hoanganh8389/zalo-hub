@@ -1,0 +1,32 @@
+{
+  "contract": "bizcity-guru-context/1.2",
+  "name": "guru-profile.v12",
+  "notes": "C-8. Profile of `bizcity-guru-context/1.2` = 1.0 profile (contracts/guru-context/guru_profile.json) + `compose.engine_rules_text` (exactly the site resolver constant ENGINE_RULES, class-guru-context-resolver.php:43) and `compose.engine_rules_version`, plus `scope.notebook_ids` (C-4). The cell puts `engine_rules_text` BEFORE the Guru instruction and then drops its own presentation rules (markdown etc.). Missing (old site) => the cell keeps its rules. A cell must accept any `bizcity-guru-context/1.x` profile.",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/guru/guru:2?key_id=123&account_id=100123",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Cell-Id": "zh-test-1" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-guru-context/1.2",
+      "guru": { "ref": "guru:2", "is_default": false, "name": "Global Memory", "version": 1790000200, "etag": "g2-5d41402abc4b" },
+      "instruction": {
+        "source": "guru",
+        "text": "Bạn là trợ lý của shop tenant.example. Xưng em, gọi khách là anh/chị.",
+        "faq": [ { "q": "Shop mở cửa mấy giờ?", "a": "Dạ 8h - 21h hằng ngày ạ." } ],
+        "version": 1790000200
+      },
+      "scope": { "knowledge": "base+notebooks", "notebook_ids": [77], "max_context_chars": 3000, "max_blocks": 5, "contact_block": "on", "history_limit": 20 },
+      "compose": {
+        "prefer": "guru",
+        "engine_rules": "always",
+        "engine_rules_text": "LUẬT CHUNG: Trả lời bằng tiếng Việt tự nhiên, ngắn gọn, lịch sự. Không dùng markdown (không **, không #, không bảng). Không bịa thông tin; không chắc thì nói sẽ chuyển nhân viên.",
+        "engine_rules_version": "er-2026-09-27"
+      },
+      "cache": { "profile_ttl_s": 300 },
+      "generated_at": "2026-09-27T12:00:00+00:00"
+    }
+  }
+}

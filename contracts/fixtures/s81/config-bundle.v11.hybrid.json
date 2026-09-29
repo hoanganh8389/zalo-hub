@@ -1,0 +1,33 @@
+{
+  "contract": "zalo-hub-bridge/1.1",
+  "name": "config-bundle.v11.hybrid",
+  "notes": "C-5 defence in depth (D-S81-3, A5.2). A site that has not shipped C0.1 yet still sends `mode:\"hybrid\"`. The cell must NOT treat it as auto: it stores `manual` and answers the warning `hybrid_mapped_manual` (the bot stays silent, messages still reach CRM). The bot gate also maps a stored `hybrid` (old rows) to `mode_manual`.",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/config",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Request-Id": "req-s81-bundle-2"
+    },
+    "body": {
+      "contract": "zalo-hub-bridge/1.1",
+      "version": 44,
+      "key_id": 123,
+      "agents": [],
+      "accounts": [
+        { "account_id": "100123", "mode": "hybrid", "office_hours": { "enabled": false } }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "version_applied": 44,
+      "ignored": [],
+      "warnings": ["hybrid_mapped_manual"],
+      "applied": { "agents": [], "accounts": ["100123"] }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mockup — Zalo Hub Diagnostics Console</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090d16;--panel:#111827;--panel-2:#151f31;--line:#26344a;--text:#edf3fc;--muted:#9aabc2;--blue:#65a9ff;--green:#39d6a0;--amber:#ffcc66;--red:#ff7d88;--skip:#a9b4c5;--radius:14px;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% -15%,#16345a 0,transparent 37%),var(--bg);color:var(--text)}button,a{font:inherit}button{min-height:44px;border:1px solid #31517b;border-radius:10px;background:#17365d;color:var(--text);padding:9px 14px;font-weight:650;cursor:pointer}button.secondary{background:#151e2d;border-color:var(--line)}button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}.wrap{max-width:1240px;margin:auto;padding:28px 22px 64px}.banner{border:1px solid #66552f;background:#292313;color:#ffe1a0;border-radius:10px;padding:10px 14px;margin-bottom:18px}.head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}.eyebrow{color:var(--blue);font-size:12px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}.head h1{margin:5px 0;font-size:clamp(25px,4vw,34px);line-height:1.15}.sub,.muted{color:var(--muted)}.actions{display:flex;gap:9px;flex-wrap:wrap}.grid{display:grid;gap:14px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:22px 0}.panel,.stat,.state{background:linear-gradient(145deg,#141d2b,#101725);border:1px solid var(--line);border-radius:var(--radius);padding:17px}.stat label{display:block;color:var(--muted);font-size:13px}.stat strong{display:block;font-size:25px;margin-top:5px;font-variant-numeric:tabular-nums}.section-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}.section-head h2,.panel h2{margin:0;font-size:18px}.badge{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:750;white-space:nowrap}.pass{background:#103c32;color:#7ef0c2}.fail{background:#49252b;color:#ffabb2}.skip{background:#2b3442;color:#d2dae5}.warn{background:#47391d;color:#ffdc8d}.dot{width:7px;height:7px;border-radius:50%;background:currentColor}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;min-width:670px}th,td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}td code,.mono{font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#b9d7ff}.two{grid-template-columns:1.35fr .9fr;margin-top:14px}.list{margin:12px 0 0;padding:0;list-style:none}.list li{padding:10px 0;border-top:1px solid var(--line)}.states{margin-top:18px}.states h2{font-size:18px}.state-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.state h3{margin:0 0 6px}.note{font-size:12px;color:var(--muted)}.error-box{border-left:3px solid var(--red);padding:10px 12px;background:#28191e;border-radius:7px}.empty-box{border:1px dashed #3a4b64;border-radius:10px;padding:16px;text-align:center;color:var(--muted)}.loading{color:var(--muted)}.denied{border-left:3px solid var(--amber);padding:10px 12px;background:#282316;border-radius:7px}.footer{margin-top:18px;color:var(--muted);font-size:12px}
+    @media(max-width:800px){.wrap{padding:20px 14px 44px}.head{display:block}.actions{margin-top:14px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.state-grid{grid-template-columns:1fr}}
+    @media(max-width:420px){.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:21px}.actions button{flex:1 1 100%}.section-head{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="banner"><strong>Mockup — dữ liệu hoàn toàn giả lập.</strong> Chưa gọi API, không thực thi test/repair, không ghi dữ liệu. Thiết kế chờ product owner duyệt trước khi bắt đầu code UI.</p>
+    <header class="head">
+      <div><div class="eyebrow">Zalo Hub · Operations</div><h1>Diagnostics</h1><p class="sub">Kiểm tra sức khỏe cell, hợp đồng và đường truyền. Mọi kiểm tra ở màn hình này là read-only.</p></div>
+      <div class="actions"><button type="button">Chạy chẩn đoán read-only</button><button type="button" class="secondary">Chạy smoke tests an toàn</button></div>
+    </header>
+    <section class="grid stats" aria-label="Tóm tắt lần kiểm gần nhất">
+      <article class="stat"><label>Cell (ví dụ)</label><strong class="mono">demo-cell-01</strong></article>
+      <article class="stat"><label>Kết quả gần nhất</label><strong><span class="badge pass"><span class="dot"></span>PASS · 12/12</span></strong></article>
+      <article class="stat"><label>Thời gian</label><strong>1.42 s</strong></article>
+      <article class="stat"><label>Run ID</label><strong class="mono">diag-demo-7f2a</strong></article>
+    </section>
+    <section class="panel" aria-labelledby="checks-title">
+      <div class="section-head"><h2 id="checks-title">Các check trong lần chạy</h2><span class="muted">Profile: core · read-only</span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Trạng thái</th><th>Check</th><th>Điều kiện đạt</th><th>Bằng chứng đã lọc</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge pass">PASS</span></td><td><code>db.connection</code></td><td>Driver kết nối và ping thành công</td><td>driver=mysql · latency=8ms</td></tr>
+          <tr><td><span class="badge pass">PASS</span></td><td><code>db.migrations</code></td><td>Các migration bắt buộc đã được ghi nhận</td><td>required=9 · applied=9</td></tr>
+          <tr><td><span class="badge pass">PASS</span></td><td><code>schema.knowledge</code></td><td>Các bảng contract tồn tại</td><td>3/3 tables present</td></tr>
+          <tr><td><span class="badge skip">SKIP</span></td><td><code>hub.reachability</code></td><td>Hub endpoint trả response hợp lệ</td><td>prerequisite: service auth chưa được cấp</td></tr>
+          <tr><td><span class="badge pass">PASS</span></td><td><code>outbox.queue</code></td><td>Không có dead item mới ngoài ngưỡng</td><td>pending=0 · dead=0</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Bằng chứng không chứa secret, SQL, nội dung chat, cookie hoặc raw response.</p>
+    </section>
+    <section class="grid two">
+      <article class="panel"><div class="section-head"><h2>Test reports</h2><span class="badge warn">CI / smoke riêng biệt</span></div><p class="muted">Bản production chỉ nhận report; không chạy unit suite hoặc mutation test trong process phục vụ tin nhắn.</p><ul class="list"><li><strong>Contract fixtures</strong><span class="muted"> · PASS · 2026-09-28 · 84 checks</span></li><li><strong>Unit + typecheck</strong><span class="muted"> · PASS · 2026-09-28 · build artifact verified</span></li><li><strong>Production smoke</strong><span class="muted"> · SKIP · cần operator run sau deploy</span></li></ul></article>
+      <article class="panel"><div class="section-head"><h2>Remediation</h2><span class="badge skip">Chưa có action được phép</span></div><p class="muted">Không tự thay config, migration, credentials, dữ liệu hoặc Docker. Khi có remediation an toàn, sẽ hiển thị dry-run, phạm vi, xác nhận và hậu kiểm riêng.</p><button type="button" class="secondary" disabled>Không có đề xuất xử lý</button></article>
+    </section>
+    <section class="states" aria-labelledby="states-title"><h2 id="states-title">Trạng thái UI bắt buộc (ví dụ giả lập)</h2><div class="grid state-grid">
+      <article class="state"><h3>Loading</h3><p class="loading" role="status">Đang tải trạng thái chẩn đoán…</p><div class="note">Skeleton/tiến trình; không hiện kết quả cũ như kết quả mới.</div></article>
+      <article class="state"><h3>Empty</h3><div class="empty-box">Chưa có lần chạy nào. Chạy chẩn đoán read-only để tạo report đầu tiên.</div></article>
+      <article class="state"><h3>Error</h3><div class="error-box"><strong>Không tải được report.</strong><br><span>Kiểm tra kết nối dashboard rồi thử tải lại.</span><div class="mono">code=diagnostics_report_unavailable · help_code=dashboard_connection</div></div></article>
+      <article class="state"><h3>No permission</h3><div class="denied"><strong>Quyền hiện tại chỉ cho phép xem.</strong><br>Đăng nhập bằng persona được phép chạy diagnostics để bắt đầu check.</div></article>
+    </div></section>
+    <footer class="footer">Handoff mẫu: <span class="mono">[agent-handoff] phase=ZH-DIAG-01 task=UI-01 surface=dashboard/diagnostics role=ops failed=0 skipped=1</span> · Ví dụ, chưa phải runtime evidence.</footer>
+  </main>
+</body>
+</html>

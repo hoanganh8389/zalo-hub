@@ -1,0 +1,45 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "outbound",
+  "notes": "Hub -> cell `POST /wp/outbound` (1a-1, T-9): a STAFF message from CRM. Parity zca: same body, same errors, same idempotency (`idempotency_key` required, replay of the same key+body returns the stored response with idempotency_replayed=true, same key + different body = 409 idempotency_conflict). Text is sent verbatim (no formatting/splitting, even > 1800 chars). After sending, the cell records origin=crm for the msgId (self-echo comes back as inbound_forward origin=crm) and, when pause_on_manual_reply is on, pauses the thread and emits thread_state{reason:manual_reply}; `paused_until` echoes that (null when not paused).",
+  "request": {
+    "method": "POST",
+    "path": "/wp/outbound",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-7f3a2b20"
+    },
+    "body": {
+      "account_id": "1711111111111",
+      "recipient": "8123456789",
+      "text": "Dạ em gửi anh/chị bảng size ạ.",
+      "type": "text",
+      "thread_kind": "user",
+      "attachments": [],
+      "mentions": [],
+      "idempotency_key": "crm:123:1711111111111:msg-501"
+    }
+  },
+  "response": {
+    "ok": true,
+    "success": true,
+    "queued": false,
+    "message_id": "zm-1758790000042",
+    "message_ids": ["zm-1758790000042"],
+    "idempotency_replayed": false,
+    "quote_applied": false,
+    "paused_until": "2026-09-26T03:30:00.000Z"
+  },
+  "errors": {
+    "invalid_account_id": { "status": 400, "error": "invalid_account_id" },
+    "recipient_required": { "status": 400, "error": "recipient_required" },
+    "idempotency_key_required": { "status": 400, "code": "idempotency_key_required" },
+    "text_or_attachment_required": { "status": 400, "error": "text_or_attachment_required" },
+    "account_not_found": { "status": 404, "code": "account_not_found" },
+    "no_session": { "status": 409, "code": "no_session" },
+    "idempotency_conflict": { "status": 409, "code": "idempotency_conflict" },
+    "idempotency_in_progress": { "status": 409, "code": "idempotency_in_progress" }
+  }
+}

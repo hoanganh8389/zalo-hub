@@ -1,0 +1,39 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "tenant-snapshot.put",
+  "notes": "C-1 (01-CONTRACTS §C-1). Hub -> cell `PUT /wp/tenants/{key_id}/entitlement` (loopback, Bearer cell secret). `X-BizCity-Key-Id` MUST equal {key_id} or the cell answers 403 tenant_mismatch. A body that fails the schema => 400 invalid_snapshot. `updated_at` newer than the copy held => applied:true. The cell never stores the 1API key itself, only `key.hash` (sha256) and `key.domain` (sent as HTTP-Referer to OpenRouter). Semantics on the cell: no snapshot, now > expires_at, allowed:false or budget.state=exhausted => the tenant turn is SILENT (trace `ai_denied:<snapshot_missing|snapshot_expired|<reason>|budget_exhausted>`), the message still reaches CRM.",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/tenants/123/entitlement",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Request-Id": "req-s81-snap-1",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contract": "bizcity-provider-plane/1.0",
+      "key_id": 123,
+      "allowed": true,
+      "reason": "",
+      "tier": "free",
+      "plan": "free",
+      "model_policy": { "mode": "deny_prefixes", "prefixes": ["anthropic/claude-3-opus", "openai/o1"] },
+      "max_tokens_cap": 8192,
+      "budget": { "state": "ok", "remaining_usd": 0.82, "period": "month", "resets_at": "2026-10-01T00:00:00Z" },
+      "soft_caps": { "requests_day": 50, "tokens_day": null },
+      "knowledge_max_bytes": 20971520,
+      "key": { "hash": "sha256:9f2c0000000000000000000000000000000000000000000000000000000000aa", "domain": "tenant.example" },
+      "updated_at": "2026-09-27T12:00:00Z",
+      "expires_at": "2026-09-28T12:00:00Z"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": { "ok": true, "applied": true, "updated_at": "2026-09-27T12:00:00Z" }
+  },
+  "errors": {
+    "tenant_mismatch": { "status": 403, "body": { "ok": false, "code": "tenant_mismatch", "message": "X-BizCity-Key-Id khác key trong đường dẫn", "hint": "Hub phải gửi đúng key_id của snapshot trong cả header và path.", "help_code": "S81-C1-403" } },
+    "invalid_snapshot": { "status": 400, "body": { "ok": false, "code": "invalid_snapshot", "message": "Snapshot không đúng hợp đồng bizcity-provider-plane/1.0", "hint": "Kiểm lại các trường bắt buộc của C-1.", "help_code": "S81-C1-400" } }
+  }
+}

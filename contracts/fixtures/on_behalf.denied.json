@@ -1,0 +1,38 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "on_behalf.denied",
+  "notes": "Hub -> cell 403 on `POST bizcity/v1/ai/openai/chat/completions` when the on-behalf check fails (01 §5.7, 95 §4): WP_Error shape `{code, message, data:{status, reason, help_code}}`. Cell behaviour (10 §6): stop the bot turn for that account, back off ON_BEHALF_DENIED_BACKOFF_MINUTES, keep forwarding inbound_forward; never retry in a loop. `reasons` maps every reason to the HTTP status the Hub uses.",
+  "request": {
+    "method": "POST",
+    "path": "/ai/openai/chat/completions",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-On-Behalf-Of": "123",
+      "X-BizCity-Account": "1711111111111",
+      "X-BizCity-Cell-Id": "zh-test-1"
+    },
+    "body": { "model": "openai/gpt-4o-mini", "messages": [{ "role": "user", "content": "hi" }], "stream": false }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "code": "on_behalf_denied",
+      "message": "Tài khoản này đã ngừng AI (vượt hạn mức gói hoặc chủ site tắt).",
+      "data": {
+        "status": 403,
+        "reason": "ai_disabled",
+        "help_code": "on_behalf_denied"
+      }
+    }
+  },
+  "reasons": {
+    "cell_secret_invalid": 401,
+    "header_missing": 400,
+    "account_not_on_cell": 403,
+    "key_inactive": 403,
+    "ai_disabled": 403,
+    "entitlement_denied": 403,
+    "key_owner_missing": 403,
+    "quota_exceeded": 403
+  }
+}

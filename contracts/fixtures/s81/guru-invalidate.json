@@ -1,0 +1,19 @@
+{
+  "contract": "bizcity-guru-context/1.2",
+  "name": "guru-invalidate",
+  "notes": "C-10. (1) `site_request`: site -> Hub `POST <HUB>/zalo-hub/guru/invalidate` (Bearer site 1API key), debounced 5 s by the site; `reason` in guru_saved|notebook_changed|binding_changed. (2) The Hub drops its profile cache (transient 300 s) for those refs, then `request`: Hub -> EVERY cell holding a number of that key `POST /wp/guru/invalidate` (Bearer cell secret + X-BizCity-Key-Id equal to body.key_id). (3) The cell drops its 5-minute profile cache for those refs; with notebooks it schedules a C-4 pull at once. Losing the message is harmless: the cell reconciles every 10 minutes.",
+  "site_request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/guru/invalidate",
+    "headers": { "Authorization": "Bearer <site_1api_key>", "Content-Type": "application/json" },
+    "body": { "contract": "bizcity-guru-context/1.2", "refs": ["guru:2"], "notebooks": [77], "reason": "guru_saved" }
+  },
+  "site_response": { "status": 202, "body": { "ok": true, "cells": 1 } },
+  "request": {
+    "method": "POST",
+    "path": "/wp/guru/invalidate",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123", "Content-Type": "application/json" },
+    "body": { "key_id": 123, "refs": ["guru:2"], "notebooks": [77], "reason": "guru_saved" }
+  },
+  "response": { "status": 202, "body": { "ok": true, "invalidated": 1, "knowledge_sync": "scheduled" } }
+}

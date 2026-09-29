@@ -1,0 +1,37 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "tenant-snapshot.get",
+  "notes": "C-1 read-back. `GET /wp/tenants/{key_id}/entitlement` => the copy the cell holds (exact body of the last applied PUT) + `applied_at` (cell clock). No copy => 404 snapshot_missing (the tenant is silent until the Hub pushes one).",
+  "request": {
+    "method": "GET",
+    "path": "/wp/tenants/123/entitlement",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "key_id": 123,
+      "applied_at": "2026-09-27T12:00:01.000Z",
+      "snapshot": {
+        "contract": "bizcity-provider-plane/1.0",
+        "key_id": 123,
+        "allowed": true,
+        "reason": "",
+        "tier": "free",
+        "plan": "free",
+        "model_policy": { "mode": "deny_prefixes", "prefixes": ["anthropic/claude-3-opus", "openai/o1"] },
+        "max_tokens_cap": 8192,
+        "budget": { "state": "ok", "remaining_usd": 0.82, "period": "month", "resets_at": "2026-10-01T00:00:00Z" },
+        "soft_caps": { "requests_day": 50, "tokens_day": null },
+        "knowledge_max_bytes": 20971520,
+        "key": { "hash": "sha256:9f2c0000000000000000000000000000000000000000000000000000000000aa", "domain": "tenant.example" },
+        "updated_at": "2026-09-27T12:00:00Z",
+        "expires_at": "2026-09-28T12:00:00Z"
+      }
+    }
+  },
+  "errors": {
+    "snapshot_missing": { "status": 404, "body": { "ok": false, "code": "snapshot_missing", "message": "Cell chưa có snapshot quyền của key này", "hint": "Bấm \"Đồng bộ key\" ở Console của Hub để đẩy snapshot.", "help_code": "S81-C1-404" } }
+  }
+}

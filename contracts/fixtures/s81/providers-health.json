@@ -1,0 +1,25 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "providers-health",
+  "notes": "C-6. Mu-plugin/Hub -> cell `GET /wp/providers/health` (Bearer cell secret, NO tenant header). `reachable` is measured at most once per 30 s (cached) with `GET https://openrouter.ai/api/v1/models`; null = not measured (provider not configured). `masked_key` is a mask only - the real key never leaves the cell. `tenants_with_snapshot` counts C-1 copies held; `outbox_backlog` = pending outbox events.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/providers/health",
+    "headers": { "Authorization": "Bearer <cell_secret>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "cell_id": "zh-test-1",
+      "version": "0.81.0",
+      "providers": [
+        { "id": "openrouter", "capabilities": ["llm", "image", "music", "video"], "configured": true, "reachable": true, "latency_ms": 212, "last_error": "", "masked_key": "sk-or-…0695" },
+        { "id": "tavily", "capabilities": ["search"], "configured": false, "reachable": null, "latency_ms": null, "last_error": "", "masked_key": "" }
+      ],
+      "platform_config_version": 17,
+      "tenants_with_snapshot": 2,
+      "outbox_backlog": 0
+    }
+  }
+}

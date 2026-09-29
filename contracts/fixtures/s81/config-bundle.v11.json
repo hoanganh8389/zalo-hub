@@ -1,0 +1,51 @@
+{
+  "contract": "zalo-hub-bridge/1.1",
+  "name": "config-bundle.v11",
+  "notes": "C-5. Additions of `zalo-hub-bridge/1.1` on top of config_bundle.json (1.0), same route WP -> Hub -> cell `PUT /wp/config`. (1) `mode` is never `hybrid` (D-S81-3): the site maps hybrid -> manual and sends `mode_source:\"hybrid\"` so the UI can explain. (2) `office_hours.enabled` is ALWAYS present; enabled:false => the cell CLEARS the office hours it holds (S81-S2). (3) `agents[].knowledge` present when the Guru has scope base+notebooks; the cell compares `versions` with its notebook copy to know what to pull over C-4. (4) new optional `tuning` keys max_tool_steps, turn_timeout_seconds, daily_message_cap, reasoning_effort; missing => cell defaults. A 1.0 cell receiving 1.1 ignores unknown fields; a 1.1 site talking to a 1.0 cell still sends a valid `mode`. `account_id` travels as a string (a JSON number is accepted and stringified). `response` is what applyConfigBundle answers on a fresh tenant 123 that owns account 100123.",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/config",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-s81-bundle-1"
+    },
+    "body": {
+      "contract": "zalo-hub-bridge/1.1",
+      "version": 43,
+      "key_id": 123,
+      "generated_at": "2026-09-27T12:00:00.000Z",
+      "agents": [
+        {
+          "ref": "guru:2",
+          "name": "Global Memory",
+          "system_prompt": "Bạn là trợ lý của shop tenant.example. Xưng em, gọi khách là anh/chị.",
+          "faq": [ { "q": "Shop mở cửa mấy giờ?", "a": "Dạ 8h - 21h hằng ngày ạ." } ],
+          "model": null,
+          "knowledge": { "notebook_ids": [77], "versions": { "77": "v-3f9a1c" } }
+        }
+      ],
+      "accounts": [
+        {
+          "account_id": "100123",
+          "agent_ref": "guru:2",
+          "mode": "manual",
+          "mode_source": "hybrid",
+          "office_hours": { "enabled": false, "pause_on_manual_reply": true }
+        }
+      ],
+      "tuning": { "max_tool_steps": 6, "turn_timeout_seconds": 60, "daily_message_cap": 40, "reasoning_effort": "low" }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "version_applied": 43,
+      "ignored": [],
+      "warnings": ["tuning.turn_timeout_seconds thấp hơn trần vẽ ảnh của cell - tool vẽ ảnh đã tắt cho tenant nên không ảnh hưởng"],
+      "applied": { "agents": ["guru:2"], "accounts": ["100123"] }
+    }
+  }
+}

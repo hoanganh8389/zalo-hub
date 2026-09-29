@@ -1,0 +1,16 @@
+node_modules
+env
+web/node_modules
+dist
+web/dist
+data
+logs
+.env
+.env.*
+!.env.example
+!.env.production.example
+.git
+plans
+docs
+evals
+*.log

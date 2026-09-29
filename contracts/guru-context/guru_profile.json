@@ -1,0 +1,42 @@
+{
+  "contract": "bizcity-guru-context/1.0",
+  "name": "guru_profile",
+  "notes": "R-GURU-SOURCE (docs/rules/PHASE-0-RULE-GURU-CONTEXT-SOURCE.md), contract docs/contracts/GURU-CONTEXT-CONTRACT-v1.md. Cell -> Hub `GET zalo-hub/guru/{ref}?key_id&account_id` (Bearer cell secret); the Hub forwards to the site `GET zalo-bridge/guru-profile?account_id&ref` (Bearer per-account callback token) and relays the body unchanged. `instruction` is the Guru's standing instruction + quick FAQ; the profile NEVER carries `prompt` (turn data). The site only answers for the Guru that answers this number (`guru:<id>` bound, or `guru:0` = default Guru, gate 0). `etag` changes with every edit of instruction/FAQ/scope; `If-None-Match` equal to it => 304. `_character_id` is internal and never leaves the site. `default_profile` = same number answered by the tenant default Guru.",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/guru/guru:17?key_id=123&account_id=1711111111111",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Cell-Id": "zh-test-1",
+      "If-None-Match": "\"g17-5d41402abc4b\""
+    }
+  },
+  "response": {
+    "contract": "bizcity-guru-context/1.0",
+    "guru": { "ref": "guru:17", "is_default": false, "name": "Tư vấn viên", "version": 1790000000, "etag": "g17-5d41402abc4b" },
+    "instruction": {
+      "source": "guru",
+      "text": "Bạn là tư vấn viên của shop hoa b2i_test. Xưng em, gọi khách là anh/chị.",
+      "faq": [ { "q": "Ship toàn quốc không?", "a": "Có, 1-3 ngày." } ],
+      "version": 1790000000
+    },
+    "scope": { "knowledge": "base", "max_context_chars": 3000, "max_blocks": 5, "contact_block": "on", "history_limit": 20 },
+    "compose": { "prefer": "guru", "engine_rules": "always" },
+    "cache": { "profile_ttl_s": 300 },
+    "generated_at": "2026-09-26T10:00:00+00:00"
+  },
+  "default_profile": {
+    "contract": "bizcity-guru-context/1.0",
+    "guru": { "ref": "guru:0", "is_default": true, "name": "Trợ lý mặc định", "version": 1790000100, "etag": "g900-a1b2c3d4e5f6" },
+    "instruction": {
+      "source": "default_guru",
+      "text": "Bạn là trợ lý chăm sóc khách hàng của Shop b2i_test.\nXưng \"em\", gọi khách là \"anh/chị\". Trả lời ngắn gọn, lịch sự, tiếng Việt.\nKhông biết thì nói sẽ chuyển nhân viên hỗ trợ; không hứa điều chưa được xác nhận.",
+      "faq": [],
+      "version": 1790000100
+    },
+    "scope": { "knowledge": "base", "max_context_chars": 3000, "max_blocks": 5, "contact_block": "on", "history_limit": 20 },
+    "compose": { "prefer": "guru", "engine_rules": "always" },
+    "cache": { "profile_ttl_s": 300 },
+    "generated_at": "2026-09-26T10:00:00+00:00"
+  }
+}

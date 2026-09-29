@@ -1,0 +1,21 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "capability",
+  "notes": "Hub -> WP: `GET bizcity/v1/zalo-personal-bridge/health` -> `capability` (01 §5.1). Track B builds it from resolve_zalo_personal_entitlement; Track C shows quota UI (P-5). reason for zalo_hub.allowed=false is one of: feature_not_enabled, zalo_hub_not_enabled, pilot_allowlist.",
+  "response": {
+    "allowed": true,
+    "account_limit": 3,
+    "accounts_used": 2,
+    "accounts_remaining": 1,
+    "reason": "",
+    "source": "exact_api_key",
+    "providers": {
+      "zca": { "allowed": true },
+      "zalo_hub": { "allowed": true, "reason": "", "cells_available": true }
+    },
+    "over_limit_accounts": [
+      { "id": "1711111111112", "provider": "zalo_hub", "cell": "zh-test-1" }
+    ],
+    "brain_contract": "zalo-hub-bridge/1.0"
+  }
+}

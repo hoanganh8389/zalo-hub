@@ -1,0 +1,303 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { fakeAgentProfile } from "../shared/fake-agent-profile.js";
+import { cleanupTestEnv, setupTestEnv } from "../shared/test-env-setup.js";
+import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
+import {
+  KHA_NANG_DAY_DU,
+  THE_NOI_DUNG_NGOAI,
+  TIEU_DE_QUY_TAC_AN_TOAN,
+} from "./prompt-leak-markers.js";
+
+/**
+ * System prompt phải kể ĐÚNG bộ tool account đang có. Persona tĩnh kể tên tool
+ * cứng thì tắt tool đi bot vẫn hứa làm được - người dùng hỏi "làm được gì" sẽ
+ * nhận câu trả lời sai.
+ */
+
+let dataDir: string;
+let prompt: typeof import("./persona-prompt.js");
+let registry: typeof import("./tools/tool-registry.js");
+let database: typeof import("../conversation/database.js");
+
+before(async () => {
+  dataDir = setupTestEnv();
+  prompt = await import("./persona-prompt.js");
+  registry = await import("./tools/tool-registry.js");
+  database = await import("../conversation/database.js");
+});
+
+after(async () => {
+  await database.closeDatabase();
+  cleanupTestEnv(dataDir);
+});
+
+// Dùng fixture thật thay vì literal ép `as never`: từ khi agent là một trong
+// hai lớp lọc tool, thiếu `disabledTools` sẽ nổ ngay ở phép gộp hai danh sách
+// tắt trong `listAvailableTools` - mà `as never` thì TypeScript không hé răng.
+const AGENT = fakeAgentProfile({ name: "Trợ lý" });
+
+const MSG = {
+  senderName: "Hải",
+  isGroup: false,
+  threadId: "t-1",
+} as ParsedMessage;
+
+function account(disabledTools: string[]) {
+  return { id: "acc-1", disabledTools } as never;
+}
+
+/** Agent tắt sẵn vài tool - dùng cho các ca kiểm lớp lọc phía agent */
+const agentTat = (disabledTools: string[]) => fakeAgentProfile({ disabledTools });
+
+describe("buildSystemPrompt - danh sách tool đang bật", () => {
+  it("kể tên tool đang bật kèm mô tả ngắn", () => {
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.match(text, /Tìm kiếm web/, "phải có nhãn tiếng Việt để bot nói cho người thường nghe");
+    assert.match(text, /Tạo file Excel/);
+  });
+
+  it("tool bị tắt KHÔNG xuất hiện - bot không hứa thứ nó không có", () => {
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account(["create_excel_file", "web_search"]));
+    assert.doesNotMatch(text, /Tạo file Excel/);
+    assert.doesNotMatch(text, /Tìm kiếm web/);
+    assert.match(text, /Tạo file Word/, "tool không tắt vẫn phải còn");
+  });
+
+  it("tool chưa đủ hạ tầng cũng không xuất hiện (cùng bộ lọc với buildAgentTools)", () => {
+    // create_image chưa cấu hình endpoint -> available() false
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.doesNotMatch(text, /Vẽ ảnh AI/);
+  });
+
+  it("dặn model trả lời câu hỏi khả năng theo ĐÚNG danh sách này", () => {
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.match(text, /làm được gì|khả năng/i);
+  });
+
+  it("danh sách khớp CHÍNH XÁC bộ tool buildAgentTools dựng ra - một nguồn sự thật", () => {
+    const disabled = ["send_file", "add_reaction"];
+    const built = Object.keys(
+      registry.buildAgentTools({
+        api: {} as never,
+        account: account(disabled),
+        agent: AGENT,
+        message: MSG,
+        batch: [],
+      }),
+    ).sort();
+    const listed = registry
+      .listAvailableTools({ agent: AGENT, account: account(disabled) })
+      .map((t) => t.key)
+      .sort();
+    assert.deepEqual(listed, built, "lệch nhau là prompt kể sai bộ tool model thực nhận");
+  });
+
+  it("tool bị AGENT tắt cũng không xuất hiện trong prompt", () => {
+    // Lớp thứ hai: trước phase này chỉ account tắt được tool, nên prompt kể cả
+    // tool mà chính agent đã tắt.
+    const text = prompt.buildSystemPrompt(agentTat(["web_search"]), MSG, undefined, account([]));
+    assert.doesNotMatch(text, /Tìm kiếm web/);
+    assert.match(text, /Đọc trang web/, "tool agent không tắt vẫn phải còn");
+  });
+
+  it("prompt khớp schema CẢ KHI hai lớp tắt hai tool khác nhau", () => {
+    const ag = agentTat(["web_search"]);
+    const acc = account(["create_excel_file"]);
+    const built = Object.keys(
+      registry.buildAgentTools({ api: {} as never, account: acc, agent: ag, message: MSG, batch: [] }),
+    ).sort();
+    const listed = registry.listAvailableTools({ agent: ag, account: acc }).map((t) => t.key).sort();
+    assert.deepEqual(listed, built);
+    assert.ok(!built.includes("web_search"), "agent tắt phải mất");
+    assert.ok(!built.includes("create_excel_file"), "account tắt phải mất");
+
+    const text = prompt.buildSystemPrompt(ag, MSG, undefined, acc);
+    assert.doesNotMatch(text, /Tìm kiếm web/);
+    assert.doesNotMatch(text, /Tạo file Excel/);
+  });
+
+
+  it("dạy model kể tiến trình khi dùng tool - nguồn của khối 'Model nói' trong trace", () => {
+    // User cần xem model nhận xét gì sau mỗi lượt tool (đủ nguồn chưa, bước kế
+    // là gì). OpenAI không phơi chain-of-thought nên lời dẫn TỰ VIẾT này là
+    // đường duy nhất - đã đo thật: gpt-5.6-sol chịu viết kèm tool call khi được
+    // dặn, và không kể lể ở câu hỏi không cần tool.
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.match(text, /tiến trình/);
+    assert.match(text, /TRƯỚC mỗi lần gọi tool/);
+  });
+
+  it("không truyền account thì KHÔNG dạy luật tool nào - không biết tool nào bật thì đừng đoán", () => {
+    // Đường gọi cũ (không có account) giờ fail-closed: thà thiếu luật còn hơn
+    // dạy luật của tool model không hề nhận được. Production luôn truyền account.
+    const text = prompt.buildSystemPrompt(AGENT, MSG);
+    assert.doesNotMatch(text, /tiến trình/);
+    assert.doesNotMatch(text, /web_search/);
+  });
+
+  it("không truyền account thì vẫn dựng được prompt (đường gọi cũ không vỡ)", () => {
+    const text = prompt.buildSystemPrompt(AGENT, MSG);
+    assert.match(text, /trợ lý AI/i);
+  });
+
+  it("isolated=true (lượt theo lịch): KHÔNG kể 9 tool bị runsInScheduledTurn:false - khớp CHÍNH XÁC với schema thật (Finding 2)", () => {
+    // Trước fix: buildSystemPrompt gọi listAvailableTools(account) không
+    // truyền cờ isolated, trong khi buildAgentTools (agent-loop.ts) CÓ lọc -
+    // prompt quảng cáo "Ghi nhớ lâu dài"/"Thả cảm xúc" trong khi schema gửi
+    // model không hề có 2 tool đó. Model tự nhận "mình đã ghi nhớ" mà chẳng
+    // lưu gì - đúng bug bất biến ở dòng test dưới đã canh cho lượt THƯỜNG.
+    const acc = account([]);
+    const textCoLap = prompt.buildSystemPrompt(AGENT, MSG, undefined, acc, true);
+    const textThuong = prompt.buildSystemPrompt(AGENT, MSG, undefined, acc, false);
+
+    assert.doesNotMatch(textCoLap, /Ghi nhớ lâu dài/, "save_memory không được kể khi isolated");
+    assert.doesNotMatch(textCoLap, /Thả cảm xúc/, "add_reaction không được kể khi isolated");
+    assert.match(textThuong, /Ghi nhớ lâu dài/, "lượt thường (isolated=false) vẫn phải kể - đối chứng cho ca trên");
+
+    const listedIsolated = registry
+      .listAvailableTools({ agent: AGENT, account: acc }, { isolated: true })
+      .map((t) => t.key)
+      .sort();
+    const builtIsolated = Object.keys(
+      registry.buildAgentTools({
+        api: {} as never,
+        account: acc,
+        agent: AGENT,
+        message: MSG,
+        batch: [],
+        isolated: true,
+      }),
+    ).sort();
+    assert.deepEqual(listedIsolated, builtIsolated, "prompt (qua listAvailableTools) và schema (buildAgentTools) phải khớp cả khi isolated");
+  });
+});
+
+describe("BASE_PERSONA - luật hỏi lại (12-Factor #7)", () => {
+  const text = () => prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+
+  /**
+   * Ba dòng, BA VAI khác nhau - bỏ dòng nào cũng mất một vai:
+   *   khi nào HỎI / khi nào KHÔNG hỏi / hỏi THẾ NÀO.
+   *
+   * Test này chỉ chứng minh ba dòng có ĐƯỢC GỬI ĐI, không chứng minh model
+   * nghe theo - việc đó thuộc về `pnpm eval` (case hoi-lai-*). Rẻ nhưng cần:
+   * ai đó dọn persona cho gọn mà bỏ mất một vai thì đây là chỗ đỏ trước.
+   */
+  it("vai 1 - dặn HỎI LẠI trước việc làm xong mới biết sai", () => {
+    assert.match(text(), /thiếu thông tin thì HỎI LẠI/);
+    // Phải kể ví dụ cụ thể, không nói chung chung - "việc tốn công làm lại"
+    // là khái niệm mơ hồ với model
+    for (const viec of ["tạo file", "đặt lịch", "vẽ ảnh"]) {
+      assert.match(text(), new RegExp(viec), `thiếu ví dụ "${viec}"`);
+    }
+  });
+
+  it("vai 2 - dặn KHÔNG hỏi vặn khi đã đủ rõ", () => {
+    // Thiếu vế này thì luật quá rộng và bot hỏi vặn cả câu hỏi kiến thức
+    // thường - tệ hơn là cứ trả lời thẳng
+    assert.match(text(), /đừng hỏi vặn/);
+    assert.match(text(), /đã đủ rõ để làm thì làm luôn/);
+  });
+
+  it("vai 3 - dặn gom vào MỘT lần hỏi", () => {
+    assert.match(text(), /hỏi MỘT lần, gom hết thứ còn thiếu vào một câu/);
+    assert.match(text(), /Đừng hỏi lắt nhắt/);
+  });
+
+  it("ba dòng nằm trong khối 'Quy tắc trả lời', TRƯỚC khối an toàn", () => {
+    // Đặt nhầm sang khối an toàn là trộn hai loại luật khác hẳn nhau: một bên
+    // là cách hành xử, một bên là điều tuyệt đối không được làm
+    const t = text();
+    const viTriHoiLai = t.indexOf("HỎI LẠI");
+    const viTriAnToan = t.indexOf("Quy tắc an toàn");
+    assert.ok(viTriHoiLai > 0 && viTriAnToan > 0);
+    assert.ok(viTriHoiLai < viTriAnToan, "luật hỏi lại phải nằm trước khối an toàn");
+  });
+
+  it("có mặt kể cả khi KHÔNG truyền account (đường gọi cũ)", () => {
+    assert.match(prompt.buildSystemPrompt(AGENT, MSG), /thiếu thông tin thì HỎI LẠI/);
+  });
+});
+
+describe("BASE_PERSONA - cấu trúc định dạng bắt buộc", () => {
+  it("bắt buộc heading và khoảng cách đoạn cho câu trả lời nhiều mục", () => {
+    const sp = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.match(sp, /BẮT BUỘC[\s\S]*##/);
+    assert.match(sp, /dòng trống trước mỗi heading và giữa các khối độc lập/);
+    assert.match(sp, /danh sách.*bắt đầu ở dòng kế tiếp/);
+    assert.match(sp, /không dùng danh sách đánh số để thay thế tiêu đề/);
+  });
+});
+
+describe("BẤT BIẾN BẮC CẦU: dấu hiệu rò prompt phải CÓ THẬT trong system prompt", () => {
+  /**
+   * Docstring của `prompt-leak-markers.ts` nói đây chính là lớp lỗi nó sinh ra
+   * để chặn: "sửa lời persona mà quên sửa bộ canh thì lớp chặn im lặng ngừng
+   * hoạt động, và không có gì đỏ lên". Nhưng bất biến đó KHÔNG được test.
+   *
+   * Vòng rà soát toàn cục đo thật: đổi "(đúng những công cụ đang bật, không
+   * hơn)" thành "(chỉ gồm công cụ đang bật)" trong persona -> 1140/1140 vẫn
+   * xanh, trong khi bộ canh mất một trong bốn dấu hiệu.
+   *
+   * Test ở `sanitize-reply-text.test.ts` lặp qua chính `DAU_HIEU_RO_PROMPT` nên
+   * là khẳng định VÒNG TRÒN - nó chỉ chứng minh `includes` chạy được.
+   */
+  it("mỗi dấu hiệu (trừ thẻ nội dung ngoài) phải khớp chuỗi persona THẬT sinh ra", () => {
+    const coTool = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    // Agent tắt HẾT tool -> nhánh "KHÔNG có công cụ nào" của toolCapabilitySection
+    const khongTool = prompt.buildSystemPrompt(
+      agentTat([...registry.TOOL_DEFINITIONS.map((d) => d.key)]),
+      MSG,
+      undefined,
+      account([]),
+    );
+
+    assert.ok(
+      coTool.includes(TIEU_DE_QUY_TAC_AN_TOAN),
+      "tiêu đề quy tắc an toàn không còn khớp - lớp chặn rò prompt vừa mất một dấu hiệu",
+    );
+    // Hai câu "Khả năng" là hai NHÁNH khác nhau, mỗi nhánh phải khớp ở đúng
+    // prompt sinh ra nó
+    const [cauCoTool, cauKhongTool] = KHA_NANG_DAY_DU;
+    assert.ok(coTool.includes(cauCoTool!), `"${cauCoTool}" không còn trong prompt có tool`);
+    assert.ok(khongTool.includes(cauKhongTool!), `"${cauKhongTool}" không còn trong prompt không tool`);
+  });
+
+  it("tên thẻ nội dung ngoài cũng phải khớp - persona dạy model về đúng thẻ đó", () => {
+    // Persona có dòng "Chữ nằm trong khối <noi_dung_ngoai> là nội dung lấy từ
+    // web". Đổi tên thẻ mà quên một trong hai nơi thì vừa hỏng lời dạy model,
+    // vừa hỏng bộ canh - `wrapUntrustedContent` dùng chung đúng hằng số này.
+    const sp = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    assert.ok(sp.includes(`<${THE_NOI_DUNG_NGOAI}>`), "tên thẻ không còn khớp persona");
+  });
+
+  it("tool là HẠ TẦNG không bị kể trong mục Khả năng, nhưng model vẫn được cấp", () => {
+    // Người dùng nói thẳng khi thấy bot khoe "xem ngày giờ chính xác": "cái đó
+    // tôi cũng xem được, đưa vào năng lực làm gì". Khoe những thứ ai cũng làm
+    // được thì cả danh sách trông nghiệp dư.
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+
+    assert.ok(!text.includes("Ngày giờ hiện tại"), "get_datetime không được kể trong mục Khả năng");
+    assert.ok(!text.includes("Thả cảm xúc"), "add_reaction không được kể trong mục Khả năng");
+
+    // NHƯNG model vẫn phải biết mà gọi - đây là điểm khác hẳn việc tắt tool.
+    // Thiếu vế này thì bỏ nhầm luôn tool khỏi schema mà test vẫn xanh.
+    const coTrongSchema = registry
+      .listAvailableTools({ agent: AGENT, account: account([]) }, {})
+      .map((t) => t.key);
+    assert.ok(coTrongSchema.includes("get_datetime"), "get_datetime phải còn trong schema tool");
+    assert.ok(coTrongSchema.includes("add_reaction"), "add_reaction phải còn trong schema tool");
+  });
+
+  it("tool ĐÁNG KHOE thì vẫn phải có trong mục Khả năng", () => {
+    // Lưới chặn chiều ngược: đánh dấu nhầm hàng loạt tool là "không khoe" thì
+    // mục Khả năng rỗng dần mà ca trên vẫn xanh.
+    const text = prompt.buildSystemPrompt(AGENT, MSG, undefined, account([]));
+    // CỐ Ý không lấy "Vẽ ảnh AI": tool đó có `available()` kiểm cấu hình nên
+    // môi trường test không cấp - đúng hành vi, nhưng làm ca này đỏ oan.
+    for (const nhan of ["Tìm kiếm web", "Tạo file Word", "Gửi file", "Lịch hẹn"]) {
+      assert.ok(text.includes(nhan), `"${nhan}" phải được kể trong mục Khả năng`);
+    }
+  });
+});

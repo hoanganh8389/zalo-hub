@@ -1,0 +1,69 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "brain.traces",
+  "notes": "Hub -> cell `GET /wp/brain/traces?account_id=&limit=&before=` (list, agent-trace-store TurnAcrossThreads) and `GET /wp/brain/traces/:turn` (`detail`, steps cut to 500 chars per tool arg/result). Traces never carry the system prompt/persona (T-8, R-GURU-PRIVATE). `next_cursor` = id of the last returned turn when has_more.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/traces?account_id=1711111111111&limit=50",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-7f3a2b1f"
+    }
+  },
+  "response": {
+    "ok": true,
+    "turns": [
+      {
+        "id": 42,
+        "totalTokens": 138,
+        "steps": 2,
+        "stepCount": 2,
+        "createdAt": "2026-09-26T03:00:00.000Z",
+        "accountId": "1711111111111",
+        "threadId": "8123456789",
+        "displayName": "Khách A"
+      }
+    ],
+    "has_more": false,
+    "next_cursor": null
+  },
+  "detail": {
+    "request": { "method": "GET", "path": "/wp/brain/traces/42" },
+    "response": {
+      "ok": true,
+      "turn_id": 42,
+      "account_id": "1711111111111",
+      "conversation_id": "8123456789",
+      "steps": [
+        {
+          "step_number": 1,
+          "attempt": 1,
+          "text": "",
+          "reasoning": null,
+          "tool_calls": [{ "toolCallId": "call_1", "toolName": "get_time", "input": { "tz": "Asia/Ho_Chi_Minh" } }],
+          "tool_results": [{ "toolCallId": "call_1", "toolName": "get_time", "output": "10:00 26/09/2026" }],
+          "tool_errors": [],
+          "finish_reason": "tool-calls",
+          "warnings": [],
+          "input_tokens": 120,
+          "output_tokens": 18
+        },
+        {
+          "step_number": 2,
+          "attempt": 1,
+          "text": "Bây giờ là 10:00 sáng ạ.",
+          "reasoning": null,
+          "tool_calls": [],
+          "tool_results": [],
+          "tool_errors": [],
+          "finish_reason": "stop",
+          "warnings": [],
+          "input_tokens": 150,
+          "output_tokens": 12
+        }
+      ]
+    }
+  }
+}

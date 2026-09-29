@@ -1,0 +1,35 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "tenant-snapshot.put.stale",
+  "notes": "C-1 idempotency. Sent AFTER tenant-snapshot.put.json: `updated_at` (11:00) <= the copy held (12:00) => the cell keeps its copy and answers 200 applied:false reason:stale. Equal `updated_at` is also stale (replays are harmless).",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/tenants/123/entitlement",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Request-Id": "req-s81-snap-0",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contract": "bizcity-provider-plane/1.0",
+      "key_id": 123,
+      "allowed": false,
+      "reason": "plan_expired",
+      "tier": "free",
+      "plan": "free",
+      "model_policy": { "mode": "all" },
+      "max_tokens_cap": 4096,
+      "budget": { "state": "exhausted", "remaining_usd": 0, "period": "month", "resets_at": "2026-10-01T00:00:00Z" },
+      "soft_caps": { "requests_day": 50, "tokens_day": null },
+      "knowledge_max_bytes": 20971520,
+      "key": { "hash": "sha256:9f2c0000000000000000000000000000000000000000000000000000000000aa", "domain": "tenant.example" },
+      "updated_at": "2026-09-27T11:00:00Z",
+      "expires_at": "2026-09-28T11:00:00Z"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": { "ok": true, "applied": false, "reason": "stale" }
+  }
+}

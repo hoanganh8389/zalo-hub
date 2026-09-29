@@ -1,0 +1,42 @@
+{
+  "contract": "zalo-hub-bridge/1.1",
+  "name": "brain-overview.v11",
+  "notes": "C-7 overview additions to `GET /wp/brain/overview[?account_id]` (fields of 1.0 unchanged: accounts[], timezone, cell_id). Tenant-level: `config_version` (tenants.config_version; 0 = never pulled => Bot Studio T-5 shows an ERROR), `snapshot` (C-1 copy: allowed/updated_at/expires_at, or null = none => the tenant is silent), `platform_config_version` (C-2, 0 = none). Per number (each accounts[] item, and ALSO top-level when exactly one account is in scope, as in this example): `agent_ref`, `agent_id`, `persona_chars` (length only, never the text - R-BC-10) and `persona_source` in bundle|cell_default|none.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/overview?account_id=100123",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "cell_id": "zh-test-1",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "config_version": 42,
+      "agent_ref": "guru:2",
+      "agent_id": "t123:guru:2",
+      "persona_chars": 1790,
+      "persona_source": "bundle",
+      "snapshot": { "allowed": true, "updated_at": "2026-09-27T12:00:00Z", "expires_at": "2026-09-28T12:00:00Z" },
+      "platform_config_version": 17,
+      "accounts": [
+        {
+          "account_id": "100123",
+          "label": "Bot bán hàng",
+          "enabled": true,
+          "online": true,
+          "status": "connected",
+          "ai_enabled": true,
+          "mode": "auto",
+          "agent_ref": "guru:2",
+          "agent_id": "t123:guru:2",
+          "persona_chars": 1790,
+          "persona_source": "bundle",
+          "stats": {},
+          "usage_7d": []
+        }
+      ]
+    }
+  }
+}

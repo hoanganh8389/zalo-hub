@@ -1,0 +1,23 @@
+{
+  "contract": "bizcity-guru-context/1.2",
+  "name": "knowledge-list",
+  "notes": "C-4 list. Cell -> Hub `GET <HUB>/zalo-hub/guru/{ref}/knowledge?key_id&account_id` (Bearer cell secret + X-BizCity-Cell-Id). The Hub relays to the site `GET {site}/wp-json/bizcity-channel/v1/zalo-bridge/guru/{ref}/knowledge?account_id` with the per-account callback token and stores nothing. `If-None-Match` equal to `etag` => 304 (see `response_not_modified`). Guru with scope.knowledge=base => notebooks:[]. The site only answers for the Guru that answers this number on this key. Rate limit 120 req/min/key at the Hub. The cell never calls this on the hot path (sync job only).",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/guru/guru:2/knowledge?key_id=123&account_id=100123",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Cell-Id": "zh-test-1", "If-None-Match": "\"k-5d1e0000\"" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-guru-context/1.2",
+      "guru_ref": "guru:2",
+      "scope": { "knowledge": "base+notebooks", "notebook_ids": [77] },
+      "notebooks": [
+        { "notebook_id": 77, "title": "Dinh dưỡng mẹ bầu", "version": "v-3f9a1c", "chunk_count": 412, "bytes": 1832000, "updated_at": "2026-09-27T09:00:00Z" }
+      ],
+      "etag": "\"k-5d1e0001\""
+    }
+  },
+  "response_not_modified": { "status": 304, "body": null }
+}

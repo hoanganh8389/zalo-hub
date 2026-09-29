@@ -1,0 +1,42 @@
+# zalo-hub — single service. SQLite lives in the named volume `zalo_hub_data` (no database container).
+# STORE_DRIVER=mysql (PHASE-0.80 SW-2) dùng MySQL của WP trên cùng máy qua 127.0.0.1 (host network) — không có
+# container MySQL riêng. Từ 2026-09-26: bỏ `env_file:` - .env nằm trong thư mục ./env được MOUNT (chỉ đọc) vào /config và
+# app tự nạp qua ENV_FILE=/config/.env (src/config/env.ts) ⇒ đổi .env chỉ cần `docker compose restart zalo-hub`, KHÔNG
+# tạo lại container (tránh overlay2 busy). Xem runbook riêng: "overlay2 busy - kinh nghiệm và cách không dính".
+# Compose project name is fixed so it can never collide with the zca-bridge stack on the same VPS.
+name: zalo-hub
+
+services:
+  zalo-hub:
+    build: .
+    image: zalo-hub:local
+    container_name: zalo-hub
+    restart: unless-stopped
+    # The dashboard binds 127.0.0.1 inside the container; with host networking that is the VPS loopback,
+    # so it is reachable only through SSH tunnel / Tailscale and never published to the internet.
+    network_mode: host
+    # KHÔNG dùng env_file: giá trị env_file bị đóng vào container lúc tạo và ENV_FILE không ghi đè biến đã có.
+    environment:
+      DATA_DIR: /data
+      NODE_ENV: production
+      ENV_FILE: /config/.env
+    volumes:
+      - zalo_hub_data:/data
+      # Mount THƯ MỤC (không mount một file - sed -i/vim đổi inode làm container thấy nội dung cũ).
+      # ./env/.env phải đọc được bởi uid 1000 (user node): chown 1000:1000 env env/.env && chmod 700 env && chmod 600 env/.env
+      - ./env:/config:ro
+    # Liveness qua dashboard /api/health (không auth, no-store). Image slim không có curl ⇒ dùng node fetch.
+    # Cổng lấy từ DASHBOARD_PORT trong .env (mặc định 3900). Dashboard tắt khi thiếu DASHBOARD_PASSWORD ⇒ unhealthy là đúng.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+(process.env.DASHBOARD_PORT||3900)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  zalo_hub_data:

@@ -1,0 +1,16 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "usage",
+  "notes": "cell -> Hub ONLY (never relayed to WP, never billed): emitted at the end of every agent turn (src/zalo/message-turn-processor.ts). The Hub records it for per-turn display (action bizcity_zalo_hub_usage_event); the money source is Branch 21 usage of the exact key (service=zalo_hub). `turn_id` is the cell's numeric agent_turns.id.",
+  "event": {
+    "event": "usage",
+    "key_id": 123,
+    "account_id": "1711111111111",
+    "bridge_instance_id": "zh-test-1",
+    "turn_id": 42,
+    "tokens_in": 120,
+    "tokens_out": 18,
+    "model": "openai/gpt-4o-mini"
+  },
+  "hub_response": { "ok": true, "accepted": true, "recorded": true, "relayed": false }
+}

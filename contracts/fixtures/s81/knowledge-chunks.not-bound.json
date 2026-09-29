@@ -1,0 +1,20 @@
+{
+  "contract": "bizcity-guru-context/1.2",
+  "name": "knowledge-chunks.not-bound",
+  "notes": "C-4 denial. Notebook 78 is not bound to the Guru that answers account 100123 on key 123 (or the Guru moved to scope.knowledge=base) => 404 notebook_not_bound in the R-ERROR-UX envelope. The cell treats it as 'unbound': deletes the local copy of that notebook for the tenant and does not retry until the next list shows it again.",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/guru/guru:2/knowledge/78?key_id=123&account_id=100123&since=&cursor=&limit=200",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Cell-Id": "zh-test-1" }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "ok": false,
+      "code": "notebook_not_bound",
+      "message": "Notebook này không gắn với Guru đang trả lời số này.",
+      "hint": "Chọn notebook cho Guru trong Bot Studio (Tri thức) rồi đồng bộ lại.",
+      "help_code": "S81-C4-404"
+    }
+  }
+}

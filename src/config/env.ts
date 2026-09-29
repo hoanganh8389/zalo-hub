@@ -1,0 +1,468 @@
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { LLM_PROVIDER_KINDS } from "./llm-provider-kind.js";
+import { isValidTimezone } from "../shared/current-datetime.js";
+
+// Nạp .env bằng API built-in của Node (>= 20.12); thiếu file thì lấy env từ OS.
+// `ENV_FILE` (đặt ở môi trường OS/Compose, ví dụ /config/.env) trỏ tới file .env nằm trong THƯ MỤC được mount:
+// đổi .env chỉ cần `docker compose restart` thay vì tạo lại container (tạo lại container trên VPS hay dính
+// overlay2 busy). Mount cả thư mục chứ không mount một file: sed -i/vim thay file bằng inode mới, mount một
+// file sẽ giữ nội dung cũ. Khi ENV_FILE ĐÃ đặt mà không đọc được thì phải NGÃ RÕ RÀNG - im lặng chạy bằng giá trị
+// mặc định (CELL_ID=zh-local-1, DB rỗng...) nguy hiểm hơn là không khởi động.
+const envFile = process.env.ENV_FILE?.trim();
+try {
+  process.loadEnvFile(envFile || undefined);
+} catch (err) {
+  if (envFile) {
+    throw new Error(
+      `Không đọc được ENV_FILE=${envFile}: ${err instanceof Error ? err.message : String(err)} (file phải tồn tại và đọc được bởi user node, uid 1000)`,
+    );
+  }
+  /* không có .env - dùng biến môi trường hệ thống */
+}
+
+/**
+ * "KEY=" trong .env cho ra chuỗi rỗng, không phải undefined - mà `.env.example`
+ * ship đúng dạng đó cho các biến tùy chọn. Không quy về undefined thì copy
+ * example nguyên bản là crash lúc boot ("DASHBOARD_PASSWORD: tối thiểu 8 ký tự")
+ * dù ý nghĩa mong muốn là "không set = tắt dashboard".
+ */
+const emptyToUndefined = (value: unknown): unknown => (value === "" ? undefined : value);
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error"]).default("info"),
+  DATA_DIR: z.string().default("./data"),
+
+  LLM_PROVIDER: z.enum(LLM_PROVIDER_KINDS).default("openai-compatible"),
+  LLM_BASE_URL: z.preprocess(emptyToUndefined, z.string().startsWith("http").optional()),
+  // Để trống được: key và tên model đều nhập được ở trang Providers trên
+  // dashboard (lưu DB, key thì mã hóa). Thiếu cả 2 nơi thì lượt agent lỗi với
+  // thông báo rõ, KHÔNG chết lúc boot - phải vào được dashboard mới nhập được,
+  // mà chết lúc boot thì không có dashboard nào để vào.
+  LLM_API_KEY: z.string().default(""),
+  // Trước đây là `.min(1)`, tức BẮT BUỘC. Nhưng model là thứ người ta đổi
+  // thường xuyên nhất trên dashboard, nên bắt buộc trong env vừa thừa vừa gây
+  // hiểu nhầm: giá trị cũ nằm lại trong `.env` mà DB đang gánh, người đọc file
+  // tưởng đó là model đang chạy. Cùng nếp với LLM_API_KEY.
+  LLM_MODEL: z.string().default(""),
+  // Mặc định 10 (trước là 8). Đo trên Gemini 06/08/2026 với yêu cầu "tóm tắt 10
+  // tin": model tiêu 6-8 bước chỉ để TÌM rồi hết bước, chưa kịp mở bài nào bằng
+  // web_fetch, nên câu trả lời toàn ý chung chung không số liệu. 10 để một lượt
+  // nghiên cứu còn chỗ vừa tìm vừa đọc. Không nới hơn: mỗi bước là một lần gọi
+  // model, mà trần token ngữ cảnh và trần thời gian lượt vẫn phải gánh phần sau.
+  LLM_MAX_STEPS: z.coerce.number().int().min(1).max(30).default(10),
+  // Trần token cho phần INPUT của một lần gọi model. Trước khi có nó, ngữ cảnh
+  // chỉ bị chặn bằng SỐ TIN (HISTORY_CONTEXT_LIMIT) - mà một tin Zalo dài tùy
+  // ý, nên đó là đếm nhầm đơn vị. Đo trên DB thật: đã có lượt cộng dồn 184.835
+  // token qua 8 step. Mặc định 128k khớp cửa sổ phổ thông của model hiện nay;
+  // agent chạy model khác đặt riêng được ở trang Agents.
+  LLM_CONTEXT_WINDOW: z.coerce.number().int().min(4_000).max(2_000_000).default(128_000),
+  // Chặn vòng lặp tool. Trước khi có ba biến này, chặn trên duy nhất là
+  // LLM_MAX_STEPS: model gọi cùng một tool lỗi 5 lần liên tiếp thì đốt nửa số
+  // bước mà không ai chặn. Số mặc định lấy đúng của `tool_guardrails.py`
+  // (Hermes), vốn đã chạy thật ở đó. Ngưỡng CẢNH BÁO suy ra bằng nửa ngưỡng
+  // chặn nên không thêm ba biến nữa.
+  //
+  // RÀNG BUỘC CHÉO với LLM_MAX_STEPS: ngưỡng cao BẰNG trần step là ngưỡng không
+  // bao giờ tới lượt (mỗi step một lệnh gọi thì stepCountIs dừng trước). Ở Hermes
+  // ba số này sống chung với max_iterations=90 nên 8 chỉ là 9% ngân sách. Từ khi
+  // trần mặc định lên 10 thì SAME_TOOL_BLOCK=8 đã nằm dưới trần và tự nổ được;
+  // phép kẹp trong `nguongTheoTranStep` vẫn giữ, vì trần đặt tay xuống thấp
+  // (agent chạy model rẻ) lại đưa ngưỡng ra ngoài tầm với ngay.
+  TOOL_LOOP_SAME_ARGS_BLOCK: z.coerce.number().int().min(2).max(30).default(5),
+  TOOL_LOOP_SAME_TOOL_BLOCK: z.coerce.number().int().min(2).max(50).default(8),
+  TOOL_LOOP_NO_PROGRESS_BLOCK: z.coerce.number().int().min(2).max(30).default(5),
+  // Trần thời gian cho CẢ lượt agent. Không có nó thì chặn trên duy nhất là mặc
+  // định của undici (300s chờ header) nhân maxRetries nhân số step - router nhận
+  // kết nối rồi treo là khóa luôn thread đó hàng giờ, và mọi tin nhắn sau phải
+  // xếp hàng chờ. RÀNG BUỘC: phải LỚN HƠN IMAGE_GEN_TIMEOUT_MS (mặc định 600s),
+  // vì thời gian chạy tool nằm trong lượt; đặt thấp hơn là giết ngang lượt vẽ
+  // ảnh hợp lệ. Đo thật: lượt nặng nhất quan sát được là 236s (tạo file Word).
+  LLM_TURN_TIMEOUT_MS: z.coerce.number().int().min(60_000).max(3_600_000).default(900_000),
+  // Trần token model được sinh ra mỗi lượt. Phải đủ chỗ cho lượt TỐN NHẤT là
+  // gọi tool tạo file: model viết cả nội dung file vào tool call. Đo thật một
+  // báo cáo 6 sheet (15.000 ký tự nội dung) tốn ~7.100 token payload; cộng
+  // reasoning (LLM_REASONING_EFFORT) và câu trả lời -> 16.384 là vừa đủ có biên.
+  // RÀNG BUỘC: hạ số này xuống dưới ~12.000 thì DOCUMENT_MAX_CHARS phải hạ theo,
+  // nếu không model bị cắt giữa tool call (finishReason "length") và mất cả lượt.
+  // Đây là TRẦN, không phải mục tiêu - trả lời chat thường vẫn vài trăm token.
+  // Model đang dùng đỡ được thoải mái: gpt-5.6-sol 128.000, deepseek-v4-pro 50.000.
+  LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).default(16_384),
+  // Mức "suy nghĩ" (reasoning/thinking) của model - học Hermes: không bật thì
+  // model lướt 50k token nội dung trang trong 1 lượt đọc, việc cần nghĩ từng
+  // bước (đối chiếu số vé, đọc bảng) sẽ ẩu. off = tắt hẳn.
+  LLM_REASONING_EFFORT: z.enum(["off", "low", "medium", "high", "xhigh"]).default("medium"),
+  // Gửi header x-session-id ổn định theo thread để router bật prompt caching.
+  // Không gửi thì 9Router rơi về fallback băm text assistant - text đó dài thêm
+  // mỗi lượt nên khóa đổi liên tục và cache không bao giờ trúng. Tắt khi router
+  // đổi quy ước header hoặc cần cô lập từng request.
+  LLM_CACHE_SESSION_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+
+  // Lượt đang chạy tự kéo tin người dùng vừa nhắn thêm vào giữa chừng, ở ranh
+  // giới step. Không có nó thì lượt đầu vẫn chạy trọn theo bối cảnh thiếu rồi
+  // tin nhắn thêm mới được xử lý ở lượt sau - xem mid-turn-injection.ts.
+  MID_TURN_INJECTION_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+
+  // Nhắn một câu trấn an khi người ta gửi tin lúc bot đã bận LÂU hơn ngần này.
+  // Mặc định 10 phút = đúng lúc "đang nhập..." tự tắt (typing-indicator.ts):
+  // trước mốc đó người nhắn đã có ba tín hiệu (đang nhập, đã xem, reaction) nên
+  // thêm một tin text chỉ là nhiễu, và tốn thêm một lượt gọi API không chính
+  // thức. Sau mốc đó thì im lặng hoàn toàn - đã xảy ra thật ngày 2026-08-04.
+  // Đặt 0 để tắt hẳn.
+  BUSY_ACK_AFTER_MS: z.coerce.number().int().min(0).max(3_600_000).default(600_000),
+
+  // Múi giờ của bot: bơm ngày vào system prompt + tool get_datetime.
+  // Kiểm IANA hợp lệ ngay lúc boot thay vì để lượt agent đầu tiên mới lộ.
+  BOT_TIMEZONE: z
+    .string()
+    .default("Asia/Ho_Chi_Minh")
+    .refine(isValidTimezone, "phải là tên timezone IANA, vd Asia/Ho_Chi_Minh"),
+  // Key Brave dự phòng cho web search. Nên nhập ở trang Tools trên dashboard
+  // (lưu DB, mã hóa) - env chỉ dùng khi DB chưa có. DuckDuckGo luôn là lưới
+  // đỡ cuối nên thiếu key vẫn tìm được.
+  BRAVE_SEARCH_API_KEY: z.string().default(""),
+  // Tavily/Exa/Linkup - 3 provider TRẢ PHÍ được ưu tiên đứng ĐẦU chuỗi tìm
+  // kiếm (trước cả Brave) khi có key, xem `searchWeb()`. Cùng nếp với Brave:
+  // nên nhập ở trang Tools trên dashboard (lưu DB, mã hóa), env chỉ dùng khi
+  // DB chưa có.
+  TAVILY_API_KEY: z.string().default(""),
+  EXA_API_KEY: z.string().default(""),
+  LINKUP_API_KEY: z.string().default(""),
+  // Số kết quả web search tối đa trả cho agent mỗi lần tìm
+  WEB_SEARCH_MAX_RESULTS: z.coerce.number().int().min(1).max(10).default(5),
+  // Số ký tự tối đa web_fetch trả cho model. Từng để 8000 và dính lỗi thật:
+  // trang xổ số phần đầu toàn menu, bảng kết quả nằm sau ký tự 8300 -> bị cắt
+  // mất, bot tưởng trang không có dữ liệu. GoClaw để 60000; mình để 15000 vì
+  // mỗi ký tự là token trả tiền, kèm lọc menu trong html-to-text để nội dung
+  // thật không bị rác đẩy ra khỏi cap.
+  WEB_FETCH_MAX_CHARS: z.coerce.number().int().min(2000).max(100_000).default(15_000),
+  // Fetch tự làm hỏng hoặc ra quá ít chữ (trang render bằng JavaScript, chặn
+  // bot) thì đẩy URL qua Jina Reader - đo thực tế cứu được giavang.doji.vn và
+  // vnexpress. Đánh đổi: chậm hơn nhiều và URL đi qua bên thứ ba, tắt được ở đây.
+  WEB_FETCH_FALLBACK_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+
+  // Model chính có đọc được ảnh không. auto = tự hỏi router qua GET {baseUrl}/models
+  // (9Router trả capabilities.vision cho từng model; endpoint khác không có field
+  // này thì coi như đọc được - giữ hành vi cũ). on/off = ép tay, dùng khi endpoint
+  // không phải 9Router mà model thật sự không có vision.
+  LLM_VISION_MODE: z.enum(["auto", "on", "off"]).default("auto"),
+  // Model phụ "đọc ảnh thuê" khi model chính không có vision: mô tả ảnh thành text
+  // 1 lần (cache trong DB), model chính đọc text. Gemini free tier qua endpoint
+  // OpenAI-compatible là lựa chọn tiêu chuẩn (GoClaw cũng dùng gemini làm mắt).
+  // Cấu hình được từ dashboard (trang Providers) - env chỉ là giá trị khởi điểm.
+  VISION_SIDECAR_BASE_URL: z.preprocess(emptyToUndefined, z.string().startsWith("http").optional()),
+  VISION_SIDECAR_MODEL: z.string().default(""),
+  VISION_SIDECAR_API_KEY: z.string().default(""),
+
+  HISTORY_CONTEXT_LIMIT: z.coerce.number().int().min(1).max(200).default(20),
+  // Ảnh cũ trong history được nạp lại vào context để model "nhớ" ảnh đã nhận.
+  // MỖI ảnh tốn ~1500-2500 token và bị gửi lại ở MỌI step của lượt agent.
+  //
+  // Mặc định TỪNG là 1 (2026-09-17: đã trả giá thật) - Zalo tách 1 lần gửi
+  // nhiều ảnh thành NHIỀU tin riêng (mỗi tin 1 ảnh, không caption), còn
+  // @mention (bắt buộc để bot trả lời trong nhóm, `groupRequireMention`) hay
+  // rơi vào một tin CHỮ RIÊNG gửi SAU đó vài chục giây tới vài phút - đo thật
+  // 3 ca liên tiếp cùng 1 người dùng, khoảng cách 28s/88s/268s. Ảnh-bare không
+  // mention nên KHÔNG vào được lượt live (`allowlist-filter.ts`'s mention-gate
+  // chạy per-message, trước khi gộp batch), chỉ ghi passive vào history - rồi
+  // limit=1 chỉ kéo lại được ĐÚNG 1 ảnh gần nhất khi tin @mention tới, dù cả
+  // 3 ảnh đã nằm sẵn trong history. Hệ quả đo được: bot TỰ BỊA lý do ("hệ
+  // thống Zalo chỉ chuyển vào được đúng 1 ảnh, 2 ảnh còn lại bị Zalo làm
+  // rơi") - sai hoàn toàn, ảnh không hề mất, chỉ bị NGÂN SÁCH này chặn lại.
+  // Nâng lên 4 - đủ cho đúng 3 ca thật đã đo (mỗi ca đúng 3 ảnh) có thêm 1 dư,
+  // không nhảy hẳn lên 6-8 vì chi phí NHÂN THEO SỐ STEP của lượt agent (turn
+  // 3 step thì 4 ảnh bị tính tiền 3 lần, không phải 1). 0 = tắt hẳn.
+  HISTORY_IMAGE_CONTEXT_LIMIT: z.coerce.number().int().min(0).max(20).default(4),
+  // Cỡ ảnh lấy từ payload Zalo: normal (mặc định, đủ đọc chữ số, rẻ),
+  // hd (nét nhất, đắt gấp mấy lần), thumb (rẻ nhất nhưng hay mất chữ số).
+  ZALO_IMAGE_QUALITY: z.enum(["thumb", "normal", "hd"]).default("normal"),
+  // Ảnh nhận được lưu vào data/media để xem lại; file cũ hơn N ngày bị xóa
+  // (dọn lúc khởi động + mỗi 24h) để đĩa không phình vô hạn.
+  MEDIA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+  // Giới hạn tool tạo file .docx/.xlsx. Bot đọc tin người lạ nên phải chặn
+  // trước: nội dung khổng lồ vừa tốn CPU/đĩa vừa ra file không ai đọc nổi.
+  DOCUMENT_MAX_BLOCKS: z.coerce.number().int().min(1).max(500).default(60),
+  DOCUMENT_MAX_ROWS: z.coerce.number().int().min(1).max(5000).default(200),
+  DOCUMENT_MAX_CHARS: z.coerce.number().int().min(500).max(500_000).default(20_000),
+  // Báo cáo tử tế hay có 5-7 sheet (tổng quan, chi tiết, số liệu, rủi ro,
+  // nguồn) - trần 5 chặn oan nên để 10
+  DOCUMENT_MAX_SHEETS: z.coerce.number().int().min(1).max(50).default(10),
+  // Bài thuyết trình vừa phải (mở đầu + vài slide nội dung + kết) tầm 10-20
+  // slide - trần 30 đủ rộng mà vẫn chặn được lượt lạm dụng dựng deck khổng lồ
+  DOCUMENT_MAX_SLIDES: z.coerce.number().int().min(1).max(100).default(30),
+  // Số file tối đa 1 thread được tạo trong 1 giờ - chặn spam "xuất file" liên tục
+  DOCUMENT_MAX_PER_HOUR: z.coerce.number().int().min(1).max(200).default(10),
+
+  // Tool vẽ ảnh. Endpoint OpenAI-compatible /v1/images/generations (9Router,
+  // OpenAI, hoặc gateway bất kỳ nói cùng giao thức). Cấu hình được từ dashboard
+  // (Settings của dòng tool trên trang Tools) - env chỉ là giá trị khởi điểm.
+  // KHÔNG tự dò được model như sidecar: /v1/models chỉ liệt kê model chat.
+  IMAGE_GEN_BASE_URL: z.preprocess(emptyToUndefined, z.string().startsWith("http").optional()),
+  IMAGE_GEN_MODEL: z.string().default(""),
+  IMAGE_GEN_API_KEY: z.string().default(""),
+  // Vẽ 1 ảnh mất ~70 giây (đo trên cx/gpt-5.5-image) và TỐN TIỀN THẬT mỗi lần.
+  // Bot đọc tin người lạ nên trần này là hàng phòng thủ chính chống đốt quota.
+  IMAGE_GEN_MAX_PER_HOUR: z.coerce.number().int().min(1).max(100).default(10),
+  // Ghi log ra file JSON xoay vòng trong data/logs. Không bật thì log chỉ tồn
+  // tại trong terminal đang chạy bot - đóng terminal là mất sạch, và trên VPS
+  // thì không có gì để lần lại khi có sự cố.
+  LOG_FILE_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+  // Giữ lại bao nhiêu file (xoay vòng mỗi ngày 1 file). File ghi MỌI mức kể cả
+  // debug, độc lập với LOG_LEVEL của terminal - terminal cần gọn, file cần đủ.
+  LOG_FILE_KEEP_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+
+  // Trace từng step của lượt agent (model nói gì, gọi tool nào với tham số gì,
+  // provider cảnh báo gì). Tắt thì bot vẫn chạy, chỉ mất đường chẩn đoán.
+  AGENT_TRACE_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+  // Trần ký tự mỗi mẩu nội dung trong trace. Trace chứa NGUYÊN VĂN tin nhắn của
+  // người thật nên cắt ngắn vừa đỡ phình DB vừa đỡ lưu dư thông tin cá nhân.
+  // Phần bị cắt vẫn ghi kèm độ dài thật để biết mình đang mất bao nhiêu.
+  AGENT_TRACE_MAX_CHARS: z.coerce.number().int().min(50).max(20_000).default(500),
+  // Bảng agent_steps phình nhanh nhất trong DB (mỗi lượt vài step, mỗi step vài
+  // mẩu nội dung), nên dọn cùng nhịp với media.
+  AGENT_TRACE_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+
+  // Mức chi tiết khi vẽ. Đo A/B cùng prompt: "high" ra ảnh giàu chi tiết hơn
+  // hẳn (khối phát sáng, lớp sóng hạt, nhiều tầng biểu đồ) mà KHÔNG chậm hơn
+  // (50s so với 60s). Đổi lại nhà cung cấp thường tính phí cao hơn mức mặc
+  // định - hạ xuống "medium" nếu thấy tốn. "standard"/"hd" là của dòng dall-e.
+  IMAGE_GEN_QUALITY: z.enum(["auto", "low", "medium", "high", "standard", "hd"]).default("high"),
+  // Phép đo ĐÚNG cho stream: im lặng bao lâu thì coi là kết nối chết. Đo thật
+  // trên prompt nặng (tổng 135 giây): provider bắn keepalive đều mỗi 30 giây,
+  // khoảng im lặng dài nhất 30.1 giây. 90s = gấp 3 lần nhịp đó. Vẽ lâu mà stream
+  // còn chảy là KHỎE, im lặng lâu mới là CHẾT - trần tổng không phân biệt được.
+  IMAGE_GEN_STALL_MS: z.coerce.number().int().min(30_000).max(300_000).default(90_000),
+  // Chốt chặn cuối cho cả lượt vẽ. KHÔNG phải để cắt lượt vẽ chậm (trần im lặng
+  // lo việc đó) mà chỉ chặn ca bệnh lý: provider bắn keepalive mãi không vẽ
+  // xong. Để rộng vì prompt phức tạp đo được 135 giây, và trên web có ca 3-4 phút.
+  IMAGE_GEN_TIMEOUT_MS: z.coerce.number().int().min(30_000).max(1_800_000).default(600_000),
+
+  // Tạo nhạc (create_music, google/lyria-3-pro-preview qua OpenRouter) - cấu
+  // hình model/voice/format/key nằm RIÊNG từng agent (agent-store.ts), 3 biến
+  // dưới đây chỉ là trần dùng CHUNG cho mọi agent. Đo thật trên OpenRouter
+  // Playground: bài hát đầy đủ mất 37-63 giây, $0,08/bài.
+  MUSIC_GEN_MAX_PER_HOUR: z.coerce.number().int().min(1).max(100).default(5),
+  MUSIC_GEN_STALL_MS: z.coerce.number().int().min(30_000).max(300_000).default(60_000),
+  MUSIC_GEN_TIMEOUT_MS: z.coerce.number().int().min(30_000).max(1_800_000).default(240_000),
+
+  // Tạo video (create_video, bytedance/seedance-2.0-mini qua OpenRouter) - cấu
+  // hình model/key nằm RIÊNG từng agent (agent-store.ts), 2 biến dưới đây chỉ
+  // là trần dùng CHUNG cho mọi agent. Video BẤT ĐỒNG BỘ như Vbee (submit rồi
+  // poll), không có mốc thời gian thật đo được (docs OpenRouter không công bố)
+  // nên để trần rộng - video dài 15 giây nhiều khả năng lâu hơn hẳn 1 bài hát.
+  VIDEO_GEN_MAX_PER_HOUR: z.coerce.number().int().min(1).max(100).default(3),
+  VIDEO_GEN_TIMEOUT_MS: z.coerce.number().int().min(30_000).max(1_800_000).default(600_000),
+  // Trần cho cả lần mở Chrome + in PDF. Đo thật trên máy Windows này: tài liệu
+  // 1 trang xong trong ~1,5 giây kể cả khởi động Chrome nguội. Để 60s là rộng
+  // gấp nhiều lần, đủ cho tài liệu dài trên máy yếu mà vẫn chặn được ca Chrome
+  // treo - thiếu trần thì tiến trình Chrome sống mãi và giữ luôn cả lượt agent.
+  PDF_RENDER_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(300_000).default(60_000),
+
+  // Memory lớp 2: đủ N tin rớt khỏi cửa sổ replay thì gộp vào summary của thread
+  SUMMARY_TRIGGER_MESSAGES: z.coerce.number().int().min(5).max(500).default(30),
+  // Memory lớp 3: tối đa bao nhiêu fact được lưu cho mỗi người/nhóm
+  MEMORY_MAX_FACTS_PER_SUBJECT: z.coerce.number().int().min(1).max(1000).default(50),
+  // Số tin tối đa giữ lại mỗi thread; tin cũ hơn bị xóa sau mỗi lần ghi để DB
+  // không phình vô hạn khi bot chạy dài ngày.
+  HISTORY_MAX_MESSAGES_PER_THREAD: z.coerce.number().int().min(20).max(100_000).default(500),
+  // D-ZA-3: tin của account TENANT cũ hơn N ngày bị xoá (lịch sử đầy đủ ở CRM site). Đơn chủ không áp.
+  HISTORY_RETENTION_DAYS: z.coerce.number().int().min(1).max(30).default(14),
+  SEND_DELAY_MIN_MS: z.coerce.number().int().min(0).default(800),
+  SEND_DELAY_MAX_MS: z.coerce.number().int().min(0).default(2500),
+  // Zalo chặn tin quá dài ở phía server (error_code 118 "Nội dung quá dài") -
+  // zca-js không kiểm gì nên vượt ngưỡng là mất trắng cả câu trả lời. Đo được:
+  // chính Zalo tự cắt tin dán vào thành đoạn 2613 ký tự, tức trần thật >= 2613;
+  // repo tham khảo zalo-personal chốt 4000 làm trần cứng và 2000 mỗi đoạn gửi.
+  // Để 2000 cho có biên (phòng khi Zalo tính theo BYTE - tiếng Việt 1 ký tự
+  // ~1.4 byte). Nâng lên thì ít tin hơn nhưng gần ngưỡng vỡ hơn.
+  ZALO_RICH_TEXT_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+  // 2800 chứ không phải 3000: mốc cao nhất ĐO ĐƯỢC là gửi được là 2867 byte,
+  // mốc thấp nhất đo được là bị chối là 3712. Lấy ngay dưới mốc đã chứng minh
+  // thay vì đoán giữa khoảng - phần dư dành cho sai số giữa JSON mình tính và
+  // JSON zca-js thật sự gửi (nó còn đổi `ind_$` thành `ind_10`).
+  ZALO_RICH_TEXT_MAX_PAYLOAD_BYTES: z.coerce.number().int().min(1000).max(3600).default(3250),
+  ZALO_MAX_MESSAGE_CHARS: z.coerce.number().int().min(500).max(4000).default(2000),
+  // Trần số tin cho 1 lượt trả lời. Bắn quá nhiều tin liên tiếp là hành vi dễ
+  // bị Zalo đánh dấu spam; vượt trần thì đoạn cuối kèm ghi chú "phần sau còn dài".
+  ZALO_MAX_MESSAGE_PARTS: z.coerce.number().int().min(1).max(20).default(5),
+  // Thời gian chờ gộp tin nhắn cùng thread thành 1 lượt agent (ảnh + caption,
+  // hoặc user nhắn liền nhiều tin ngắn). Cao hơn = gộp tốt hơn nhưng trả lời chậm hơn.
+  MESSAGE_BATCH_DEBOUNCE_MS: z.coerce.number().int().min(0).max(15000).default(2500),
+  // PHASE-0.81 S81-X4 (DL-19, R-BC-5): debounce THÍCH ỨNG - mỗi tin mới vẫn kéo dài chờ gộp, nhưng không quá mốc này
+  // tính từ tin ĐẦU của cụm. Khách gõ liên tục không còn đẩy lượt trả lời ra xa mãi. 0 = không trần (hành vi cũ).
+  MESSAGE_BATCH_MAX_WAIT_MS: z.coerce.number().int().min(0).max(60000).default(4000),
+  // PHASE-0.81 S81-X4 (DL-17, R-BC-6): gửi từng đoạn NGAY khi model viết xong đoạn đó (≥ REPLY_STREAM_MIN_CHARS), thay vì
+  // chờ cả câu trả lời. Mặc định TẮT tới khi canary SW-81 xác nhận - bật bằng trang Cấu hình của cell.
+  REPLY_STREAM_PARTS: z.preprocess(emptyToUndefined, z.stringbool().default(false)),
+  REPLY_STREAM_MIN_CHARS: z.coerce.number().int().min(40).max(2000).default(120),
+  // Zalo không có API tắt "đang nhập", chỉ báo tự hết sau vài giây -> phải bắn
+  // lặp lại theo chu kỳ này cho tới khi gửi xong câu trả lời
+  TYPING_REFRESH_MS: z.coerce.number().int().min(1000).max(10000).default(3000),
+
+  // ===== Lịch hẹn (scheduler): bot tự nhắn theo lịch =====
+  // Tắt thì vòng tick không chạy - job vẫn nằm nguyên trong DB, chỉ đơn giản
+  // không job nào được gửi. Bật lại chạy tiếp ngay, không mất job.
+  SCHEDULER_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+  // Chu kỳ quét job đến hạn. Bảng scheduled_jobs rất nhỏ (mỗi thread bị chặn ở
+  // SCHEDULER_MAX_JOBS_PER_THREAD) nên 30s quét 1 lần dư sức, không cần thấp hơn.
+  SCHEDULER_TICK_MS: z.coerce.number().int().min(5000).max(300_000).default(30_000),
+  // Chặn `every`/`cron` dày hơn mức này NGAY LÚC TẠO job - lưới đỡ ĐẦU chống
+  // spam. `every 1m` = 1440 tin/ngày vào một nick cá nhân, đúng chữ ký khoá nick.
+  SCHEDULER_MIN_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(5),
+  // Trần số job ĐANG BẬT mỗi cuộc trò chuyện - chặn 1 thread tạo vô số lời nhắc.
+  SCHEDULER_MAX_JOBS_PER_THREAD: z.coerce.number().int().min(1).max(200).default(20),
+  // Trần tin CHỦ ĐỘNG (do scheduler tự bắn, không phải trả lời tin tới) mỗi
+  // thread mỗi ngày - đếm theo ngày BOT_TIMEZONE. Lưới đỡ CUỐI, độc lập với
+  // chặn lúc tạo job ở trên.
+  SCHEDULER_MAX_PROACTIVE_PER_DAY: z.coerce.number().int().min(1).max(100).default(10),
+  // Rải đều tin chủ động: hàng đợi TOÀN CỤC (khác rate-limiter hiện có vốn chỉ
+  // xếp hàng trong 1 thread), cách nhau chừng này giữa 2 tin chủ động bất kỳ thread nào.
+  SCHEDULER_SEND_GAP_MS: z.coerce.number().int().min(0).max(300_000).default(20_000),
+  // Job `once` trễ trong khoảng này vẫn gửi bình thường; trễ hơn VẪN GỬI (không
+  // nuốt im lặng một lời NHẮC HẸN) nhưng kèm nhãn "nhắc trễ, lịch gốc ...".
+  SCHEDULER_ONCE_GRACE_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
+  // Job `once` bị TRẦN NGÀY chặn thì đẩy sang giờ này của NGÀY MAI (không phải
+  // 00:00 - dồn về đúng nửa đêm làm mất nhãn "nhắc trễ" + dồn cả loạt job hoãn
+  // thành 1 chùm tin lúc trần vừa reset).
+  SCHEDULER_DEFERRED_RUN_HOUR: z.coerce.number().int().min(0).max(23).default(8),
+  // Giữ tối đa bấy nhiêu lượt chạy gần nhất mỗi job trong scheduled_job_runs;
+  // cũ hơn bị dọn ngay sau khi ghi lượt mới (cùng pattern prune của history-store).
+  SCHEDULER_RUN_LOG_KEEP: z.coerce.number().int().min(5).max(1000).default(50),
+
+  // ===== Phát hiện dồn dập/spam trong nhóm (group-flood-*.ts) =====
+  // 1 người gửi đủ số tin này trong GROUP_FLOOD_WINDOW_SECONDS thì bot coi là
+  // dồn dập, gửi cảnh báo công khai tag admin thật. Chỉ đo NHỊP GỬI (không đọc
+  // hiểu nội dung) nên không thể bị lừa bằng lời lẽ khéo léo.
+  GROUP_FLOOD_MSG_THRESHOLD: z.coerce.number().int().min(2).max(100).default(5),
+  GROUP_FLOOD_WINDOW_SECONDS: z.coerce.number().int().min(5).max(600).default(20),
+  // Sau khi đã xử lý 1 đợt dồn dập (cảnh báo hoặc lên lịch kick), bot im lặng
+  // với đúng cặp (nhóm, người đó) trong khoảng này - tránh chính bot trở thành
+  // nguồn spam thứ hai (cứ mỗi cửa sổ vượt ngưỡng lại cảnh báo lặp lại).
+  GROUP_FLOOD_ALERT_COOLDOWN_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  // Chỉ có tác dụng khi account bật autoKickFloodEnabled (mặc định TẮT). Admin/
+  // phó nhóm THẬT (xác thực qua getGroupInfo, không tin lời tự xưng) gửi bất kỳ
+  // tin gì trong nhóm lúc chờ sẽ huỷ kick.
+  GROUP_FLOOD_KICK_VETO_SECONDS: z.coerce.number().int().min(10).max(600).default(45),
+
+  // ===== Tự động tag lại người đã @tag mình (auto-tag-back-guard.ts) =====
+  // Bot tự @tag lại đúng người (hay bot khác) vừa @tag mình trong nhóm - nhưng
+  // tối đa 1 lần cho CÙNG một người/thread trong khoảng này, để chặn vòng lặp
+  // tag vô hạn nếu đầu kia cũng có logic "được tag thì tag lại" (2 bot cứ đá
+  // qua đá lại).
+  AUTO_TAG_BACK_COOLDOWN_SECONDS: z.coerce.number().int().min(5).max(600).default(45),
+
+  // Dashboard web (Hono, cùng process). Không set DASHBOARD_PASSWORD = dashboard tắt.
+  DASHBOARD_PORT: z.coerce.number().int().min(1).max(65535).default(3900),
+  DASHBOARD_PASSWORD: z.preprocess(
+    emptyToUndefined,
+    z.string().min(8, "tối thiểu 8 ký tự").optional(),
+  ),
+  // Dashboard chạy sau reverse proxy HTTPS (Caddy/Nginx). Bật thì tin
+  // X-Forwarded-For do proxy ghi (để rate-limit login đúng IP client) và gắn cờ
+  // Secure vào cookie session. PHẢI để false khi truy cập trực tiếp qua http,
+  // nếu không cookie không bao giờ được gửi và không đăng nhập được.
+  DASHBOARD_BEHIND_PROXY: z.preprocess(emptyToUndefined, z.stringbool().default(false)),
+  // PHASE-0.81 S81-X1a (0.80/23 R1): dashboard ẩn NỘI DUNG (tin, memory, tên khách, trace, lịch) của số thuộc tenant,
+  // chỉ còn số liệu. Mặc định BẬT; đặt false chỉ khi chẩn đoán có người chịu trách nhiệm (xem src/server/tenant-redact.ts).
+  DASHBOARD_TENANT_REDACT: z.preprocess(emptyToUndefined, z.stringbool().default(true)),
+
+  // ===== PHASE-0.80 · zalo-hub cell (Track A) =====
+  // Định danh cell = `bridge_instance_id` Hub dùng để gán account → cell.
+  CELL_ID: z.string().default("zh-local-1"),
+  // Bí mật dịch vụ giữa Hub và cell (01 §5.2). RỖNG = bề mặt `/wp/*` TẮT
+  // (401 mọi request, parity zca) và hub-sink không gửi gì - bản cài đơn chủ
+  // (không qua Hub) chạy y như Libe gốc.
+  CELL_SECRET: z.string().default(""),
+  // Gốc REST của Router Hub - mọi lời gọi ra (LLM on-behalf, /inbound) đều
+  // đi từ đây (D-L26′, R-B2B2C-ZH §5). Mặc định là Hub thật; test trỏ mock-hub.
+  HUB_BASE_URL: z.string().url().default("https://bizcity.vn/wp-json/bizcity/v1"),
+  // Bề mặt `/wp/*` cho Hub gọi - CHỈ loopback/mạng riêng (D-L38), không bao
+  // giờ ra tên miền công khai. Cell ở VPS khác Hub đặt WP_SURFACE_HOST = IP
+  // giao diện mạng riêng (Tailscale/WireGuard).
+  WP_SURFACE_PORT: z.coerce.number().int().min(1).max(65535).default(3901),
+  WP_SURFACE_HOST: z.string().default("127.0.0.1"),
+
+  // ===== PHASE-0.80 · store (Track D, SW-2) =====
+  // sqlite (mặc định, pilot 1a/1b) | mysql (sau G-2). Hợp đồng HTTP không đổi.
+  STORE_DRIVER: z.enum(["sqlite", "mysql"]).default("sqlite"),
+  MYSQL_HOST: z.string().default("127.0.0.1"),
+  MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
+  MYSQL_SOCKET: z.preprocess(emptyToUndefined, z.string().optional()),
+  MYSQL_USER: z.string().default("zalohub_rw"),
+  MYSQL_PASSWORD: z.string().default(""),
+  MYSQL_DATABASE: z.string().default("zalohub"),
+  // TLS tới MySQL: off (chỉ được khi host là loopback/socket) | require (mã hoá, không kiểm chứng chỉ)
+  // | verify (mã hoá + kiểm chứng chỉ; MYSQL_SSL_CA = đường dẫn file CA nếu chứng chỉ tự ký).
+  // MySQL ở máy khác BẮT BUỘC require/verify - cookie Zalo và nội dung chat đi qua kết nối này.
+  MYSQL_SSL: z.enum(["off", "require", "verify"]).default("off"),
+  MYSQL_SSL_CA: z.preprocess(emptyToUndefined, z.string().optional()),
+  // ≤ 10/cell để không làm MySQL của WP bị tải thêm (15 §7)
+  MYSQL_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(8),
+
+  // ===== PHASE-0.80 · tham số chỉnh được (đọc lại mỗi lần dùng) =====
+  // Nhân viên gõ tay (self-echo origin=crm) ⇒ bot im trong khoảng này (1a-7)
+  // Cửa sổ thử lại của outbox cell → Hub trước khi event thành `dead` (giờ). Hub thực tế từng tắc nhiều
+  // giờ đến nhiều ngày (zca-bridge: 481 job chết từ 22/8), nên phải dài hơn zca (25 lần × 300 s ≈ 2 giờ).
+  OUTBOX_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(720).default(48),
+  MANUAL_REPLY_PAUSE_MINUTES: z.coerce.number().int().min(0).max(1440).default(30),
+  // Branch 21 trả 403 on_behalf_denied ⇒ không gọi lại LLM cho account đó trong khoảng này (10 §6)
+  ON_BEHALF_DENIED_BACKOFF_MINUTES: z.coerce.number().int().min(1).max(1440).default(5),
+  // Số lượt agent chạy ĐỒNG THỜI tối đa cho một tenant - hàng công bằng (1c-3)
+  TENANT_MAX_CONCURRENT_TURNS: z.coerce.number().int().min(1).max(100).default(4),
+  // Circuit breaker LLM theo tenant: N lỗi liên tiếp ⇒ mở mạch trong M giây (1c-3)
+  LLM_CIRCUIT_FAILURES: z.coerce.number().int().min(1).max(100).default(5),
+  LLM_CIRCUIT_OPEN_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
+  // Semaphore dựng tài liệu docx/xlsx/pptx (1a-8, D-L19 = b)
+  DOCUMENT_RENDER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+  DOCUMENT_RENDER_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(600_000).default(60_000),
+
+  // Khóa CŨ khi xoay khóa mã hoá (1c-1): giải mã được bằng khóa cũ thì tự mã
+  // hoá lại bằng khóa mới ở lần đọc kế. Bỏ trống khi không xoay.
+  CREDENTIALS_ENCRYPTION_KEY_PREVIOUS: z.preprocess(
+    emptyToUndefined,
+    z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+  ),
+
+  // Khóa AES-256 mã hóa cookie Zalo trên đĩa
+  CREDENTIALS_ENCRYPTION_KEY: z
+    .string()
+    .regex(
+      /^[0-9a-fA-F]{64}$/,
+      'phải là 64 ký tự hex - tạo bằng: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"',
+    ),
+});
+
+const parsed = envSchema.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Cấu hình env không hợp lệ:");
+  for (const issue of parsed.error.issues) {
+    console.error(`  ${issue.path.join(".")}: ${issue.message}`);
+  }
+  process.exit(1);
+}
+
+export const env = parsed.data;
+
+// KHÔNG chặn boot khi thiếu LLM_BASE_URL, dù provider mặc định cần nó.
+//
+// Base URL nhập được ở trang Providers (lưu DB, và DB ĐÈ env), nên chặn ở đây
+// là chặn đúng người vừa cài xong và chưa kịp vào dashboard - mà không vào
+// được dashboard thì không có đường nào nhập. `resolveLanguageModel` đã ném lỗi
+// nói rõ ở lượt agent đầu tiên, sau khi đã hợp nhất DB với env, nên chỗ đó mới
+// là nơi biết đủ để phán xét.
+
+if (env.SEND_DELAY_MAX_MS < env.SEND_DELAY_MIN_MS) {
+  console.error("SEND_DELAY_MAX_MS phải >= SEND_DELAY_MIN_MS");
+  process.exit(1);
+}
+
+// Giữ ít hơn số tin agent đọc mỗi lượt = vừa ghi xong đã bị xóa mất context
+if (env.HISTORY_MAX_MESSAGES_PER_THREAD < env.HISTORY_CONTEXT_LIMIT) {
+  console.error("HISTORY_MAX_MESSAGES_PER_THREAD phải >= HISTORY_CONTEXT_LIMIT");
+  process.exit(1);
+}
+
+export const dataDir = path.resolve(env.DATA_DIR);
+fs.mkdirSync(dataDir, { recursive: true });

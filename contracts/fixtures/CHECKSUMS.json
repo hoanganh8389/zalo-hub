@@ -1,0 +1,23 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "accounts.create.json": "af9190f84746426370bd2e58379d34d73684a5ca9b15d7bce8f287c0de4708ad",
+    "bot_reply.json": "4c2389c598ec89870a31a6a0fd2716890bea476a11e02c5409f06a43ba1a332f",
+    "brain.threads.json": "239ccf373efb78a64aa54eb5aa14bda5112f8b5c6da55b530695615bd58ac9c8",
+    "brain.traces.json": "a256c787d3df65b24adbb5d692aeeed23371cb8314335923fa55ba30cc82b3b1",
+    "capability.json": "b3e67c7cdc9668d772b3f0dd996670bf5d3416ee7bd970a281221e3fb71a1735",
+    "config_bundle.json": "8938319ddadf61098fcfbb5ee2afe354e8a3f2d850d798fc28c04cc27bbe2ed7",
+    "inbound_forward.json": "370df29e5cf5259a7f9aa465fcd70faeade0e2b2b0ebf65fd3e3aae3a21b2c85",
+    "memory_upsert.json": "ed38c5598bc88469e5b91816ddb4eb25e4f744cee725b251d6d3ecb8c9a07f1f",
+    "on_behalf.denied.json": "77680598f0b10c9a56b9046ab73d438905432641e7175be13b7d2f3fb52f90f4",
+    "openai.chat.stream.json": "49ef6075f3a2e5fbdcc072af02795032189c8f250ce6d38ae073a133b0bc5bc6",
+    "outbound.json": "6ebd4e53dfe17289ee3984515e29dce0d40a507ede3b2839df62c69aac479e30",
+    "qr_status.json": "1612a8c662b005775b82b71c2feb035089b03989c16c934252b25f79cb3acbbc",
+    "supersede_notify.json": "0e22eb7dba16c882079b08f1d742d78d196bdb1acd02cdf57572b2d43731316e",
+    "tenant_deleted.json": "2ba703393ee8b190cd6b6da0e0a912dfbb3d1630df227114482a9008ec9169be",
+    "thread_state.json": "6abe7d528f07d5acc68ab9b345be85ec151dd73d1ccab32f68a8fec1437bb056",
+    "usage.json": "150320abb349926e24f8a111432e4e5a1725bd30a2e2bcd242b5b5e08222355a"
+  }
+}

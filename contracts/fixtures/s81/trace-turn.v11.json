@@ -1,0 +1,27 @@
+{
+  "contract": "zalo-hub-bridge/1.1",
+  "name": "trace-turn.v11",
+  "notes": "C-7 per-turn trace. Stored in `agent_turns.meta` (JSON) and returned by `GET /wp/brain/traces/:turn` next to the 1.0 fields (turn_id, account_id, conversation_id, steps[]). NEVER prompt/instruction/chunk text (R-BC-10) - only sources, counts, versions, timings. `guru.source` in profile|bundle|cell_default|none. `context.fetched` in prefetch|late|none. `reply_kind` in agent|fallback_error|silent (`silent` = gated/denied turn, `denied` carries the `ai_denied:*` reason). `spans` are ms from t_recv, non-decreasing. Numeric values are illustrative - tests compare keys and types.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/traces/5521",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "turn_id": 5521,
+      "account_id": "100123",
+      "conversation_id": "8123456789",
+      "reply_kind": "agent",
+      "denied": "",
+      "guru": { "source": "profile", "ref": "guru:2", "etag": "\"g-5d41\"", "instruction_chars": 1790 },
+      "context": { "blocks": 2, "contact": true, "fetched": "prefetch", "wait_ms": 140 },
+      "knowledge": { "hits": 3, "notebooks": { "77": "v-3f9a1c" }, "retrieve_ms": 12 },
+      "llm": { "provider": "openrouter", "model": "openai/gpt-4o-mini", "purpose": "bot_zalo", "cost_usd": 0.00123, "http": 200 },
+      "spans": { "t_recv": 0, "t_batch_close": 1200, "t_ctx_ready": 1340, "t_first_token": 2100, "t_first_send": 2600, "t_done": 3900 },
+      "steps": []
+    }
+  }
+}

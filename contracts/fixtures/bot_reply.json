@@ -1,0 +1,22 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "bot_reply",
+  "notes": "cell -> Hub -> WP after Zalo returned the msgId of each part (src/zalo/deliver-chat-reply.ts). WP writes `outgoing`, system_source='zalo_hub'. `idempotency_key` = botReplyIdempotencyKey(key_id, account_id, turn_id, part) = `zh:<key_id>:<account_id>:<turn_id>:<part>`; the Hub dedupes bot_reply by it. `message_id` is REQUIRED. `trace_ref` = `turn:<turn_id>`. `reply_kind` (2026-09-27, PHASE-0.80 doc 28 T-2): `agent` = the model really wrote it; `fallback_router_empty` / `fallback_step_limit` = one of agent-loop.ts's own fixed apology sentences, never sent by the Guru/model — WP should show these differently, not as a real answer.",
+  "event": {
+    "event": "bot_reply",
+    "account_id": "1711111111111",
+    "bridge_instance_id": "zh-test-1",
+    "conversation_id": "8123456789",
+    "thread_kind": "user",
+    "message_id": "zm-1758790000042",
+    "text": "Dạ shop còn hàng ạ, anh/chị cần size nào?",
+    "part": 1,
+    "parts": 1,
+    "attachments": [],
+    "trace_ref": "turn:42",
+    "idempotency_key": "zh:123:1711111111111:42:1",
+    "sent_at": "2026-09-26T03:00:00.000Z",
+    "reply_kind": "agent"
+  },
+  "hub_response": { "ok": true, "accepted": true, "recorded": true, "relayed": true }
+}

@@ -1,0 +1,14 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "supersede_notify",
+  "notes": "cell -> Hub when the same Zalo uid logs in on another account/tenant of the cell (src/zalo/account-manager.ts): the old account is kicked (logged_out, enabled=false). Parity zca wpSink.postSuperseded: this event is POSTed to the Hub's SEPARATE route `bizcity/v1/zalo-personal-bridge/superseded` (hub-client eventUrl), not to /inbound; the Hub reads `superseded_account_id` / `new_account_id`.",
+  "event": {
+    "event": "supersede_notify",
+    "bridge_instance_id": "zh-test-1",
+    "superseded_account_id": "1711111111111",
+    "new_account_id": "1711111111112",
+    "reason": "same_zalo_uid_logged_in_elsewhere",
+    "trace_id": "9b8c7d6e5f4a"
+  },
+  "hub_response": { "ok": true, "accepted": true }
+}

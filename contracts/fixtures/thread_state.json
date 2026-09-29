@@ -1,0 +1,15 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "thread_state",
+  "notes": "cell -> Hub -> WP when a thread is paused/resumed or the bot is toggled: emitted by `POST /wp/outbound` (reason manual_reply, 1a-7) and `/wp/brain/threads/:t/pause|resume|bot` (reason hub_pause|hub_resume|hub_bot_on|hub_bot_off). No message_id; the Hub dedupes by idempotency_key when present. `paused_until` is ISO UTC or null.",
+  "event": {
+    "event": "thread_state",
+    "account_id": "1711111111111",
+    "bridge_instance_id": "zh-test-1",
+    "conversation_id": "8123456789",
+    "bot_enabled": true,
+    "paused_until": "2026-09-26T03:30:00.000Z",
+    "reason": "manual_reply"
+  },
+  "hub_response": { "ok": true, "accepted": true, "recorded": true, "relayed": true }
+}

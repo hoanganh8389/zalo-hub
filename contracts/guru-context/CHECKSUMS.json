@@ -1,0 +1,9 @@
+{
+  "contract": "bizcity-guru-context/1.0",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "guru_context.json": "0585bafde536b55f61b560f5ffb33d1d3d95b44ca2dc72ace63f87fa0931ff99",
+    "guru_profile.json": "7e34cd706401e076f704272c7e01fd769e07723861e54415fc218d893fb74c58"
+  }
+}

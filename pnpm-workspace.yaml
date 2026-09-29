@@ -1,0 +1,20 @@
+# pnpm v11 supply-chain settings (read from this file, NOT .npmrc)
+minimumReleaseAge: 1440 # 24h delay before installing newly published versions
+strictPeerDependencies: false # unmet peer ranges warn instead of failing
+auditLevel: moderate # pnpm audit flags moderate+ severity
+
+# Build-script whitelist (pnpm v11 denies postinstall scripts by default)
+# Hiện không có native dep nào (SQLite dùng node:sqlite built-in);
+# khi nào thêm package cần build script thì whitelist tại đây.
+allowBuilds:
+  esbuild: true # binary resolver của tsx - trusted
+
+# Ghim phiên bản đã vá cho các gói con (dependency của exceljs/vite...) mà mình
+# không nâng trực tiếp được. Dependabot báo lỗ hổng, xem lịch sử commit.
+overrides:
+  "brace-expansion@<1.1.18": "^1.1.18"
+  "brace-expansion@>=2.0.0 <2.1.4": "^2.1.4"
+  "nanoid@<3.3.18": "^3.3.18"
+  "postcss@<8.5.23": "^8.5.23"
+  "image-size@<2.0.3": "^2.0.4"
+  "uuid@<11.1.1": "^11.1.1"

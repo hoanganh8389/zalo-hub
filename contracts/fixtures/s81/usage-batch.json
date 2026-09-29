@@ -1,0 +1,40 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "usage-batch",
+  "notes": "C-3. Cell -> Hub `POST <HUB_BASE_URL>/zalo-hub/usage` (Bearer cell secret + X-BizCity-Cell-Id). <= 200 events per batch. `request_id` is globally unique: `zh-<key>-<account>-<turn>-<step>` (step 0 = the whole turn). `purpose` in bot_zalo|summary|vision|test_turn|scheduled|embeddings. Only calls the CELL started (Hub-relayed F2 calls are logged by the Hub). 5xx => the cell keeps the batch in the outbox and retries with backoff; a 4xx per event (listed in `rejected`) => that event goes dead + log. `duplicate` counts request_ids the Hub already had (idempotent replay).",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/usage",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Cell-Id": "zh-test-1", "Content-Type": "application/json" },
+    "body": {
+      "contract": "bizcity-provider-plane/1.0",
+      "cell_id": "zh-test-1",
+      "events": [
+        {
+          "request_id": "zh-123-100123-5521-0",
+          "key_id": 123,
+          "account_id": 100123,
+          "service": "zalo_hub",
+          "purpose": "bot_zalo",
+          "provider": "openrouter",
+          "model": "openai/gpt-4o-mini",
+          "prompt_tokens": 1234,
+          "completion_tokens": 210,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "cost_usd": 0.00123,
+          "latency_ms": 2310,
+          "is_error": false,
+          "error_code": "",
+          "finish_reason": "stop",
+          "stream": true,
+          "ts": "2026-09-27T10:07:00Z"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": { "ok": true, "accepted": 1, "duplicate": 0, "rejected": [] }
+  }
+}

@@ -1,0 +1,870 @@
+import { guruRefOf } from "../wp-surface/guru-context-client.js";
+import { stepCountIs, streamText, type ModelMessage } from "ai";
+import { tenantOfTurn } from "../brain-core/tenant-of-turn.js";
+import { resolveTurnContext } from "../brain-core/context/prefetch.js";
+import { chooseTenantModel, DEFAULT_TENANT_PURPOSE, tenantOutputCap } from "../brain-core/llm/tenant-model.js";
+import { resolveTenantPersona } from "../brain-core/persona/cell-default.js";
+import { localNotebookIdsFor } from "../brain-core/knowledge/bindings.js";
+import { knowledgeSection, retrieveKnowledge } from "../brain-core/knowledge/retrieve.js";
+import { sumUsage } from "../brain-core/usage/read-usage.js";
+import type { Spans } from "../brain-core/trace/spans.js";
+import type { TurnMeta } from "../brain-core/trace/turn-meta.js";
+import { getTenant } from "../tenant/tenant-store.js";
+import type { API } from "zca-js";
+import type { AccountConfig } from "../config/account-store.js";
+import { getAgentForAccount } from "../config/agent-store.js";
+import { isSidecarConfigured } from "../config/runtime-vision-settings.js";
+import { getRecentMessages } from "../conversation/history-store.js";
+import { getMemoriesForContext } from "../conversation/memory-store.js";
+import { getThreadAgentId, getThreadContextEpoch, getThreadSummary } from "../conversation/thread-store.js";
+import { createLogger } from "../shared/logger.js";
+import { TECHNICAL_ERROR_REPLY } from "../zalo/send-reply-in-parts.js";
+import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
+import { summarizeStep, type StepTrace } from "./agent-step-trace.js";
+import { buildTurnMessages, type ImageContextMode } from "./agent-turn-content.js";
+import { modelHieuLuc, resolveLanguageModel, resolveReasoningEffort, resolveReasoningOptions, type ModelOverride } from "./llm-provider.js";
+import { markModelNoVision } from "./model-vision-detection.js";
+import { buildSystemPrompt } from "./persona-prompt.js";
+import { buildAgentTools, TOOL_DEFINITIONS, type ToolContext } from "./tools/index.js";
+import { forLog, taoQuanSatStep } from "./agent-step-observer.js";
+import { nguongTheoTranStep, ToolLoopGuard } from "./tool-loop-guard.js";
+import { hasImageParts, isImageRejectionError } from "./vision-rejection-fallback.js";
+import { getTuning } from "../config/runtime-tuning-settings.js";
+import {
+  nganSachAnToan,
+  soSanhUocLuong,
+  TOKEN_MOI_ANH_THEO_CO,
+  uocLuongTokenTinNhan,
+} from "./token-estimate.js";
+import { catNguCanhTheoNganSach } from "./trim-context-to-budget.js";
+import { giayChoLai, maHttpCua, phanLoaiLoiProvider } from "./provider-error-classifier.js";
+import { chayStream } from "./stream-text-result.js";
+import { dungTinChenTrongNganSach, taoBoChenTin } from "./mid-turn-injection.js";
+import {
+  canLuotChot,
+  hitStepLimit,
+  nhanLyDoDung,
+  isEmptyRouterCompletion,
+  vuotTranToken,
+} from "./agent-loop-conditions.js";
+
+// Re-export để test và mọi call site cũ vẫn import từ "agent-loop.js" như trước
+export { canLuotChot, hitStepLimit, isEmptyRouterCompletion, nhanLyDoDung, vuotTranToken };
+
+const log = createLogger("agent-loop");
+
+/**
+ * Ghi log cho `onError` của `streamText`, thay cho hành vi mặc định.
+ *
+ * Mặc định của ai@7.0.37 là `console.error(error)` thẳng - hai cái hại cùng
+ * lúc: dòng đó KHÔNG đi qua pino nên không vào file log (đúng lúc cần nhất),
+ * và `console.error` in error THÔ nên `requestBodyValues` của `APICallError`
+ * (trọn system prompt + hội thoại + ảnh base64) đổ ra stdout. Đó chính là thứ
+ * `safe-error-serializer.ts` sinh ra để chặn, và nó chỉ chặn được khi lỗi đi
+ * qua logger.
+ *
+ * Mức WARN chứ không DEBUG: có ca `streamText` gọi `onError` rồi VẪN resolve -
+ * lỗi nổ ở step sau khi step trước đã ghi xong thì `flush` không reject (xem
+ * `stream-text.ts:1384`). Lúc đó dòng này là dấu vết DUY NHẤT của sự cố. Lượt
+ * hỏng hẳn thì có thêm dòng ERROR của `chuaLoiProvider` kèm phân loại - hai
+ * dòng bổ cho nhau chứ không trùng.
+ */
+const ghiLoiStream = (error: unknown): void => {
+  log.warn({ err: error }, "streamText phát lỗi");
+};
+
+/**
+ * Tin nhắn khi router hỏng cả 2 lần - im lặng bỏ treo người nhắn là tệ nhất.
+ * Dùng chung một câu với nhánh lỗi ở account-manager để người nhắn không phải
+ * đoán xem hai thông báo khác nhau nghĩa là hai chuyện khác nhau.
+ */
+const ROUTER_DOWN_REPLY = TECHNICAL_ERROR_REPLY;
+
+/**
+ * Dùng khi hết step VÀ lượt chốt cũng không ra chữ. Nói thật là chưa xong thay
+ * vì im lặng hoặc gửi câu tường thuật nội bộ - người nhắn còn biết mà hỏi lại.
+ */
+export const STEP_LIMIT_REPLY =
+  "Mình tra hơi nhiều bước mà vẫn chưa gom đủ để trả lời cho chắc. Anh/chị hỏi lại gọn hơn một chút giúp mình nhé, ví dụ chỉ một mục hoặc một nguồn thôi.";
+
+export type AgentTurnParams = {
+  api: API;
+  account: AccountConfig;
+  /** Các tin nhắn đã gộp của lượt này (ảnh và caption Zalo gửi tách nhau) */
+  batch: ParsedMessage[];
+  /**
+   * Mảng trace do CALLER sở hữu, hàm này chỉ push vào.
+   *
+   * Trước đây mảng này là biến cục bộ rồi trả về ở cuối - nghĩa là lượt ném lỗi
+   * làm nó rơi theo stack, mất sạch phần chẩn đoán đúng lúc cần nhất. Caller giữ
+   * mảng thì nhánh catch vẫn còn đủ những gì đã chạy được.
+   */
+  trace: StepTrace[];
+  /**
+   * Điểm tiêm model, chỉ test truyền vào (mặc định là `resolveLanguageModel`).
+   * Cùng nếp đã dùng ở `persistBatchImages` (tiêm downloader) và
+   * `web-search-providers` (tiêm fetch): không có seam này thì mọi nhánh của
+   * vòng lặp - retry, bỏ pixel, lượt chốt - đều phải gọi provider thật để test.
+   */
+  resolveModel?: typeof resolveLanguageModel;
+  /** Abort lời gọi model khi caller hết trần thời gian của toàn lượt. */
+  abortSignal?: AbortSignal;
+  /**
+   * Lượt CHẠY THEO LỊCH (job scheduler), không phải người dùng vừa nhắn - bỏ
+   * qua history/memory/summary, coi như 1 phiên hoàn toàn cô lập. Mặc định
+   * false để lượt tin nhắn thường không đổi hành vi. Persona GIỮ NGUYÊN (không
+   * cô lập) - bot vẫn phải biết mình là ai và làm được gì.
+   *
+   * Vào input thì cô lập, ra output thì ghi history: hàm này chỉ lo phần
+   * INPUT; ghi câu trả lời vào history là việc của caller (run-scheduled-job.ts),
+   * đúng nếp message-turn-processor.ts đang làm cho lượt tin nhắn.
+   */
+  isolated?: boolean;
+  /**
+   * Lấy tin người dùng nhắn thêm TRONG LÚC lượt này đang chạy, gọi ở ranh giới
+   * mỗi step. Trả mảng rỗng nghĩa là chưa có gì mới.
+   *
+   * Caller sở hữu mọi hệ quả phụ của việc lấy tin (ghi history, báo "đã xem",
+   * thả reaction) - cùng nếp với mảng `trace`. Hàm này chỉ lo đưa tin vào ngữ
+   * cảnh của model.
+   *
+   * Lượt theo lịch KHÔNG truyền tham số này: không có ai đang ngồi chờ để mà
+   * nhắn thêm, và `run-scheduled-job.ts` cũng không giữ khoá thread nên không
+   * có hàng chờ nào thuộc về nó.
+   *
+   * Cho phép trả Promise: đường thật phải `await persistBatchImages` để ảnh
+   * của tin chen có `localPath` trước khi dựng ngữ cảnh và ghi history.
+   */
+  layTinChen?: () => ParsedMessage[] | Promise<ParsedMessage[]>;
+  /**
+   * Ghi nhận tin do TOOL gửi thẳng xuống Zalo (file, ảnh, tag) để caller đưa
+   * vào history. Xem `ToolContext.ghiNhanDaGui`.
+   */
+  ghiNhanDaGui?: (noiDung: string) => void;
+  /**
+   * [2026-09-27] PHASE-0.80 doc 26 OB-7 — lượt "Thử bot": tool hành động chỉ được GIẢ LẬP (xem
+   * `ToolContext.simulate`). Caller (src/zalo/test-turn.ts) cũng không ghi gì sau lượt.
+   */
+  simulateTools?: ToolContext["simulate"];
+  /**
+   * PHASE-0.81 C-2 mục đích của lượt (`bot_zalo` | `test_turn` | `scheduled`); mặc định `bot_zalo`, lượt cô lập
+   * (lịch) là `scheduled`. Quyết model/mức nghĩ/trần token cho lượt tenant.
+   */
+  purpose?: string;
+  /** PHASE-0.81 C-7 trace nguồn của lượt - CALLER sở hữu (như `trace`), hàm này chỉ điền. Không bao giờ chứa văn bản. */
+  meta?: TurnMeta;
+  /** PHASE-0.81 A4.1 mốc thời gian của lượt - caller sở hữu; hàm này đánh `t_ctx_ready`, `t_first_token` */
+  spans?: Spans;
+  /**
+   * PHASE-0.81 DL-17: nhận chữ của model theo từng mảnh để caller gửi đoạn đã xong ngay (`zalo/stream-reply.ts`). Chỉ lần
+   * chạy chính, không lượt chốt. Đã có chữ tới khách (`daPhatRa`) ⇒ vòng lặp KHÔNG tự thử lại khi lỗi (tránh gửi trùng).
+   */
+  streamReply?: { onDelta(text: string): void; onStepEnd(coGoiTool: boolean): void; daPhatRa(): boolean };
+};
+
+/**
+ * [2026-09-27 Claude Sonnet 5] PHASE-0.80 doc 28 T-2 - phân biệt câu trả lời THẬT của model với 3 câu dự
+ * phòng cố định (`agent-loop.ts` tự viết khi hỏng, không qua model). Trước đây `bot_reply` gửi cả hai loại
+ * y hệt nhau xuống CRM - không ai (kể cả kỹ thuật) phân biệt được "Guru vừa trả lời" với "cell đang tự xin
+ * lỗi" nếu không đọc đúng log cell. `agent` = model thật viết. `fallback_router_empty` = Router LLM trả
+ * completion rỗng 2 lần liên tiếp (line ~660 dưới). `fallback_step_limit` = hết step VÀ lượt chốt cũng
+ * không ra chữ (line ~706 dưới, hiếm hơn nhiều - có `chot` thật thì vẫn tính là `agent`).
+ */
+export type AgentReplyKind = "agent" | "fallback_router_empty" | "fallback_step_limit";
+
+export type AgentTurnResult = {
+  text: string;
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    steps: number;
+    model?: string;
+    /** PHASE-0.81 A3.1: chi phí THẬT cộng qua MỌI lần gọi của lượt (kể cả retry, lượt chốt); null = provider không báo */
+    costUsd?: number | null;
+    cachedTokens?: number;
+    reasoningTokens?: number;
+  };
+  replyKind: AgentReplyKind;
+};
+
+/**
+ * Chạy 1 lượt agent: history + cả batch tin nhắn mới (kèm ảnh nếu có) -> LLM tự
+ * quyết gọi tool (react, gửi file, tag...) -> trả text cuối cùng để gửi lại Zalo.
+ *
+ * History được đọc TRƯỚC khi ghi batch hiện tại vào DB, nếu không tin nhắn mới
+ * sẽ xuất hiện 2 lần trong input của model.
+ */
+export async function runAgentTurn({
+  api,
+  account,
+  batch,
+  trace,
+  resolveModel = resolveLanguageModel,
+  abortSignal,
+  isolated = false,
+  layTinChen,
+  ghiNhanDaGui,
+  simulateTools,
+  purpose: purposeParam,
+  meta,
+  spans,
+  streamReply,
+}: AgentTurnParams): Promise<AgentTurnResult> {
+  // Tin cuối đại diện cho lượt: tools (thả reaction, quote) tác động lên tin này
+  const latest = batch[batch.length - 1]!;
+
+  // Đọc MỘT lần cho cả lượt: khóa phiên gửi router phải giống nhau ở mọi step,
+  // kể cả lượt chốt. Đọc lại giữa lượt là tự đổi phiên giữa chừng nếu có ai xóa
+  // ngữ cảnh đúng lúc đó - vừa mất cache vừa khó truy nguyên nhân.
+  const contextEpoch = await getThreadContextEpoch(account.id, latest.threadId);
+
+  // Não hiệu lực của LƯỢT NÀY: agent gán riêng cho thread (nếu có, gán qua
+  // dashboard trang Sessions) thắng agent mặc định của account - để một account
+  // (một nick Zalo) có "tính cách" khác nhau ở từng nhóm nó tham gia. Áp dụng
+  // cho CẢ lượt chat lẫn lượt theo lịch (cùng đi qua hàm này) để job báo cáo
+  // gắn với một thread cụ thể vẫn dùng đúng persona/model của thread đó.
+  const threadAgentId = await getThreadAgentId(account.id, latest.threadId);
+  const agentGoc = await getAgentForAccount(threadAgentId ?? account.agentId);
+  // PHASE-0.81 A1.2: tenant của LƯỢT = tenant của account (số Zalo), không phải của agent (R-BRAIN-CORE §2 #4)
+  const tenantId = tenantOfTurn(account, agentGoc);
+  const purpose = purposeParam ?? (isolated ? "scheduled" : DEFAULT_TENANT_PURPOSE);
+  const query = batch.map((m) => m.text).join("\n").slice(0, 2000);
+  // R-GURU-SOURCE (doc 24 GS-6): agent của tenant lấy nội dung từ Guru của site qua Hub - `instruction` thay persona bản bundle
+  // (bundle chỉ là cache ấm), `prompt` của lượt vào một mục riêng dưới dạng dữ liệu ngoài. PHASE-0.81 A7.1: kết quả đã được
+  // LẤY TRƯỚC từ lúc tin đầu của batch tới; chờ tối đa 1,2 s, quá hạn ⇒ profile cache/bundle, context rỗng. Không chặn lượt.
+  const ctx = await resolveTurnContext(`${account.id}:${latest.threadId}`, {
+    agent: agentGoc,
+    tenantId,
+    accountId: account.id,
+    threadId: latest.threadId,
+    query,
+    isolated,
+  });
+  const guru = ctx.value;
+  // PHASE-0.81 A5.3 (D-S81-4): tenant chưa có bundle hoặc persona rỗng ⇒ persona mặc định của cell (không trộn với Guru site)
+  const personaLuot =
+    tenantId > 0
+      ? resolveTenantPersona({
+          tenantId,
+          configVersion: (await getTenant(tenantId))?.configVersion ?? 0,
+          persona: guru.persona !== undefined ? guru.persona : agentGoc.persona,
+          guruSource: guru.source,
+        })
+      : { persona: guru.persona !== undefined ? guru.persona : agentGoc.persona, source: guru.source };
+  const agent = personaLuot.persona !== agentGoc.persona ? { ...agentGoc, persona: personaLuot.persona } : agentGoc;
+  // Model của lượt: tenant + mục đích đi kèm override để brain-core chọn model/trần/mức nghĩ (A1.3/A1.4/A8.2)
+  const modelOverride: ModelOverride = { ...agent, tenantId, purpose };
+
+  // PHASE-0.81 A6.5: notebook của Guru lưu TẠI CELL, truy xuất theo câu hỏi của lượt - dữ liệu, không phải lệnh
+  const guruRef = guruRefOf(agentGoc);
+  let triThuc = "";
+  let knowledgeTrace: TurnMeta["knowledge"] = { hits: 0, notebooks: {}, retrieve_ms: 0 };
+  if (tenantId > 0 && guruRef && !isolated) {
+    const nbIds = await localNotebookIdsFor(tenantId, guruRef);
+    if (nbIds.length > 0) {
+      const r = await retrieveKnowledge(tenantId, nbIds, query).catch(() => null);
+      if (r) {
+        triThuc = knowledgeSection(r.hits);
+        knowledgeTrace = { hits: r.hits.length, notebooks: r.notebooks, retrieve_ms: r.retrieve_ms };
+      }
+    }
+  }
+  spans?.mark("t_ctx_ready");
+  if (meta) {
+    meta.guru = { source: personaLuot.source, ref: guruRef ?? agentGoc.agentRef ?? "", etag: guru.etag, instruction_chars: personaLuot.persona.length };
+    meta.context = { blocks: guru.blocks, contact: guru.contact, fetched: ctx.fetched, wait_ms: ctx.waitMs };
+    meta.knowledge = knowledgeTrace;
+    meta.llm = llmTraceOf(modelOverride, purpose);
+  }
+  const compose = { engineRulesText: guru.engineRulesText };
+  // Mọi bước (kể cả lần thử lại và lượt chốt) - chi phí THẬT là tổng của mọi lần gọi đã tính tiền (A3.1)
+  const moiBuoc: { providerMetadata?: unknown }[] = [];
+  const tranOutput = tenantOutputCap(tenantId, purpose, getTuning("LLM_MAX_OUTPUT_TOKENS"));
+  const phiCuaLuot = () => {
+    const u = sumUsage(moiBuoc);
+    return { costUsd: u.cost_usd, cachedTokens: u.cached_tokens, reasoningTokens: u.reasoning_tokens };
+  };
+  const danhDauChuDau = ({ chunk }: { chunk: { type: string } }) => {
+    if (chunk.type === "text-delta") spans?.mark("t_first_token");
+  };
+  // Lần chạy chính: thêm đường chữ ra cho gửi từng đoạn (DL-17)
+  const nhanChu = (e: { chunk: { type: string } }) => {
+    danhDauChuDau(e);
+    if (streamReply && e.chunk.type === "text-delta") {
+      const c = e.chunk as { text?: string; delta?: string };
+      streamReply.onDelta(c.text ?? c.delta ?? "");
+    }
+  };
+
+  // Phiên cô lập: KHÔNG gọi getRecentMessages/getMemoriesForContext/getThreadSummary
+  // (không chỉ bỏ qua kết quả) - job lịch hẹn không được đọc hội thoại đang có
+  // của thread, tránh trộn ngữ cảnh giữa "user đang nói chuyện gì" với "job tự
+  // báo cáo lúc 3 giờ sáng".
+  const history = isolated ? [] : await getRecentMessages(account.id, latest.threadId);
+  // Ảnh xử lý theo chế độ: native (model tự đọc) / describe (sidecar mô tả) /
+  // hybrid (combo: cả hai) / blind (bỏ ảnh, dặn bot nói thật)
+  // Trần token hiệu lực: agent đặt riêng thắng cấu hình chung - cùng nếp với
+  // maxSteps và reasoningEffort. Ở agent vì trần phụ thuộc cửa sổ của MODEL.
+  const tranToken = agent.contextWindow ?? getTuning("LLM_CONTEXT_WINDOW");
+  // Tính MỘT LẦN ở đây rồi dùng chung cho `stopWhen`, ngưỡng guard và log lý do
+  // dừng: ba chỗ đó phải nói về cùng một con số, mà trước đây mỗi chỗ tự đọc lại
+  // `agent.maxSteps ?? getTuning(...)`.
+  const tranStep = agent.maxSteps ?? getTuning("LLM_MAX_STEPS");
+
+  const built = await buildTurnMessages({
+    history,
+    batch,
+    override: agent,
+    allowlist: account.allowlist,
+    tranToken,
+  });
+  let messages = built.messages;
+  let imageMode = built.imageMode;
+  if (built.daCat) {
+    log.warn(
+      { ...built.daCat, tranToken },
+      "Ngữ cảnh vượt ngân sách token - đã cắt bớt trước khi gọi model",
+    );
+  }
+
+  // Memory: fact bền (lọc theo quy tắc privacy) + summary phần hội thoại cũ
+  const memory = isolated
+    ? { facts: [], threadSummary: "", guruContext: guru.section }
+    : {
+        guruContext: guru.section,
+        knowledgeSection: triThuc,
+        facts: await getMemoriesForContext({
+          accountId: account.id,
+          threadId: latest.threadId,
+          senderId: latest.senderId,
+          isGroup: latest.isGroup,
+        }),
+        threadSummary: (await getThreadSummary(account.id, latest.threadId)).summary,
+      };
+
+  // `trace` do caller truyền vào và dùng chung cho MỌI lần chạy trong lượt: lượt
+  // retry (glitch router) và lượt dựng lại không kèm pixel đều nối tiếp vào đó -
+  // đúng lúc hỏng mới cần nhìn đủ cả hai lần chạy.
+  //
+  // Mỗi lần chạy đánh số step lại từ 1, nên phải ghi kèm LẦN CHẠY: không có nó
+  // thì trace xếp ra 1,1,2,2,3,3 và đọc y hệt model đang lặp vô hạn.
+  let lanChay = 1;
+
+  /**
+   * Chống vòng lặp tool. Dựng MỘT lần cho cả lượt nhưng `datLai()` mỗi khi
+   * `lanChay++` (retry completion rỗng, dựng lại input không kèm pixel) - lần
+   * chạy mới là ngữ cảnh mới, không được mang tội của lần trước sang.
+   *
+   * Biến CỤC BỘ trong hàm này, không phải module scope: nhiều thread chạy song
+   * song thì mỗi lượt phải có bộ đếm riêng.
+   *
+   * `group === "read"` của catalog chính là tập tool chỉ đọc - dùng luôn thay vì
+   * viết danh sách thứ hai rồi để nó trôi khỏi catalog.
+   */
+  const guard = new ToolLoopGuard(
+    nguongTheoTranStep(
+      {
+        chanLoiGiongHet: getTuning("TOOL_LOOP_SAME_ARGS_BLOCK"),
+        chanCungToolLoi: getTuning("TOOL_LOOP_SAME_TOOL_BLOCK"),
+        chanKhongTienTrien: getTuning("TOOL_LOOP_NO_PROGRESS_BLOCK"),
+      },
+      tranStep,
+    ),
+    (ten) => TOOL_DEFINITIONS.find((d) => d.key === ten)?.group === "read",
+  );
+
+  // `layLanChay` là HÀM chứ không phải số: `lanChay` tăng lên giữa lượt, truyền
+  // giá trị là trace của các lần chạy sau bị đánh nhãn của lần đầu.
+  const quanSatStep = taoQuanSatStep({ guard, trace, layLanChay: () => lanChay });
+
+  /**
+   * Tin chen ĐÃ KÉO khỏi hàng chờ trong lượt này.
+   *
+   * BẮT BUỘC phải giữ ở đây, không được chỉ để nó sống trong mảng `messages`
+   * nội bộ của AI SDK. Lý do: `layTinDangDo` đã XÓA tin khỏi hàng chờ, nên
+   * không còn đường nào lấy lại; mà mọi nhánh chữa lỗi (`thuLaiKhongPixel`,
+   * 429, tràn ngữ cảnh, retry completion rỗng) và cả LƯỢT CHỐT đều dựng lại
+   * ngữ cảnh từ biến `messages` của hàm này chứ không từ mảng của SDK.
+   *
+   * Bỏ mảng này thì đúng những lượt dài - lượt duy nhất đủ lâu để người ta kịp
+   * nhắn thêm - lại là lượt đánh rơi tin chen: lượt chạm trần step đi vào lượt
+   * chốt, và lượt chốt mới là nơi sinh ra câu trả lời gửi xuống Zalo. Người
+   * nhắn nhận câu soạn theo yêu cầu CŨ, còn model thì được dặn "trả lời NGAY
+   * BÂY GIỜ" nên không có đường nào nói ra là nó đang bỏ qua một yêu cầu.
+   *
+   * Cùng nếp sở hữu với mảng `trace`: chỗ nào cần sống qua nhiều lần chạy thì
+   * chỗ đó phải do hàm này giữ.
+   */
+  const tinChenDaKeo: ParsedMessage[] = [];
+
+  // `layImageMode` là HÀM: `imageMode` đổi giữa lượt khi provider từ chối pixel
+  // và vòng lặp dựng lại input không kèm ảnh. Truyền giá trị là tin chen bị
+  // dựng theo chế độ đã hết hiệu lực.
+  const chenTinGiuaLuot = taoBoChenTin({
+    layTinChen:
+      layTinChen &&
+      (async () => {
+        const moi = await layTinChen();
+        // Ghi vào mảng NGAY, trước cả bước dựng nội dung: dựng lỗi (ảnh tải
+        // không được) thì tin vẫn còn đây để lần dựng lại sau lấy dùng.
+        tinChenDaKeo.push(...moi);
+        return moi;
+      }),
+    layImageMode: () => imageMode,
+    layTranToken: () => tranToken,
+    guard,
+  });
+
+  /**
+   * Gắn tin chen vào ngữ cảnh, dựng NGAY TRƯỚC mỗi lần gọi model.
+   *
+   * Biến `messages` luôn giữ bản THUẦN, không bao giờ chứa tin chen. Đây là
+   * điểm mấu chốt và đã trả giá một lần: bản đầu gán ngược lại vào `messages`
+   * ở cả 4 nhánh chữa lỗi, gây hai lỗi cùng lúc.
+   *
+   * 1. Hàm này KHÔNG idempotent. Hai nhánh chữa lỗi nối nhau (tràn ngữ cảnh
+   *    rồi tới completion rỗng - cả hai đều là ca thật của router này) là tin
+   *    chen vào prompt HAI bản y hệt. Model đọc ra "người này nhắc lại hai
+   *    lần", đúng lúc nó đang được dặn đừng làm lại thứ đã xong.
+   * 2. Tệ hơn: `runWrapUp` lấy câu hỏi bằng `messages[length - 1]`. Gán ngược
+   *    vào `messages` là phần tử cuối thành TIN CHEN, nên câu hỏi gốc rơi vào
+   *    vùng bị cắt - mở lại đúng cái bẫy mà khối chú thích ở `runWrapUp` nói
+   *    đã vá xong, và lượt chốt mới là nơi sinh câu gửi xuống Zalo.
+   *
+   * Đi qua `dungTinChenTrongNganSach` chứ không gọi thẳng `dungTinChen`: đó là
+   * cửa DUY NHẤT áp trần token và hạ ảnh khi tin chen quá to. Né cửa đó thì
+   * nhánh chữa TRÀN NGỮ CẢNH lại nhét nguyên 8 khối ảnh base64 trở vào, đúng
+   * lượt vừa bị provider từ chối vì quá dài.
+   */
+  const ganTinChenVao = async (goc: ModelMessage[]): Promise<ModelMessage[]> =>
+    tinChenDaKeo.length === 0
+      ? goc
+      : [...goc, await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken)];
+
+  // `streamText` chứ không phải `generateText`: request non-stream buộc router
+  // gom trọn câu trả lời rồi mới gửi byte đầu, mà Cloudflare trước 9Router cắt
+  // bằng 524 khi byte đầu chưa tới trong 100 giây - mọi lượt sinh dài đều chết.
+  // Xem `stream-text-result.ts` để biết số đo. Bot vẫn KHÔNG stream chữ xuống
+  // Zalo: `gomKetQuaStream` đọc hết stream rồi trả về đúng hình dạng cũ, nên
+  // phần còn lại của vòng lặp không đổi một dòng nào.
+  const runOnce = async () => {
+    // Dựng đầu vào TẠI ĐÂY thay vì gán ngược vào `messages` - xem
+    // `ganTinChenVao`. `prepareStep` chỉ chèn phần tin MỚI kéo được, còn bản
+    // này gom cả `tinChenDaKeo`, nên hai đường không chồng lên nhau.
+    const nguCanh = await ganTinChenVao(messages);
+    const r = await chayStream(
+      (onError) =>
+        streamText({
+          model: resolveModel(modelOverride, {
+            accountId: account.id,
+            threadId: latest.threadId,
+            contextEpoch,
+          }),
+          system: buildSystemPrompt(agent, latest, memory, account, isolated, compose),
+          messages: nguCanh,
+          // Hai lớp lọc tool giao nhau: agent khai năng lực, account áp chính sách.
+          // Thêm `isolated` lọc bớt tool không hợp với lượt theo lịch (add_reaction
+          // không có msgId thật, read_image không có ảnh, save_memory chặn injection
+          // từ job) - xem runsInScheduledTurn ở tool-registry.ts
+          tools: buildAgentTools({ api, account, agent, message: latest, batch, isolated, ghiNhanDaGui, simulate: simulateTools }),
+          // Hai điều kiện dừng. `stepCountIs` chặn số VÒNG; điều kiện token chặn
+          // KÍCH THƯỚC - kết quả tool cộng dồn qua từng step (web_fetch một mình đã
+          // tới WEB_FETCH_MAX_CHARS ký tự), nên một lượt ít step vẫn phình được.
+          // Đo trên DB thật: đã có lượt cộng dồn 184.835 token qua 8 step.
+          // Dùng ĐÚNG ngân sách đã trừ hao như lúc cắt ngữ cảnh, không phải trần
+          // thô. So với trần thô thì điều kiện này gần như không bao giờ chạy:
+          // provider trả 400 trước khi usage của lần gọi đó kịp về, nên hàm chưa
+          // từng được gọi với con số vượt.
+          stopWhen: [
+            stepCountIs(tranStep),
+            vuotTranToken(nganSachAnToan(tranToken)),
+            // Guard đã chốt chặn thì dừng vòng. Dừng ở đây step cuối vẫn còn tool
+            // call, nên `canLuotChot` bắt được và lượt đi vào lượt chốt - model
+            // buộc phải trả lời bằng những gì đã thu được, thay vì để người dùng
+            // nhận câu tường thuật tiến trình.
+            () => guard.daChan(),
+          ],
+          // PHASE-0.81 A1.4: tenant = min(tuning, purpose.max_tokens, snapshot.max_tokens_cap); cell-local = tuning
+          maxOutputTokens: tranOutput,
+          // Bật thinking theo LLM_REASONING_EFFORT - kiểm chứng bằng
+          // usage.outputTokenDetails.reasoningTokens > 0 trong log bên dưới
+          providerOptions: resolveReasoningOptions(modelOverride),
+          maxRetries: 2,
+          abortSignal,
+          // Chặn trên cho CẢ lượt. Không có nó, router nhận kết nối rồi treo sẽ ăn
+          // 300s (undici) x maxRetries x số step, khóa thread hàng giờ trong khi tin
+          // nhắn sau xếp hàng chờ. `totalMs` bao gồm cả thời gian chạy tool, nên giá
+          // trị này bắt buộc lớn hơn IMAGE_GEN_TIMEOUT_MS.
+          timeout: { totalMs: getTuning("LLM_TURN_TIMEOUT_MS") },
+          // Log từng tool call kèm input + đầu output: khi bot trả lời kém phải đọc
+          // được ngay nó fetch trang nào và thấy gì (vụ dò vé số chỉ có số steps,
+          // toàn bộ chẩn đoán phải đi đường vòng qua DB + tái hiện tay)
+          onStepFinish: (step) => {
+            streamReply?.onStepEnd(step.toolCalls.length > 0);
+            return quanSatStep(step);
+          },
+          onChunk: nhanChu,
+          onError,
+          // Ranh giới step: sau khi có kết quả tool, TRƯỚC lần gọi LLM kế -
+          // đúng điểm chèn goclaw dùng. Bản ghi đè `messages` được AI SDK mang
+          // sang các step sau nên chỉ cần chèn một lần.
+          prepareStep: ({ messages: tinHienTai }) => chenTinGiuaLuot(tinHienTai),
+        }),
+      ghiLoiStream,
+    );
+    moiBuoc.push(...r.steps);
+    return r;
+  };
+
+  /**
+   * Lượt CHỐT khi đã hết step: nối lại đúng những gì model vừa làm rồi hỏi lại
+   * mà KHÔNG cấp tool. Không cấp tool là điểm mấu chốt - còn tool thì model lại
+   * gọi tiếp và rơi vào đúng cái bẫy vừa thoát ra.
+   */
+  const runWrapUp = async (daLam: ModelMessage[]): Promise<string> => {
+    const nhacChot: ModelMessage = {
+      role: "user",
+      content:
+        "Bạn đã hết lượt gọi công cụ. Dựa vào những gì đã thu thập được ở trên, hãy trả lời người dùng NGAY BÂY GIỜ. Nói rõ phần nào chắc chắn, phần nào còn thiếu vì chưa tra xong - đừng bịa cho đủ. Không kể lể tiến trình, không hứa sẽ tra thêm.",
+    };
+    // Lượt chốt PHẢI đi qua ngân sách. Nếu không, cách chữa cho "ngữ cảnh sắp
+    // tràn" lại là thực hiện một lần gọi TO HƠN lần vừa suýt tràn: nó gửi cả
+    // `messages` lẫn toàn bộ `daLam` (tool call + tool result của mọi step) cộng
+    // thêm lời nhắc. Chốt xong lại 400 thì mất trắng công của cả lượt.
+    //
+    // TÁCH HẲN câu hỏi ra khỏi vùng bị cắt, không dựa vào `soTinBaoVeCuoi`.
+    //
+    // Bản trước truyền `[...messages, ...daLam, nhacChot]` với
+    // `soTinBaoVeCuoi: 2` kèm chú thích "tin của lượt hiện tại đứng ngay trước
+    // nhacChot" - SAI về cấu trúc. Câu hỏi nằm ở cuối `messages`, tức đứng
+    // trước TOÀN BỘ `daLam`; hai tin được bảo vệ thật ra là `nhacChot` và một
+    // tin tool của step cuối. Mà vòng cắt bỏ tin từ ĐẦU mảng đi tới, nên thứ tự
+    // bị bỏ là: history -> CÂU HỎI CỦA NGƯỜI DÙNG -> các cặp tool.
+    //
+    // Đo thật trên lượt nặng (20 tin history + 8 cặp tool với kết quả 100k ký
+    // tự): cắt còn 5 tin và KHÔNG còn câu hỏi. Model nhận lệnh "trả lời NGAY
+    // BÂY GIỜ" mà không biết người dùng hỏi gì - đúng thứ lượt chốt sinh ra để
+    // tránh. Và ca này chỉ nổ ở lượt nặng, tức đúng lúc vừa đốt hết 8 step.
+    const cauHoi = messages[messages.length - 1];
+    const truocCauHoi = messages.slice(0, -1);
+
+    // Tin chen đi vào ĐUÔI ĐƯỢC BẢO VỆ cùng câu hỏi và lời nhắc, KHÔNG vào
+    // phần bị cắt. Nó là thứ mới nhất và thường là thứ SỬA yêu cầu; cắt nó đi
+    // rồi bảo model "trả lời NGAY BÂY GIỜ" là chốt lại theo yêu cầu đã lỗi
+    // thời, mà lượt chốt mới chính là nơi sinh ra câu gửi xuống Zalo.
+    //
+    // Đây là biến thể của đúng cái bẫy đã vá một lần ở khối chú thích trên -
+    // lần đó là CÂU HỎI bị cắt mất, lần này là CÂU SỬA.
+    // Qua CỬA NGÂN SÁCH như mọi đường dựng tin chen khác: lượt chốt là chỗ ngữ
+    // cảnh chật nhất (đã cõng cả `daLam` của mọi step), nhét ảnh nguyên cỡ vào
+    // đuôi được bảo vệ ở đây là đẩy `chuaChoSan` lên tới mức cắt sạch phần còn lại.
+    const tinChenChot =
+      tinChenDaKeo.length > 0
+        ? [await dungTinChenTrongNganSach(tinChenDaKeo, imageMode, tranToken)]
+        : [];
+    const duoiBaoVe = [...(cauHoi ? [cauHoi] : []), ...tinChenChot, nhacChot];
+    const chuaChoSan = uocLuongTokenTinNhan(
+      duoiBaoVe,
+      TOKEN_MOI_ANH_THEO_CO[getTuning("ZALO_IMAGE_QUALITY")],
+    );
+
+    const { tinNhan: phanCatDuoc, daCat: daCatChot } = catNguCanhTheoNganSach({
+      tinNhan: [...truocCauHoi, ...daLam],
+      // Chừa sẵn chỗ cho phần đuôi không bao giờ bị cắt
+      tranToken: Math.max(0, nganSachAnToan(tranToken) - chuaChoSan),
+      soTinBaoVeCuoi: 1,
+      coAnh: getTuning("ZALO_IMAGE_QUALITY"),
+    });
+    const tinChot = [...phanCatDuoc, ...duoiBaoVe];
+    if (daCatChot) log.warn({ ...daCatChot }, "Đã cắt bớt ngữ cảnh cho lượt chốt");
+
+    // Streaming vì đúng lý do của `runOnce`, và ở đây còn cần hơn: lượt chốt
+    // luôn là lượt sinh dài nhất (model phải viết câu trả lời từ mọi thứ đã
+    // thu được), tức là ca dễ vượt mốc 100 giây của Cloudflare nhất.
+    const r = await chayStream(
+      (onError) =>
+        streamText({
+          model: resolveModel(modelOverride, {
+            accountId: account.id,
+            threadId: latest.threadId,
+            contextEpoch,
+          }),
+          system: buildSystemPrompt(agent, latest, memory, account, isolated, compose),
+          messages: tinChot,
+          maxOutputTokens: tranOutput,
+          maxRetries: 1,
+          abortSignal,
+          timeout: { totalMs: getTuning("LLM_TURN_TIMEOUT_MS") },
+          onChunk: danhDauChuDau,
+          onError,
+        }),
+      ghiLoiStream,
+    );
+    moiBuoc.push(...r.steps);
+    if (getTuning("AGENT_TRACE_ENABLED")) {
+      trace.push(summarizeStep(r.steps[0] ?? {}, getTuning("AGENT_TRACE_MAX_CHARS"), lanChay + 1));
+    }
+    return r.text;
+  };
+
+  const isGlitch = (r: Awaited<ReturnType<typeof runOnce>>) =>
+    isEmptyRouterCompletion({
+      text: r.text,
+      toolCallCount: r.steps.reduce((sum, s) => sum + s.toolCalls.length, 0),
+      totalTokens: r.totalUsage.totalTokens ?? 0,
+    });
+
+  /**
+   * Dựng lại input KHÔNG kèm pixel rồi chạy lại - đường reactive fallback khi
+   * provider từ chối lượt có ảnh bằng 4xx.
+   */
+  const thuLaiKhongPixel = async (err: unknown) => {
+    const fallbackMode: ImageContextMode = isSidecarConfigured() ? "describe" : "blind";
+    log.warn(
+      { imageMode, fallbackMode, err: forLog(err, 200) },
+      "Provider từ chối lượt có ảnh (4xx) - thử lại không kèm pixel",
+    );
+    const rebuilt = await buildTurnMessages({
+      history,
+      batch,
+      override: agent,
+      forceMode: fallbackMode,
+      allowlist: account.allowlist,
+      // Đường này từng QUÊN truyền trần, nên lượt thử lại chạy hoàn toàn không
+      // có ngân sách - đúng lúc ngữ cảnh đã nặng tới mức provider vừa từ chối
+      tranToken,
+    });
+    imageMode = rebuilt.imageMode;
+    // Gắn lại SAU khi đã đổi `imageMode`: tin chen phải được dựng theo chế độ
+    // MỚI, không thì lượt vừa bị từ chối vì ảnh lại nhận thêm ảnh.
+    messages = rebuilt.messages;
+    if (rebuilt.daCat) {
+      log.warn({ ...rebuilt.daCat, tranToken }, "Ngữ cảnh vượt ngân sách ở lượt dựng lại - đã cắt bớt");
+    }
+    lanChay++;
+    guard.datLai();
+    return runOnce();
+  };
+
+  /**
+   * Chữa theo ĐÚNG loại lỗi provider. Mỗi loại thử lại TỐI ĐA MỘT lần - vòng
+   * lặp đã có hai tầng chịu lỗi (`maxRetries` của SDK, retry completion rỗng),
+   * chồng thêm backoff nhiều tầng là ba tầng đè nhau.
+   */
+  const chuaLoiProvider = async (err: unknown) => {
+    // DL-17: đã có đoạn tới khách thì thử lại là gửi trùng - để caller báo lỗi phần còn lại
+    if (streamReply?.daPhatRa()) throw err;
+    const loai = phanLoaiLoiProvider(err);
+    log.error({ loai, ma: maHttpCua(err), err: forLog(err, 300) }, "Lượt agent lỗi từ provider");
+
+    if (loai === "auth" || loai === "cau_hinh") {
+      // KHÔNG thử lại: sai khóa (hoặc chưa nhập cấu hình) thì thử thêm chỉ chậm
+      // gấp ba rồi vẫn hỏng. Ném ra để caller trả câu nói rõ đây là chuyện cấu
+      // hình, không phải trục trặc thoáng qua.
+      throw err;
+    }
+
+    if (loai === "rate_limit") {
+      const cho = giayChoLai(err) ?? 5;
+      log.warn({ giayCho: cho }, "Provider siết nhịp - chờ rồi thử lại đúng 1 lần");
+      await new Promise((r) => setTimeout(r, cho * 1000));
+      lanChay++;
+      guard.datLai();
+      return runOnce();
+    }
+
+    if (loai === "context_overflow") {
+      // Cắt SÂU HƠN lần đầu (một nửa ngân sách thường): provider vừa nói thẳng
+      // là quá dài, nên ước lượng của mình đang lạc quan hơn thực tế.
+      const { tinNhan: hep, daCat } = catNguCanhTheoNganSach({
+        tinNhan: messages,
+        tranToken: Math.floor(nganSachAnToan(tranToken) / 2),
+        soTinBaoVeCuoi: 1,
+        coAnh: getTuning("ZALO_IMAGE_QUALITY"),
+      });
+      log.warn({ ...daCat }, "Provider báo tràn ngữ cảnh - cắt sâu hơn rồi thử lại 1 lần");
+      // Gắn tin chen SAU khi cắt: nó là thứ mới nhất và có thể là thứ ĐỔI yêu
+      // cầu, cắt nó đi để giữ history cũ là giữ nhầm phần. `taoBoChenTin` đã tự
+      // bỏ ảnh khi tin chen quá to nên nó không phải thủ phạm gây tràn.
+      messages = hep;
+      lanChay++;
+      guard.datLai();
+      return runOnce();
+    }
+
+    // transient + unknown: `maxRetries` của SDK đã thử rồi mà vẫn hỏng, thử
+    // thêm ở đây chỉ lặp lại đúng việc đó. Ném ra cho caller báo người dùng.
+    throw err;
+  };
+
+  let result: Awaited<ReturnType<typeof runOnce>>;
+  try {
+    result = await runOnce();
+  } catch (err) {
+    // Reactive fallback: lượt đang đính pixel mà provider từ chối bằng 4xx
+    // (endpoint ngoài 9Router không khai capability, detect đoán lạc quan) ->
+    // ghi nhớ model mù + dựng lại input không pixel rồi thử lại 1 lần.
+    // Combo qua 9Router không rơi vào đây - router lột ảnh êm, không lỗi.
+    const pixelModes: ImageContextMode[] = ["native", "hybrid"];
+    if (streamReply?.daPhatRa()) throw err;
+    if (!pixelModes.includes(imageMode) || !hasImageParts(messages) || !isImageRejectionError(err)) {
+      // KHÔNG phải lỗi ảnh: phân loại rồi chữa đúng bệnh. Nhánh này phải nằm
+      // SAU nhánh ảnh ở trên - lỗi ảnh cũng là 400, để bộ phân loại chạy trước
+      // thì nó ra "unknown" và đường bỏ pixel không bao giờ chạy.
+      result = await chuaLoiProvider(err);
+    } else {
+      markModelNoVision(agent);
+      result = await thuLaiKhongPixel(err);
+    }
+  }
+
+  // 9Router thỉnh thoảng trả 200 + completion rỗng (0 token). maxRetries của
+  // SDK không retry vì response "thành công" - phải tự thử lại 1 lần.
+  if (isGlitch(result)) {
+    log.warn("Router trả completion rỗng (0 token) - thử lại 1 lần");
+    lanChay++;
+    guard.datLai();
+    result = await runOnce();
+  }
+
+  const doLechUocLuong = soSanhUocLuong(
+    uocLuongTokenTinNhan(messages, TOKEN_MOI_ANH_THEO_CO[getTuning("ZALO_IMAGE_QUALITY")]),
+    result.steps[0]?.usage?.inputTokens,
+  );
+
+  // info + kèm tên tool: khi bot trả lời kém ("chưa lấy được kết quả...") phải
+  // nhìn được ngay nó ĐÃ gọi gì - trước đây chỉ có số steps, debug toàn phải đoán
+  log.info(
+    {
+      batchSize: batch.length,
+      // Số tin người dùng nhắn thêm giữa lượt. Có mặt ở đây vì `uocLuong` bên
+      // dưới ước theo `messages` (KHÔNG có tin chen) còn số thật thì có - lượt
+      // nào khác 0 là lượt phải loại khỏi việc hiệu chỉnh hai hằng số ước lượng.
+      soTinChen: tinChenDaKeo.length,
+      // native = model tự đọc ảnh; describe = sidecar mô tả; hybrid = combo
+      // nhận cả pixel + mô tả; blind = bỏ ảnh. Lượt bị reactive fallback thì
+      // đây là chế độ THẬT đã chạy (describe/blind), không phải chế độ ban đầu.
+      imageMode,
+      steps: result.steps.length,
+      finishReason: result.finishReason,
+      // Model THẬT đã trả lời (router có thể âm thầm route sang model khác)
+      model: result.response.modelId,
+      reasoningEffort: resolveReasoningEffort(modelOverride),
+      // > 0 là bằng chứng CHẮC CHẮN cache đang trúng. Bằng 0 thì KHÔNG kết luận
+      // được gì: đọc source 9Router (`translator/response/openai-responses.js`)
+      // thì nó CÓ đọc `input_tokens_details.cached_tokens` và truyền vào
+      // `buildUsage`, nhưng `buildUsage` (`translator/concerns/usage.js`) chỉ
+      // thêm `prompt_tokens_details` khi giá trị > 0 - nên "upstream báo 0 lần
+      // trúng" và "upstream không báo trường này" về tới client giống hệt nhau.
+      // Muốn biết thật thì soi CACHED TOKENS trên dashboard 9Router.
+      cachedTokens: result.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0,
+      toolCalls: result.steps.flatMap((step) => step.toolCalls.map((call) => call.toolName)),
+      usage: result.totalUsage,
+      // Ước lượng cạnh SỐ THẬT, ghi ở MỌI lượt chứ không chỉ lượt bị cắt.
+      //
+      // Đây là đường hiệu chỉnh duy nhất cho hai hằng số trong `token-estimate.ts`
+      // (ký tự/token và token mỗi ảnh): không đo được từ bảng `agent_turns` vì
+      // cột ở đó là TỔNG qua mọi step. So với `steps[0].usage.inputTokens` -
+      // step ĐẦU là lần gọi duy nhất mà input đúng bằng thứ mình vừa ước lượng,
+      // các step sau đã cộng thêm tool result mà ước lượng không thấy.
+      uocLuong: doLechUocLuong,
+    },
+    "Hoàn thành lượt agent",
+  );
+
+  // Vẫn rỗng sau retry: trả lời fallback thay vì im lặng bỏ treo người nhắn.
+  // Lượt "chỉ thả reaction" hợp lệ không dính nhánh này (có tool call + token).
+  if (isGlitch(result)) {
+    log.error(
+      "Router trả completion rỗng 2 lần liên tiếp - trả lời fallback. Cần soi log 9Router.",
+    );
+    return {
+      text: ROUTER_DOWN_REPLY,
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: result.steps.length, ...phiCuaLuot() },
+      replyKind: "fallback_router_empty",
+    };
+  }
+
+  // Chạm trần step: vòng lặp dừng vì HẾT LƯỢT chứ không phải vì model xong việc,
+  // nên `result.text` là text của step đang-gọi-tool. Từ lúc persona dạy model
+  // kể tiến trình, text đó là câu tường thuật kiểu "Đủ 2 nguồn - giờ đối chiếu
+  // và trả lời." - gửi thẳng xuống Zalo là người dùng nhận đúng câu đó làm câu
+  // trả lời, rồi lượt sau model đọc history thấy mình đã trả lời như vậy.
+  // (Trước khi có persona đó thì text rỗng và bot im lặng - cũng hỏng.)
+  // Chữa bằng một lượt chốt KHÔNG cấp tool: model buộc phải viết câu trả lời từ
+  // những gì đã thu thập, thay vì vứt bỏ toàn bộ công sức của 8 step.
+  //
+  // Từ khi `stopWhen` có thêm điều kiện TOKEN, lượt còn dừng sớm được với
+  // `steps.length < maxSteps` - nên điều kiện phải là `canLuotChot` (step cuối
+  // còn gọi tool) chứ không phải `hitStepLimit` (đòi thêm đủ step). Dùng nhầm
+  // hàm cũ thì lượt dừng vì token gửi thẳng câu tường thuật xuống Zalo.
+  const lastStepToolCalls = result.steps.at(-1)?.toolCalls.length ?? 0;
+  if (canLuotChot({ lastStepToolCalls })) {
+    // Nhãn phải kể ĐÚNG một trong BA điều kiện dừng. Bản đầu chỉ có hai nên viết
+    // nhị phân "hết step" : "chạm trần token"; guard thêm vào sau, và mọi lần
+    // guard chặn đều bị log ghi nhầm là chạm trần token - đúng dòng log mà người
+    // ta đọc để hiểu vì sao lượt cụt.
+    const hetStep = hitStepLimit({
+      stepCount: result.steps.length,
+      maxSteps: tranStep,
+      lastStepToolCalls,
+    });
+    const chan = guard.lyDoChan();
+    log.warn(
+      {
+        steps: result.steps.length,
+        maxSteps: tranStep,
+        lyDo: nhanLyDoDung({ maGuardChan: chan?.ma, hetStep }),
+        // Giữ nguyên câu của guard: nó đã nói rõ tool nào, bao nhiêu lần
+        guard: chan?.thongDiep,
+      },
+      "Vòng lặp dừng khi model vẫn đang gọi tool - chạy một lượt chốt không cấp tool",
+    );
+    const chot = await runWrapUp(result.response.messages).catch((err: unknown) => {
+      log.error({ err }, "Lượt chốt cũng lỗi");
+      return null;
+    });
+    const chotText = chot?.trim();
+    return {
+      text: chotText || STEP_LIMIT_REPLY,
+      usage: {
+        inputTokens: result.totalUsage.inputTokens ?? 0,
+        outputTokens: result.totalUsage.outputTokens ?? 0,
+        totalTokens: result.totalUsage.totalTokens ?? 0,
+        steps: result.steps.length,
+        model: result.response.modelId,
+        ...phiCuaLuot(),
+      },
+      // model thật viết lượt chốt thì vẫn tính là "agent" - chỉ khi CẢ lượt chốt cũng không ra chữ mới là fallback.
+      replyKind: chotText ? "agent" : "fallback_step_limit",
+    };
+  }
+
+  return {
+    text: result.text.trim(),
+    usage: {
+      inputTokens: result.totalUsage.inputTokens ?? 0,
+      outputTokens: result.totalUsage.outputTokens ?? 0,
+      totalTokens: result.totalUsage.totalTokens ?? 0,
+      steps: result.steps.length,
+      model: result.response.modelId,
+      ...phiCuaLuot(),
+    },
+    replyKind: "agent",
+  };
+}
+
+/** C-7 `llm` của lượt TRƯỚC khi gọi (provider/model đã chọn); model thật cập nhật sau khi có response */
+function llmTraceOf(override: ModelOverride, purpose: string): NonNullable<TurnMeta["llm"]> {
+  if ((override.tenantId ?? 0) > 0) {
+    try {
+      const c = chooseTenantModel({ tenantId: override.tenantId!, agentModel: override.modelName, purpose });
+      return { provider: c.provider, model: c.model, purpose, cost_usd: null, http: null, source: c.source };
+    } catch {
+      return { provider: "openrouter", model: "", purpose, cost_usd: null, http: null };
+    }
+  }
+  const m = modelHieuLuc(override);
+  return { provider: m.provider, model: m.model, purpose, cost_usd: null, http: null };
+}

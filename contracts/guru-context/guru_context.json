@@ -1,0 +1,33 @@
+{
+  "contract": "bizcity-guru-context/1.0",
+  "name": "guru_context",
+  "notes": "Cell -> Hub `POST zalo-hub/guru/{ref}/context` (Bearer cell secret). POST because `query` is the customer's text and must never sit in a URL; the call is read-only and idempotent. The Hub forwards to the site `POST zalo-bridge/guru-context` with `account_id`, `ref`, `thread_id`, `query`, `include_instruction`, `max_blocks`, `max_chars` and relays the body unchanged; never cached; 600 calls/min/key. `thread_id` = Zalo thread id (same value as inbound_forward.conversation_id) so the site can find the CRM contact. `prompt` NEVER carries the instruction; `instruction` appears only when `include_instruction` is true. The engine wraps every prompt block as external data.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/guru/guru:17/context",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Cell-Id": "zh-test-1",
+      "Content-Type": "application/json"
+    },
+    "body": { "key_id": 123, "account_id": "1711111111111", "thread_id": "9123456780", "query": "Shop có ship ra Đà Nẵng không?" }
+  },
+  "site_request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity-channel/v1/zalo-bridge/guru-context",
+    "headers": { "Authorization": "Bearer <per-account callback token>", "Content-Type": "application/json", "X-BizCity-Managed-Bridge": "1" },
+    "body": { "account_id": "1711111111111", "ref": "guru:17", "thread_id": "9123456780", "query": "Shop có ship ra Đà Nẵng không?", "include_instruction": false, "max_blocks": 0, "max_chars": 0 }
+  },
+  "response": {
+    "contract": "bizcity-guru-context/1.0",
+    "guru": { "ref": "guru:17", "is_default": false, "name": "Tư vấn viên", "version": 1790000000, "etag": "g17-5d41402abc4b" },
+    "prompt": {
+      "blocks": [ { "kind": "contact", "label": "Hồ sơ khách", "text": "=== HỒ SƠ KHÁCH ===\n- Tên: Khách thử b2i_test (CRM)\n- Đã mua: 2 đơn (CRM)" } ],
+      "chars": 70,
+      "truncated": false
+    },
+    "scope": { "knowledge": "base", "max_context_chars": 3000, "max_blocks": 5, "contact_block": "on", "history_limit": 20 },
+    "compose": { "prefer": "guru", "engine_rules": "always" },
+    "generated_at": "2026-09-26T10:00:01+00:00"
+  }
+}

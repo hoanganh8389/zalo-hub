@@ -1,0 +1,107 @@
+import { getEffectiveLlmSettings } from "../../config/runtime-llm-settings.js";
+import { peekSnapshot, getSnapshot } from "../entitlement/store.js";
+import { isAllowed } from "../llm/model-allowed.js";
+import { isOpenRouter } from "../llm/tenant-model.js";
+import { brainLogger } from "../log.js";
+
+const log = brainLogger("models-catalog");
+
+/**
+ * A8.5 (mở khoá B4.4) - danh mục model của provider nền tảng mà CELL đang dùng, để bộ chọn "Model theo mục đích" của ops
+ * console chỉ đưa ra model thật sự gọi được. Kéo `GET <openrouter>/models` bằng khoá nền tảng (không tốn token), cache
+ * 10 phút; lỗi mạng ⇒ trả bản cache cũ kèm `stale:true`. Chỉ trường mô tả - không khoá, không URL provider.
+ * Có `key_id` ⇒ thêm `allowed` theo `model_policy` của snapshot C-1 của key đó.
+ */
+
+export const MODELS_CACHE_MS = 10 * 60_000;
+const TIMEOUT_MS = 10_000;
+
+export type CatalogModel = {
+  id: string;
+  name: string;
+  context_length: number | null;
+  input_modalities: string[];
+  output_modalities: string[];
+  prompt_usd_per_mtok: number | null;
+  completion_usd_per_mtok: number | null;
+  supports_tools: boolean;
+  supports_reasoning: boolean;
+};
+
+let cache: { at: number; models: CatalogModel[] } | null = null;
+
+function perMillion(v: unknown): number | null {
+  const n = typeof v === "string" || typeof v === "number" ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 1e6 * 1e4) / 1e4 : null;
+}
+
+function strs(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Một phần tử `data[]` của OpenRouter `/models` → CatalogModel; thiếu `id` ⇒ null */
+export function mapOpenRouterModel(raw: unknown): CatalogModel | null {
+  if (!raw || typeof raw !== "object") return null;
+  const m = raw as Record<string, any>;
+  if (typeof m.id !== "string" || !m.id) return null;
+  const params = strs(m.supported_parameters);
+  return {
+    id: m.id,
+    name: typeof m.name === "string" ? m.name : m.id,
+    context_length: Number.isFinite(Number(m.context_length)) ? Number(m.context_length) : null,
+    input_modalities: strs(m.architecture?.input_modalities),
+    output_modalities: strs(m.architecture?.output_modalities),
+    prompt_usd_per_mtok: perMillion(m.pricing?.prompt),
+    completion_usd_per_mtok: perMillion(m.pricing?.completion),
+    supports_tools: params.includes("tools"),
+    supports_reasoning: params.includes("reasoning") || params.includes("include_reasoning"),
+  };
+}
+
+export type CatalogResult =
+  | { ok: true; provider: "openrouter"; stale: boolean; fetched_at: string; models: (CatalogModel & { allowed?: boolean })[] }
+  | { ok: false; status: 503 | 502; code: "provider_not_configured" | "provider_unreachable"; message: string; hint: string };
+
+export async function modelsCatalog(opts: { keyId?: number; q?: string; fetch?: typeof fetch; now?: () => number } = {}): Promise<CatalogResult> {
+  const now = opts.now ?? Date.now;
+  const llm = getEffectiveLlmSettings();
+  if (llm.provider !== "openai-compatible" || !isOpenRouter(llm.baseUrl) || !llm.apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      code: "provider_not_configured",
+      message: "Cell chưa cấu hình OpenRouter nền tảng",
+      hint: "Nhập base URL https://openrouter.ai/api/v1 và khoá sk-or… ở trang Providers của cell.",
+    };
+  }
+  let stale = false;
+  if (!cache || now() - cache.at >= MODELS_CACHE_MS) {
+    try {
+      const res = await (opts.fetch ?? globalThis.fetch)(`${llm.baseUrl!.replace(/\/+$/, "")}/models`, {
+        headers: { authorization: `Bearer ${llm.apiKey}`, accept: "application/json" },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const body = (await res.json().catch(() => null)) as { data?: unknown[] } | null;
+      if (!res.ok || !Array.isArray(body?.data)) throw new Error(`http_${res.status}`);
+      cache = { at: now(), models: body!.data.map(mapOpenRouterModel).filter((m): m is CatalogModel => m !== null) };
+    } catch (err) {
+      log.warn({ err: err instanceof Error ? err.message : String(err) }, "Không lấy được danh mục model của OpenRouter");
+      if (!cache) {
+        return { ok: false, status: 502, code: "provider_unreachable", message: "Không lấy được danh mục model từ OpenRouter", hint: "Kiểm tra mạng ra ngoài của cell và khoá nền tảng (xem /wp/providers/health)." };
+      }
+      stale = true;
+    }
+  }
+  const q = (opts.q ?? "").trim().toLowerCase();
+  let models: (CatalogModel & { allowed?: boolean })[] = q ? cache!.models.filter((m) => m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q)) : [...cache!.models];
+  if (opts.keyId && opts.keyId > 0) {
+    const snap = peekSnapshot(opts.keyId) ?? (await getSnapshot(opts.keyId));
+    models = models.map((m) => ({ ...m, allowed: snap ? isAllowed(m.id, snap.model_policy) : false }));
+  }
+  return { ok: true, provider: "openrouter", stale, fetched_at: new Date(cache!.at).toISOString(), models };
+}
+
+/** Chỉ cho test */
+export function resetModelsCatalog(): void {
+  cache = null;
+}

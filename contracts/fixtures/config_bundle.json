@@ -1,0 +1,82 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "config_bundle",
+  "notes": "WP -> Hub `PUT zalo-personal-bridge/config` -> Hub `PUT {cell}/wp/config` (pass-through; only accounts owned by the key on zalo_hub travel). No secrets in the bundle (D-L12). `version` only moves forward per key (T-7): an older/equal version answers `{ok:true, version_applied:<current>, ignored:['stale_version']}`. Unknown keys go to `ignored[]`, bad values to `warnings[]`; the bundle is never rejected for one cell. `response` is exactly what applyConfigBundle() (src/wp-surface/config-bundle.ts) answers for this request on a fresh tenant; the cell also appends `applied:{agents[],accounts[]}`. The single warning is informational: the cell's IMAGE_GEN_TIMEOUT_MS defaults to 600 s, so any turn_timeout_seconds <= 600 triggers it, and image generation is disabled for tenants anyway. Note `policy.react_icon` must be a valid icon key (heart|like|haha|...) - an empty string is answered with a warning and kept unchanged.",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/config",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-7f3a2b1d"
+    },
+    "body": {
+      "contract": "zalo-hub-bridge/1.0",
+      "version": 42,
+      "key_id": 123,
+      "generated_at": "2026-09-26T03:00:00.000Z",
+      "accounts": [
+        {
+          "account_id": "1711111111111",
+          "label": "Bot bán hàng",
+          "owner_user_id": 5,
+          "agent_ref": "guru:17",
+          "policy": {
+            "allowlist_mode": "all",
+            "allowlist_uids": [],
+            "reply_in_group": true,
+            "passive_listen_in_group": false,
+            "require_mention_in_group": true,
+            "owner_uid": "8123456780",
+            "typing_indicator": true,
+            "read_receipts": true,
+            "auto_react": false,
+            "react_icon": "heart",
+            "antispam_enabled": true,
+            "antispam_auto_kick": false
+          },
+          "office_hours": { "enabled": false, "days": {}, "pause_on_manual_reply": true },
+          "mode": "auto"
+        }
+      ],
+      "agents": [
+        {
+          "ref": "guru:17",
+          "name": "Tư vấn viên",
+          "system_prompt": "Bạn là tư vấn viên của shop, trả lời ngắn gọn, lịch sự.",
+          "faq": [{ "q": "Ship toàn quốc không?", "a": "Có, ship toàn quốc 1-3 ngày." }],
+          "model": "openai/gpt-4o-mini",
+          "reasoning_effort": "low",
+          "tools_enabled": ["get_datetime", "web_search"],
+          "tools_disabled": [],
+          "vision_mode": "auto"
+        }
+      ],
+      "tuning": {
+        "debounce_seconds": 4,
+        "max_batch_messages": 5,
+        "daily_message_cap": 100,
+        "history_limit": 30,
+        "turn_timeout_seconds": 120,
+        "max_tool_steps": 4,
+        "human_delay_ms": 800,
+        "schedule_x": 1
+      }
+    }
+  },
+  "response": {
+    "ok": true,
+    "version_applied": 42,
+    "ignored": [
+      "accounts.1711111111111.policy.antispam_enabled",
+      "accounts.1711111111111.policy.read_receipts",
+      "agents.guru:17.vision_mode",
+      "tuning.max_batch_messages",
+      "tuning.schedule_x"
+    ],
+    "warnings": [
+      "tuning.turn_timeout_seconds thấp hơn trần vẽ ảnh của cell - tool vẽ ảnh đã tắt cho tenant nên không ảnh hưởng"
+    ]
+  }
+}

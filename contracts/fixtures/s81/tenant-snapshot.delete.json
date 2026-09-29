@@ -1,0 +1,14 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "tenant-snapshot.delete",
+  "notes": "C-1 revoke. `DELETE /wp/tenants/{key_id}/entitlement` drops the copy => every tenant turn goes silent (`ai_denied:snapshot_missing`), inbound still forwards to CRM. Idempotent: deleting a missing copy answers deleted:false.",
+  "request": {
+    "method": "DELETE",
+    "path": "/wp/tenants/123/entitlement",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": { "ok": true, "deleted": true }
+  }
+}

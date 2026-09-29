@@ -1,0 +1,8 @@
+# Linux container + checksum-pinned contract fixtures: keep LF in the repo and in the working tree.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.vbs text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

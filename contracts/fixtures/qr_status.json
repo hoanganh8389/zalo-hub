@@ -1,0 +1,39 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "qr_status",
+  "notes": "Hub -> cell `GET /wp/accounts/:id/qr-status` (1a-2, src/wp-surface/routes/qr.ts + mapQrStatus()). Vocabulary is zca's: status pending_qr | connected | expired | logged_out; `qr_base64` only while waiting for a scan. `qr` = `POST /wp/accounts/:id/qr` which answers the PNG base64 right away (`qr/reset` adds `reset:true`). `qr_base64` here is a 1x1 PNG - fake, no real QR.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/accounts/1711111111111/qr-status",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-7f3a2b21"
+    }
+  },
+  "response": {
+    "ok": true,
+    "status": "pending_qr",
+    "session_live": false,
+    "runtime_status": "session_unavailable",
+    "qr_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "zalo_uid": "",
+    "bridge_version": "zalo-hub/0.80.0"
+  },
+  "connected": {
+    "ok": true,
+    "status": "connected",
+    "session_live": true,
+    "runtime_status": "connected",
+    "zalo_uid": "9123456780",
+    "bridge_version": "zalo-hub/0.80.0"
+  },
+  "qr": {
+    "request": { "method": "POST", "path": "/wp/accounts/1711111111111/qr" },
+    "response": {
+      "ok": true,
+      "qr_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    }
+  }
+}

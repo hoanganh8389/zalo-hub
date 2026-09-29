@@ -1,0 +1,48 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "accounts.create",
+  "notes": "Hub -> cell `POST /wp/accounts` (01 §5.2, D-L40): the Hub generates `account_id` (numeric string, >= 100000, unique across cells); the cell MUST create exactly that id and answer `account.id` equal to it. A different id is rolled back with DELETE and the Hub answers managed_bridge_invalid_response / account_id_mismatch. The cell's zod schema takes `account_id` as a STRING matching /^[a-z0-9][a-z0-9-]*$/ - the Hub must send it as a JSON string. Response shape = `projectAccount()` in src/wp-surface/routes/accounts.ts (parity zca wpRoutes + zalo_hub extras).",
+  "request": {
+    "method": "POST",
+    "path": "/wp/accounts",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-7f3a2b1c"
+    },
+    "body": {
+      "label": "Bot bán hàng",
+      "account_id": "1711111111111",
+      "contract": "zalo-hub-bridge/1.0"
+    }
+  },
+  "response": {
+    "ok": true,
+    "account": {
+      "id": "1711111111111",
+      "label": "Bot bán hàng",
+      "type": "personal",
+      "status": "pending_qr",
+      "zaloUid": null,
+      "zaloOaId": null,
+      "provider": "zalo_hub",
+      "ai_enabled": true,
+      "mode": "auto",
+      "agent_ref": "",
+      "draining": false
+    }
+  },
+  "errors": {
+    "account_exists": { "status": 409, "code": "account_exists" },
+    "label_required": { "status": 400, "error": "label_required" },
+    "tenant_missing": { "status": 401, "code": "tenant_missing" },
+    "unauthorized": { "status": 401, "code": "unauthorized" },
+    "hub_to_wp": {
+      "account_limit_reached": { "status": 403, "code": "account_limit_reached" },
+      "zalo_hub_not_enabled": { "status": 403, "code": "zalo_hub_not_enabled" },
+      "cell_capacity_full": { "status": 503, "code": "cell_capacity_full" },
+      "zalo_hub_unavailable": { "status": 200, "success": false, "_degraded": true, "code": "zalo_hub_unavailable" }
+    }
+  }
+}

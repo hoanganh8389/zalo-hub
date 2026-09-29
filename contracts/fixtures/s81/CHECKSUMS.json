@@ -1,0 +1,27 @@
+{
+  "contract": "phase-0.81/s81",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "brain-overview.v11.json": "156691875f3bba48e9df4ff3e9b3a0f4364ccdc7ce4c054cf38e5d590c33f958",
+    "cell-default-persona.json": "8f1ebb5704148fbaf755ff9b202d60b1d911764b7ce5d9a72abdff505fa78055",
+    "config-bundle.v11.hybrid.json": "08b1b4792e289dc323693b58a7bec3d73ccc49608953de36c819096b4e7a4dba",
+    "config-bundle.v11.json": "465739758d40f273d524d4ba34efa5c12dedf626649efe28f2d90b6796930312",
+    "guru-invalidate.json": "10fb0e2aa1ba277c097635a6f1351db04bb7aa7920eff7943f0bab5f9e9d6f9e",
+    "guru-profile.v12.json": "8b8500973c743ea7a25dd4be1a9f985364c8bab7f3a341d5dd9572a1c422cdb6",
+    "knowledge-chunks.json": "d4fb93f2afb3a95d7b405b18a05d5886fa3239f118927f96be63db7fe073e660",
+    "knowledge-chunks.not-bound.json": "d761aeef51454c86bcc81258ae90c5b49e612e5f9abc5310e64121c7c3147b49",
+    "knowledge-list.json": "086550db21c6a2d4b6b638fc9b5dc1e7bbae17e36696627ea533358a76b7bdda",
+    "llm-models.json": "0b2a9c9d4865fb794e1dd4f214396d6be27bed4a1d8d23b904467d81ff9a1301",
+    "platform-config.pull.json": "5d86e40cdf75080542d5d85cd7af8325e34963d04d71c1b5a183e34ae47e3cc0",
+    "platform-config.put.json": "f86659c682c1e0bb54a64b5fe22badf77de36b698d77aa114f48302b3d9e17c9",
+    "providers-health.json": "af9da188f68b8d9a449d05509bc0e54d802efd09236e95de09c97b7ace45d8e1",
+    "tenant-snapshot.delete.json": "271ed574f19fe84a25b02d885099215ce9d1c72cc3aba70807a7b40dab79b476",
+    "tenant-snapshot.get.json": "c49753f2c906d13260a4727e0b0ee19b3378974006377f34a2ab38e783213bad",
+    "tenant-snapshot.put.json": "4a94eabe1c248702d0427460dbc6096bf0b4f2efd0911feff4c029752790b5ce",
+    "tenant-snapshot.put.stale.json": "ab6253e368e8bf46f7822485680dd50e9637e26014bf70d7ac9da571ace187d3",
+    "trace-turn.v11.json": "066e6607fc9d292303d00818760de0a2fcc9015d7983d425b8a8b457585f7f2d",
+    "usage-batch.json": "19c7ad69a654f057c629fe85ac688885a31ac8a437b8b6239086b2c8ae35d5f8",
+    "usage-batch.partial-reject.json": "c31d9e4047001f96dd633f85b8d5a982d336a379dba9131e95bd3bca28850888"
+  }
+}

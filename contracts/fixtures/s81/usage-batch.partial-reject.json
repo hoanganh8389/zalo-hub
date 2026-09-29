@@ -1,0 +1,28 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "usage-batch.partial-reject",
+  "notes": "C-3 partial reject. 3 events in one batch; the Hub accepts 1, recognises 1 as a duplicate request_id and rejects 1 (account not on this cell). The cell marks ONLY the rejected event dead (+ log); the other two are done. A 5xx for the whole batch keeps all three pending.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/usage",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Cell-Id": "zh-test-1", "Content-Type": "application/json" },
+    "body": {
+      "contract": "bizcity-provider-plane/1.0",
+      "cell_id": "zh-test-1",
+      "events": [
+        { "request_id": "zh-123-100123-5521-0", "key_id": 123, "account_id": 100123, "service": "zalo_hub", "purpose": "bot_zalo", "provider": "openrouter", "model": "openai/gpt-4o-mini", "prompt_tokens": 1234, "completion_tokens": 210, "cached_tokens": 0, "reasoning_tokens": 0, "cost_usd": 0.00123, "latency_ms": 2310, "is_error": false, "error_code": "", "finish_reason": "stop", "stream": true, "ts": "2026-09-27T10:07:00Z" },
+        { "request_id": "zh-123-100123-5522-0", "key_id": 123, "account_id": 100123, "service": "zalo_hub", "purpose": "summary", "provider": "openrouter", "model": "openai/gpt-4o-mini", "prompt_tokens": 800, "completion_tokens": 120, "cached_tokens": 512, "reasoning_tokens": 0, "cost_usd": 0.00041, "latency_ms": 1400, "is_error": false, "error_code": "", "finish_reason": "stop", "stream": false, "ts": "2026-09-27T10:07:05Z" },
+        { "request_id": "zh-123-100999-5523-0", "key_id": 123, "account_id": 100999, "service": "zalo_hub", "purpose": "bot_zalo", "provider": "openrouter", "model": "openai/gpt-4o-mini", "prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0, "reasoning_tokens": 0, "cost_usd": 0, "latency_ms": 900, "is_error": true, "error_code": "http_429", "finish_reason": "error", "stream": true, "ts": "2026-09-27T10:07:09Z" }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "accepted": 1,
+      "duplicate": 1,
+      "rejected": [ { "request_id": "zh-123-100999-5523-0", "reason": "account_not_on_cell" } ]
+    }
+  }
+}

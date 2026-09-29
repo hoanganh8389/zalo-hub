@@ -1,0 +1,28 @@
+{
+  "contract": "bizcity-provider-plane/1.0",
+  "name": "llm-models",
+  "notes": "C-11 (proposed by Track A, 01 §11 Q-C6; unblocks B4.4). Ops console -> cell `GET /wp/llm/v1/models[?q=&key_id=]` (Bearer cell secret, NO tenant header). The cell lists the models of the PLATFORM provider it actually calls (OpenRouter `GET /models` with the platform key, cached 10 min; network error => last copy with `stale:true`). Prices are USD per 1M tokens. `key_id` given => each item also carries `allowed` per that key's C-1 `model_policy` (false when the cell has no snapshot). Not configured => 503 provider_not_configured; first fetch fails => 502 provider_unreachable. Never a key or a provider URL.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/llm/v1/models?key_id=123",
+    "headers": { "Authorization": "Bearer <cell_secret>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "object": "list",
+      "provider": "openrouter",
+      "stale": false,
+      "fetched_at": "2026-09-27T12:00:00.000Z",
+      "count": 2,
+      "data": [
+        { "id": "openai/gpt-4o-mini", "name": "OpenAI: GPT-4o-mini", "context_length": 128000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "prompt_usd_per_mtok": 0.15, "completion_usd_per_mtok": 0.6, "supports_tools": true, "supports_reasoning": false, "allowed": true },
+        { "id": "anthropic/claude-3-opus", "name": "Anthropic: Claude 3 Opus", "context_length": 200000, "input_modalities": ["text", "image"], "output_modalities": ["text"], "prompt_usd_per_mtok": 15, "completion_usd_per_mtok": 75, "supports_tools": true, "supports_reasoning": false, "allowed": false }
+      ]
+    }
+  },
+  "errors": {
+    "provider_not_configured": { "status": 503, "body": { "ok": false, "code": "provider_not_configured", "message": "Cell chưa cấu hình OpenRouter nền tảng", "hint": "Nhập base URL https://openrouter.ai/api/v1 và khoá sk-or… ở trang Providers của cell.", "help_code": "gateway_degraded" } }
+  }
+}

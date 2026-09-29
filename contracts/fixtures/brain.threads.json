@@ -1,0 +1,49 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "brain.threads",
+  "notes": "Hub -> cell `GET /wp/brain/threads?account_id=&page=&pageSize=&q=` (1c-6, src/wp-surface/routes/brain.ts xuatThread()). Without account_id the cell merges every account of the tenant. `paused_until` is null once the pause has expired. Bot Studio reads it through the Hub (cache 15 s, 120 req/min/key).",
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/threads?account_id=1711111111111&page=0&pageSize=50",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-7f3a2b1e"
+    }
+  },
+  "response": {
+    "ok": true,
+    "items": [
+      {
+        "account_id": "1711111111111",
+        "conversation_id": "8123456789",
+        "thread_kind": "user",
+        "display_name": "Khách A",
+        "bot_enabled": true,
+        "paused_until": null,
+        "message_count": 12,
+        "last_message_at": "2026-09-26T03:00:00.000Z",
+        "last_sender_name": "Khách A",
+        "agent_id": null,
+        "usage": { "turns": 3, "totalTokens": 414 },
+        "summary": "Khách hỏi size và phí ship."
+      },
+      {
+        "account_id": "1711111111111",
+        "conversation_id": "9123456789",
+        "thread_kind": "group",
+        "display_name": "Nhóm CSKH",
+        "bot_enabled": false,
+        "paused_until": "2026-09-26T03:30:00.000Z",
+        "message_count": 40,
+        "last_message_at": "2026-09-26T02:58:00.000Z",
+        "last_sender_name": "Nhân viên B",
+        "agent_id": "t123:guru:17",
+        "usage": { "turns": 0, "totalTokens": 0 },
+        "summary": ""
+      }
+    ],
+    "has_more": false
+  }
+}
