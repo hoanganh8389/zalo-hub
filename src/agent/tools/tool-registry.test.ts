@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import type { ToolAxisScope } from "../turn-axis.js";
+import { after, before, describe, it, mock } from "node:test";
 import type { API } from "zca-js";
 import { fakeAgentProfile } from "../../shared/fake-agent-profile.js";
 import { cleanupTestEnv, setupTestEnv } from "../../shared/test-env-setup.js";
@@ -40,7 +41,7 @@ function makeContext(
   videoConfigured = false,
 ) {
   return {
-    api: {} as API,
+    port: { surface: "zalo_personal" as const, zalo: {} as API },
     account: {
       id: "acc-test",
       label: "Test",
@@ -54,7 +55,8 @@ function makeContext(
       autoReactIcon: "heart",
       typingIndicatorEnabled: true,
       disabledTools,
-      ownerUserId: "",
+      // PHASE-0.87: lượt của chủ nhắn riêng ⇒ đủ catalog (tool chỉ-chủ có cổng ownerGate theo người gửi)
+      ownerUserId: "owner-1",
       autoKickFloodEnabled: false,
       tenantId: 0,
       mode: "auto" as const,
@@ -78,7 +80,7 @@ function makeContext(
       ...(musicConfigured ? { musicModel: "google/lyria-3-pro-preview", musicApiKey: "sk-or-x" } : {}),
       ...(videoConfigured ? { videoModel: "bytedance/seedance-2.0-mini", videoApiKey: "sk-or-x" } : {}),
     }),
-    message: { threadId: "t-1", threadType: 0 } as never,
+    message: { threadId: "t-1", threadType: 0, senderId: "owner-1", isGroup: false } as never,
     batch: [],
   };
 }
@@ -106,6 +108,10 @@ const GATED_TOOLS = [
   "create_video",
 ];
 
+/** PHASE-0.87: tool nền (không có `mode`) - tool của khối Owner Agent chỉ vào schema ở lượt chủ + đúng mode */
+// Tool theo ngữ cảnh lượt (mode của chủ, notebook Guru tại cell) không có trong context mặc định của các test này
+const baseKeys = (): string[] => registry.TOOL_DEFINITIONS.filter((d) => !d.mode && !d.turnAvailable).map((d) => d.key);
+
 async function configureImageGen(): Promise<void> {
   await imageStore.updateImageSettings({
     baseUrl: "https://router.test",
@@ -119,7 +125,7 @@ describe("tool-registry", () => {
     await unconfigureSidecar();
     await imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext([]));
-    const expected = registry.TOOL_KEYS.filter((k) => !GATED_TOOLS.includes(k));
+    const expected = baseKeys().filter((k) => !GATED_TOOLS.includes(k));
     assert.deepEqual(Object.keys(tools).sort(), expected.sort());
     // Các tool cốt lõi phải có mặt - đổi key là model "mất trí nhớ" về tool
     for (const key of ["get_datetime", "web_search", "web_fetch", "add_reaction", "send_file"]) {
@@ -174,7 +180,7 @@ describe("tool-registry", () => {
     await imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext(["khong-ton-tai"]));
     // 2 tool có điều kiện vắng vì chưa cấu hình, phần còn lại đủ
-    assert.equal(Object.keys(tools).length, registry.TOOL_KEYS.length - GATED_TOOLS.length);
+    assert.equal(Object.keys(tools).length, baseKeys().length - GATED_TOOLS.length);
   });
 
   // ===== Hai lớp lọc: agent khai năng lực, account áp chính sách =====
@@ -209,7 +215,7 @@ describe("tool-registry", () => {
     // hai tool trên sẽ còn sống.
     assert.equal(
       Object.keys(tools).length,
-      registry.TOOL_KEYS.length - GATED_TOOLS.length - 2,
+      baseKeys().length - GATED_TOOLS.length - 2,
       "phải mất ĐÚNG 2 tool",
     );
   });
@@ -218,14 +224,14 @@ describe("tool-registry", () => {
     await unconfigureSidecar();
     await imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext([], []));
-    assert.equal(Object.keys(tools).length, registry.TOOL_KEYS.length - GATED_TOOLS.length);
+    assert.equal(Object.keys(tools).length, baseKeys().length - GATED_TOOLS.length);
   });
 
   it("key lạ trong danh sách tắt của AGENT cũng không làm crash", async () => {
     await unconfigureSidecar();
     await imageStore.clearImageSettings();
     const tools = registry.buildAgentTools(makeContext([], ["khong-ton-tai-2"]));
-    assert.equal(Object.keys(tools).length, registry.TOOL_KEYS.length - GATED_TOOLS.length);
+    assert.equal(Object.keys(tools).length, baseKeys().length - GATED_TOOLS.length);
   });
 
   // 30 tool bị loại khỏi lượt theo lịch, 4 nhóm lý do (xem tool-catalog-types.ts):
@@ -238,6 +244,8 @@ describe("tool-registry", () => {
   // quyền/duyệt thành viên...).
   const TOOL_LOAI_KHOI_LICH = [
     "add_reaction",
+    // PHASE-0.87 BC-16: notebook_search (scope mine|shop) không gắn một mode - lượt lịch không có
+    "notebook_search",
     "read_image",
     "save_memory",
     "schedule_task",
@@ -288,8 +296,8 @@ describe("tool-registry", () => {
   it("isolated không truyền (mặc định) hoặc false thì đủ cả 30 tool - hành vi lượt tin nhắn không đổi", async () => {
     await configureSidecar();
     await configureImageGen();
-    const macDinh = registry.buildAgentTools(makeContext([], [], true, true, true));
-    const roFalse = registry.buildAgentTools({ ...makeContext([], [], true, true, true), isolated: false });
+    const macDinh = registry.buildAgentTools({ ...makeContext([], [], true, true, true), guruNotebookIds: [1] });
+    const roFalse = registry.buildAgentTools({ ...makeContext([], [], true, true, true), guruNotebookIds: [1], isolated: false });
     for (const tools of [macDinh, roFalse]) {
       for (const key of TOOL_LOAI_KHOI_LICH) {
         assert.ok(tools[key], `${key} phải còn khi không cô lập (đã cấu hình đủ hạ tầng)`);
@@ -299,8 +307,9 @@ describe("tool-registry", () => {
     await imageStore.clearImageSettings();
   });
 
-  it("runsInScheduledTurn khai đúng false cho đúng 30 tool, còn lại mặc định undefined (coi như true)", async () => {
-    const bịLoại = registry.TOOL_DEFINITIONS.filter((t) => t.runsInScheduledTurn === false).map((t) => t.key);
+  it("runsInScheduledTurn khai đúng false cho đúng 31 tool, còn lại mặc định undefined (coi như true)", async () => {
+    // PHASE-0.87: tool của khối Owner Agent (có `mode`) cũng runsInScheduledTurn:false - kiểm riêng ở describe dưới
+    const bịLoại = registry.TOOL_DEFINITIONS.filter((t) => t.runsInScheduledTurn === false && !t.mode).map((t) => t.key);
     assert.deepEqual(bịLoại.sort(), [...TOOL_LOAI_KHOI_LICH].sort());
   });
 
@@ -311,5 +320,181 @@ describe("tool-registry", () => {
       assert.ok(def.label && def.description, `tool ${def.key} thiếu label/description cho UI`);
       assert.ok(["read", "action"].includes(def.group));
     }
+  });
+});
+
+/** PHASE-0.87 (owner-agent-block@1 §3): tool có `mode` chỉ vào schema khi lượt CHỦ + mode được cấp */
+describe("tool-registry - khối Owner Agent", () => {
+  const scope = () => ({ agent: { disabledTools: [] } as never, account: { disabledTools: [] } });
+  const owner = { role: "owner" as const, modes: ["notebook" as const], capture: { files: true, remember: true } };
+  const keys = (axis?: ToolAxisScope) =>
+    registry.listAvailableTools(scope(), { axis }).map((t) => t.key);
+
+  it("không axis / khách / chủ thiếu mode ⇒ không có tool của chủ; chủ có mode notebook ⇒ có", () => {
+    for (const k of [keys(), keys({ ...owner, role: "customer" }), keys({ ...owner, modes: [] })]) {
+      assert.ok(!k.includes("notebook_search") && !k.includes("notebook_remember"));
+    }
+    const o = keys(owner);
+    assert.ok(o.includes("notebook_search") && o.includes("notebook_remember"));
+  });
+
+  it("capture.remember=false bỏ notebook_remember; lượt lịch (isolated) không bao giờ có tool của chủ", () => {
+    assert.ok(!keys({ ...owner, capture: { files: true, remember: false } }).includes("notebook_remember"));
+    const iso = registry.listAvailableTools(scope(), { axis: owner, isolated: true }).map((t) => t.key);
+    assert.ok(!iso.includes("notebook_search") && !iso.includes("notebook_remember"));
+  });
+
+  // BC-4: mỗi mode đúng tool của nó; khách/nhóm không bao giờ có tool dữ liệu của chủ
+  const MODE_TOOL = { sales: "biz_sales", orders: "biz_orders", customers: "biz_customer_find", stock: "biz_stock", astro_self: "astro_self" } as const;
+  it("BC-4: mode nào ⇒ đúng tool đó; thiếu mode ⇒ tool vắng; khách có đủ mode vẫn không có tool nào", () => {
+    const all = Object.values(MODE_TOOL);
+    for (const [mode, tool] of Object.entries(MODE_TOOL)) {
+      const k = keys({ ...owner, modes: [mode as keyof typeof MODE_TOOL] });
+      assert.deepEqual(all.filter((t) => k.includes(t)), [tool], `mode ${mode}`);
+    }
+    const customer = keys({ ...owner, role: "customer", modes: [...Object.keys(MODE_TOOL), "notebook"] as never });
+    assert.deepEqual(all.filter((t) => customer.includes(t)), []);
+    for (const t of all) assert.equal(registry.TOOL_DEFINITIONS.find((d) => d.key === t)?.runsInScheduledTurn, false, t);
+  });
+
+  it("BC-16: notebook_search - mine khi chủ/nhân sự có mode notebook, shop khi Guru có notebook; khách chỉ shop; lượt lịch không có", async () => {
+    const nb = await import("./owner-tools/notebook-search-tool.js");
+    const has = (ctx: { guruNotebooks?: boolean; axis?: ToolAxisScope; isolated?: boolean }) =>
+      registry.listAvailableTools(scope(), ctx).some((t) => t.key === "notebook_search");
+    const customer = { ...owner, role: "customer" as const, modes: [] };
+    assert.equal(has({}), false);
+    assert.equal(has({ axis: customer }), false, "khách, Guru không có notebook ⇒ không có tool");
+    assert.equal(has({ guruNotebooks: true, axis: customer }), true);
+    assert.equal(has({ axis: owner }), true);
+    assert.equal(has({ guruNotebooks: true, isolated: true }), false);
+    const sc = (axis: ToolAxisScope | undefined, guruNotebooks: boolean) => nb.notebookScopes({ axis, guruNotebooks, tenantId: 0 });
+    assert.deepEqual(sc(owner, true), ["mine", "shop"]);
+    assert.deepEqual(sc(customer, true), ["shop"]);
+    assert.deepEqual(sc({ ...customer, modes: ["notebook"] }, true), ["shop"], "khách có mode lạc vẫn không có mine");
+    assert.deepEqual(sc({ ...owner, modes: [] }, false), []);
+  });
+
+  it("BC-4: gói tenant loại `owner_agent.sales` (allowed:false) ⇒ biz_sales vắng; khoá vắng trong snapshot ⇒ vẫn có", async () => {
+    const store = await import("../../brain-core/entitlement/store.js");
+    const schema = await import("../../brain-core/entitlement/schema.js");
+    const s85 = await import("../../brain-core/s85-fixture.js");
+    const KEY = 457;
+    const tenantScope = { agent: { disabledTools: [] } as never, account: { disabledTools: [], tenantId: KEY } };
+    const ax = { ...owner, modes: ["sales" as const, "stock" as const] };
+    const base = s85.s85Body<{ capabilities: Record<string, unknown>; updated_at: string }>("tenant-snapshot.v11");
+    await store.putSnapshot(schema.tenantSnapshotSchema.parse({ ...base, key_id: KEY }), Date.now());
+    let k = registry.listAvailableTools(tenantScope, { axis: ax }).map((t) => t.key);
+    assert.ok(k.includes("biz_sales") && k.includes("biz_stock"), "khoá owner_agent.* vắng ⇒ không chặn");
+    const later = new Date(Date.parse(base.updated_at) + 1000).toISOString();
+    const denied = { ...base, key_id: KEY, updated_at: later, capabilities: { ...base.capabilities, "owner_agent.sales": { allowed: false, reason: "plan_excludes_mode" } } };
+    await store.putSnapshot(schema.tenantSnapshotSchema.parse(denied), Date.now());
+    k = registry.listAvailableTools(tenantScope, { axis: ax }).map((t) => t.key);
+    assert.ok(!k.includes("biz_sales") && k.includes("biz_stock"));
+    await store.deleteSnapshot(KEY);
+    store.resetSnapshotCache();
+  });
+});
+
+/** PHASE-0.85 §Z2 (S85-A2): tenant qua cổng capability (snapshot C85-1) thay danh sách chặn cứng cũ. */
+describe("tool-registry - tenant (Z2)", () => {
+  const KEY_ID = 456;
+  let store: typeof import("../../brain-core/entitlement/store.js");
+  let schema: typeof import("../../brain-core/entitlement/schema.js");
+  let platform: typeof import("../../config/runtime-platform-media-settings.js");
+  let s85: typeof import("../../brain-core/s85-fixture.js");
+
+  before(async () => {
+    store = await import("../../brain-core/entitlement/store.js");
+    schema = await import("../../brain-core/entitlement/schema.js");
+    platform = await import("../../config/runtime-platform-media-settings.js");
+    s85 = await import("../../brain-core/s85-fixture.js");
+    // Fixture v11 hết hạn lúc 2026-10-01T08:00:00Z (dùng chung với PHP, có checksum - không sửa): ghim đồng hồ (chỉ Date)
+    // vào trong hạn của snapshot thay vì để test tự hỏng khi ngày thật trôi qua expires_at
+    mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-09-30T09:00:00Z") });
+  });
+
+  after(() => {
+    mock.timers.reset();
+  });
+
+  function tenantContext() {
+    const ctx = makeContext([]);
+    return { ...ctx, account: { ...ctx.account, tenantId: KEY_ID } };
+  }
+
+  it("snapshot v11 (create_image allowed) + registry đã cấu hình ⇒ create_image có trong schema", async () => {
+    await configureImageGen();
+    const snap = schema.tenantSnapshotSchema.parse({ ...s85.s85Body("tenant-snapshot.v11"), key_id: KEY_ID });
+    await store.putSnapshot(snap, Date.now());
+    const tools = registry.buildAgentTools(tenantContext());
+    assert.ok(tools.create_image, "create_image phải vào schema khi gói cho phép + đã cấu hình vẽ ảnh");
+    await imageStore.clearImageSettings();
+    await store.deleteSnapshot(KEY_ID);
+    store.resetSnapshotCache();
+  });
+
+  it("snapshot v11.no-image (create_image.allowed=false) ⇒ create_image KHÔNG có trong schema dù registry đã cấu hình", async () => {
+    await configureImageGen();
+    const snap = schema.tenantSnapshotSchema.parse({ ...s85.s85Body("tenant-snapshot.v11.no-image"), key_id: KEY_ID });
+    await store.putSnapshot(snap, Date.now());
+    const tools = registry.buildAgentTools(tenantContext());
+    assert.equal(tools.create_image, undefined, "gói free không cho create_image - phải bị chặn trước cả khi xét registry");
+    await imageStore.clearImageSettings();
+    await store.deleteSnapshot(KEY_ID);
+    store.resetSnapshotCache();
+  });
+
+  it("chưa từng nhận snapshot nào ⇒ mọi tool có capability đều vắng mặt, tool đọc thường (không capability) vẫn còn", async () => {
+    const tools = registry.buildAgentTools(tenantContext());
+    assert.equal(tools.create_image, undefined);
+    assert.equal(tools.web_search, undefined);
+    assert.ok(tools.get_datetime, "tool không tốn phí nhà cung cấp không cần chờ snapshot");
+  });
+
+  it("gói cho create_voice (TTS) + đã cấu hình platform_tts_* ⇒ có trong schema, dùng khoá NỀN TẢNG chứ không phải khoá agent", async () => {
+    const snap = schema.tenantSnapshotSchema.parse({ ...s85.s85Body("tenant-snapshot.v11"), key_id: KEY_ID });
+    await store.putSnapshot(snap, Date.now());
+    await platform.updatePlatformTtsSettings({ provider: "openai-compatible", baseUrl: "https://tts.test", model: "tts-1", apiKey: "sk-platform-tts" });
+    // Agent CÓ khoá riêng nhưng tenant KHÔNG được dùng khoá đó (D-L12(a)/R-PF-9) - context vẫn build không cấu hình agent.ttsApiKey.
+    const tools = registry.buildAgentTools(tenantContext());
+    assert.ok(tools.create_voice, "create_voice phải vào schema qua khoá nền tảng, không cần agent.ttsApiKey");
+    await platform.clearPlatformTtsSettings();
+    await store.deleteSnapshot(KEY_ID);
+    store.resetSnapshotCache();
+  });
+});
+
+/** PHASE-0.87 (R-TAA): tool chỉ-chủ (ownerGate) vắng khỏi schema của mọi lượt không phải chủ - cùng điều kiện cổng lúc gọi */
+describe("tool-registry - ownerGate theo người gửi", () => {
+  const scope = () => ({ agent: { disabledTools: [] } as never, account: { disabledTools: [] } });
+  const gated = () => registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate).map((d) => d.key);
+  const keys = (sender: { isOwner: boolean; isGroup: boolean } | undefined) => registry.listAvailableTools(scope(), { sender }).map((t) => t.key);
+
+  it("13 tool có cổng: owner_dm = list_threads/read_thread/undo_message; owner_any = quản trị nhóm", () => {
+    const dm = registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate === "owner_dm").map((d) => d.key).sort();
+    assert.deepEqual(dm, ["list_threads", "read_thread", "undo_message"]);
+    assert.equal(registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate === "owner_any").length, 10);
+  });
+
+  it("khách 1-1 / người khác trong nhóm ⇒ không tool chỉ-chủ; chủ trong nhóm ⇒ chỉ quản trị nhóm; chủ nhắn riêng ⇒ đủ", () => {
+    for (const s of [{ isOwner: false, isGroup: false }, { isOwner: false, isGroup: true }]) {
+      assert.deepEqual(keys(s).filter((k) => gated().includes(k)), [], JSON.stringify(s));
+    }
+    const ownerGroup = keys({ isOwner: true, isGroup: true });
+    assert.ok(ownerGroup.includes("kick_member") && !ownerGroup.includes("list_threads") && !ownerGroup.includes("undo_message"));
+    const ownerDm = keys({ isOwner: true, isGroup: false });
+    assert.ok(ownerDm.includes("list_threads") && ownerDm.includes("kick_member"));
+    assert.ok(keys(undefined).includes("list_threads"), "không có người gửi (trang Tools) ⇒ như cũ");
+  });
+
+  it("turnSenderOf: UID trống ⇒ không ai là chủ (fail closed như cổng)", () => {
+    assert.deepEqual(registry.turnSenderOf({ ownerUserId: "" }, { senderId: "", isGroup: false }), { isOwner: false, isGroup: false });
+    assert.deepEqual(registry.turnSenderOf({ ownerUserId: "u1" }, { senderId: "u1", isGroup: true }), { isOwner: true, isGroup: true });
+  });
+
+  it("schema của lượt khách trong nhóm nhỏ hơn rõ rệt (bằng chứng bớt token)", () => {
+    const ctx = { ...makeContext([]), account: { ...makeContext([]).account, ownerUserId: "owner-1" }, message: { threadId: "g1", threadType: 1, senderId: "khach-9", isGroup: true } as never };
+    const built = registry.buildAgentTools(ctx);
+    for (const k of gated()) assert.equal(built[k], undefined, k);
   });
 });

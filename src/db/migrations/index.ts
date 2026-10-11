@@ -18,6 +18,23 @@ import {
   SQLITE_TENANT_ENTITLEMENTS,
   SQLITE_TURN_COST_COLUMNS,
 } from "./brain-core-schema.js";
+import {
+  MYSQL_ACCOUNT_PRESENCE,
+  MYSQL_TENANT_ALERTS,
+  MYSQL_TENANT_USAGE_COUNTERS,
+  MYSQL_TOOL_USAGE,
+  SQLITE_ACCOUNT_PRESENCE,
+  SQLITE_TENANT_ALERTS,
+  SQLITE_TENANT_USAGE_COUNTERS,
+  SQLITE_TOOL_USAGE,
+} from "./tenant-tool-metering-schema.js";
+import {
+  MYSQL_OWNER_AGENT_COLUMN,
+  MYSQL_PROJECTION_PACKS,
+  MYSQL_PROJECTION_PACKS_PRINCIPAL,
+  SQLITE_PROJECTION_PACKS,
+  SQLITE_PROJECTION_PACKS_PRINCIPAL,
+} from "./twin-agent-axis-schema.js";
 
 /**
  * Danh sách migration, chạy theo thứ tự, ghi vào `schema_migrations` để mỗi
@@ -146,6 +163,58 @@ export const MIGRATIONS: MigrationStep[] = [
       await x.exec(MYSQL_KNOWLEDGE_STORE);
     },
   },
+  {
+    // PHASE-0.85 §Z5 - lịch sử kết nối từng số, dùng tính uptime (S85-A8)
+    name: "010_account_presence",
+    sqlite: (raw) => raw.exec(SQLITE_ACCOUNT_PRESENCE),
+    mysql: async (x) => {
+      await x.exec(MYSQL_ACCOUNT_PRESENCE);
+    },
+  },
+  {
+    // PHASE-0.85 §Z3 - bộ đếm bền theo ngày/tool + chi tiêu bền qua restart (S85-A4)
+    name: "011_tenant_usage_counters",
+    sqlite: (raw) => raw.exec(SQLITE_TENANT_USAGE_COUNTERS),
+    mysql: async (x) => {
+      await x.exec(MYSQL_TENANT_USAGE_COUNTERS);
+    },
+  },
+  {
+    // PHASE-0.85 §Z4 - sổ vận hành theo lượt/tool, 1 dòng/lời gọi nhà cung cấp (S85-A5, C85-2)
+    name: "012_tool_usage",
+    sqlite: (raw) => raw.exec(SQLITE_TOOL_USAGE),
+    mysql: async (x) => {
+      await x.exec(MYSQL_TOOL_USAGE);
+    },
+  },
+  {
+    // PHASE-0.85 §Z6 - cảnh báo vận hành phần cell (S85-A9, C85-6)
+    name: "013_tenant_alerts",
+    sqlite: (raw) => raw.exec(SQLITE_TENANT_ALERTS),
+    mysql: async (x) => {
+      await x.exec(MYSQL_TENANT_ALERTS);
+    },
+  },
+  {
+    // PHASE-0.87 BC-2/BC-3 - bundle owner_agent trên account + kho gói chiếu (projection-pack@1)
+    name: "014_twin_agent_axis",
+    sqlite: (raw) => {
+      addColumnIfMissing(raw, "accounts", "owner_agent_json", "TEXT");
+      raw.exec(SQLITE_PROJECTION_PACKS);
+    },
+    mysql: async (x) => {
+      await x.exec(MYSQL_OWNER_AGENT_COLUMN);
+      await x.exec(MYSQL_PROJECTION_PACKS);
+    },
+  },
+  {
+    // PHASE-0.87 W2-9 - kho gói khoá thêm user_hash: chủ + từng nhân sự của một số giữ gói riêng (projection-pack@1.2.0)
+    name: "015_projection_packs_principal",
+    sqlite: (raw) => raw.exec(SQLITE_PROJECTION_PACKS_PRINCIPAL),
+    mysql: async (x) => {
+      for (const sql of MYSQL_PROJECTION_PACKS_PRINCIPAL) await x.exec(sql);
+    },
+  },
 ];
 
 const TRACK_TABLE_SQLITE = `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)`;
@@ -202,7 +271,7 @@ export async function runMysqlMigrations(x: DbExecutor): Promise<string[]> {
   return ran;
 }
 
-/** Tên 21 bảng dữ liệu (không kể schema_migrations) - dùng cho di trú/đếm */
+/** Tên các bảng dữ liệu (không kể schema_migrations) - dùng cho di trú/đếm */
 export const DATA_TABLES = [
   "messages",
   "threads",
@@ -229,4 +298,10 @@ export const DATA_TABLES = [
   "knowledge_bindings",
   "knowledge_notebooks",
   "knowledge_chunks",
+  "account_presence",
+  "tenant_usage_counters",
+  "tenant_spend",
+  "tool_usage",
+  "tenant_alerts",
+  "projection_packs",
 ] as const;

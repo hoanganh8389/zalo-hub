@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { createLogger } from "../../shared/logger.js";
 import { withNamedTempFile } from "../../shared/temp-file-store.js";
 import type { ToolContext } from "./index.js";
@@ -22,7 +23,7 @@ const log = createLogger("deliver-file");
 export const DELIVERED_NOTE =
   "Đã tạo và GỬI file cho người dùng rồi. KHÔNG gọi send_file để gửi lại file này.";
 
-export type DeliverCtx = Pick<ToolContext, "api" | "account" | "message" | "ghiNhanDaGui">;
+export type DeliverCtx = Pick<ToolContext, "port" | "account" | "message" | "ghiNhanDaGui">;
 
 /** Dựng buffer -> gửi kèm caption -> xóa file tạm. Trả câu cho model đọc. */
 export async function deliverFile(
@@ -34,7 +35,7 @@ export async function deliverFile(
   const threadKey = `${ctx.account.id}:${ctx.message.threadId}`;
   await withNamedTempFile(fileName, data, (filePath) =>
     guiFileKemCaption(
-      ctx.api,
+      zaloOf(ctx),
       threadKey,
       ctx.message.threadId,
       ctx.message.threadType,

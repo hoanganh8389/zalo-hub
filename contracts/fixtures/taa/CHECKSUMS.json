@@ -1,0 +1,29 @@
+{
+  "contract": "phase-0.87/taa",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "bundle.owner_agent.json": "d63a459a977ee3bff60e180f4f7406ec1a75b6c4489e8702da820904a8c57525",
+    "bundle.owner_agent.staff.json": "32b255d39bdee70a55f9778043b8517c67bfad5fc3108d7ac6642576b0a1e4b7",
+    "deep-analysis-job.json": "5fec6e4dbe94a0d5cf391985cc1611a278815d7027c3312bb6fc558ccd1159f3",
+    "owner-capture.file.json": "99bfc7e9d35aca51441d86bc44c9d26a48ea833a5c6bc77fcc8fe1f00aa92e90",
+    "owner-capture.remember.json": "d2a83a3f6154c9a03d0501a1b0b0bdc0c1cf380bc58555bd9f83eaf1229e9235",
+    "owner-capture.staff.json": "b5eed2db98a3b59944541a496a51e86bf5cd902388f9ec4c507ed67fb797b2ec",
+    "packs.business.pages.json": "7cf4f7dee302cf4c25b098b8424050f544f7de858b13aab5160755a684ac3cce",
+    "packs.customers.person.json": "ab67382030b5aa899cea1bf4a1319987f687f68491af919f77cc52029544cf75",
+    "packs.invalidate.json": "9e28131fc36040bae5a75f3f5a4a2407a5b8009771d56f334171571674800307",
+    "packs.list.json": "eb0f9f607dc1b78210c38c7ffc08a4dd4ad6ed2d14f78409daa50dd8ee1f023a",
+    "packs.notebook_meta.page.json": "6f7b7d60a3c121f4d79843a4cd977a78dd29bd535ce84a687dedd453514b9a3f",
+    "packs.owner_knowledge.page.json": "a43f7e458733829455e5581447135dccb1dbfcd5b3fb53a7c7aabb8e617f223c",
+    "packs.principal.json": "470cc6ba0c20625e6c7d88349d35dc796c8c165b9ab0084d832fc180f8d9fd29",
+    "turn-complete.json": "2f52eb80146d279478d6bce721229dc21055930c332436da5afb162dc9bb258e",
+    "turn-complete.staff.json": "2397f600fdbc5966ffe8431dca4ab7a3be1cf7973385758e076da2a88c9aef99",
+    "turn.gpt.json": "1dee0847ce0370560419a8eb345b61de9ed1f155e99bee44636d1dc62c891f92",
+    "turn.twinchat.effort.json": "0ee313d27847a91ee4bb186cb02891a73d0f60c2ee08eee05198108c91df616a",
+    "turn.twinchat.json": "059efeb1b62612a06f28e9bcd198a2bff9cdc18e1d234a81e5559728bcc96685",
+    "turn.twinchat.staff.json": "c2da169bd38c5951e417783bf7c6596fbb2a146d8ff68008a590df108ef4ac53",
+    "turn.zalo.json": "8849c534b896d24c99799305cb16ebcdaad599d01304300b2b814b4bc0b99cf3",
+    "turn.zalo.staff.json": "98c793a148d929389c8533ce709159f90996ac3ab9a450e425947595add2bae0",
+    "uid-verify.send.json": "a5593a8c44db804050dea1e5351531efb41382e91a851d6aa6e3ae61e772142b"
+  }
+}

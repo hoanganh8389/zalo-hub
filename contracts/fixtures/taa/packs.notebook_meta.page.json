@@ -1,0 +1,24 @@
+{
+  "contract": "projection-pack@1.1.0",
+  "name": "packs.notebook_meta.page",
+  "notes": "SEAM-2 page for notebook_meta: one row per daily notebook of this number (title \"Zalo <label> dd/mm\", day_key Ymd). The agent uses it to name the day it saved to and to offer a notebook search (R-TAA-7).",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs/notebook_meta?key_id=7&account_id=100001",
+    "headers": { "Authorization": "Bearer <cell_secret>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "projection-pack@1.1.0",
+      "kind": "notebook_meta",
+      "version": "v-5e6f7a8b",
+      "as_of": "2026-10-01T09:10:00Z",
+      "full": true,
+      "next_cursor": null,
+      "items": [
+        { "notebook_id": 88, "title": "Zalo Shop Hoa 01/10", "day_key": "20261001", "workspace_id": "ws_zalo_personal_daily", "source_count": 2, "updated_at": "2026-10-01T09:06:00Z" }
+      ]
+    }
+  }
+}

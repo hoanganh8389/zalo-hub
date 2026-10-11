@@ -51,7 +51,7 @@ after(async () => {
 
 function makeContext() {
   return {
-    api: {} as API,
+    port: { surface: "zalo_personal" as const, zalo: {} as API },
     account: {
       id: "acc-test",
       label: "Test",

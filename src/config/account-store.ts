@@ -1,10 +1,12 @@
 import { getDb, nowIso } from "../db/index.js";
 import { ACCOUNT_OWNED_TABLES } from "../db/migrations/tenant-integrity.js";
+import { markPresence } from "../brain-core/presence/presence-store.js";
 import { createLogger } from "../shared/logger.js";
-import { forgetAccount, setTenantOf } from "../tenant/tenant-registry.js";
+import { forgetAccount, setTenantOf, tenantIdOf } from "../tenant/tenant-registry.js";
 import { createAgent, ensureDefaultAgent, getAgent, tenantAgentId } from "./agent-store.js";
 import { readAccountsSeedFile } from "./accounts.js";
 import { parseDisabledTools } from "./parse-disabled-tools.js";
+import { parseOwnerAgentJson, type OwnerAgentBlock } from "./owner-agent-block.js";
 import { deleteAllAccountSettings } from "./settings-cache.js";
 
 const log = createLogger("account-store");
@@ -73,6 +75,11 @@ export type AccountConfig = {
   zaloUid: string;
   /** Đang drain để chuyển cell (1c-9): không nhận listener, chỉ xả outbox */
   draining: boolean;
+  /**
+   * PHASE-0.87 BC-2 - bundle `owner_agent` (principal/modes/capture). null = bundle chưa gửi ⇒ số chỉ có lượt khách.
+   * Optional để fixture/test cũ dựng AccountConfig tay vẫn hợp lệ (vắng = null).
+   */
+  ownerAgent?: OwnerAgentBlock | null;
 };
 
 type Row = {
@@ -99,6 +106,7 @@ type Row = {
   status: string;
   zalo_uid: string;
   draining: number;
+  owner_agent_json: string | null;
 };
 
 function parseOfficeHours(raw: string | null): OfficeHours | null {
@@ -146,6 +154,7 @@ const toConfig = (r: Row): AccountConfig => ({
     : "logged_out") as AccountStatus,
   zaloUid: r.zalo_uid ?? "",
   draining: r.draining === 1,
+  ownerAgent: parseOwnerAgentJson(r.owner_agent_json),
 });
 
 const SELECT = `SELECT id, label, enabled, agent_id, allowlist_mode, allowlist_user_ids,
@@ -153,7 +162,7 @@ const SELECT = `SELECT id, label, enabled, agent_id, allowlist_mode, allowlist_u
                        auto_react_enabled, auto_react_icon, typing_indicator_enabled,
                        disabled_tools, owner_user_id, auto_kick_flood_enabled,
                        tenant_id, mode, office_hours, pause_on_manual_reply, ai_enabled,
-                       status, zalo_uid, draining
+                       status, zalo_uid, draining, owner_agent_json
                 FROM accounts`;
 
 export async function listAccounts(): Promise<AccountConfig[]> {
@@ -224,7 +233,8 @@ export async function updateAccount(
        group_passive_listen = ?, auto_react_enabled = ?, auto_react_icon = ?,
        typing_indicator_enabled = ?, disabled_tools = ?, owner_user_id = ?,
        auto_kick_flood_enabled = ?, tenant_id = ?, mode = ?, office_hours = ?,
-       pause_on_manual_reply = ?, ai_enabled = ?, status = ?, zalo_uid = ?, draining = ?
+       pause_on_manual_reply = ?, ai_enabled = ?, status = ?, zalo_uid = ?, draining = ?,
+       owner_agent_json = ?
      WHERE id = ?`,
     [
       next.label,
@@ -250,6 +260,7 @@ export async function updateAccount(
       next.status,
       next.zaloUid,
       next.draining ? 1 : 0,
+      next.ownerAgent ? JSON.stringify(next.ownerAgent) : null,
       id,
     ],
   );
@@ -257,13 +268,21 @@ export async function updateAccount(
   return getAccount(id);
 }
 
-/** Đổi riêng trạng thái phiên - gọi từ QR/listener, không đụng cấu hình khác */
+/**
+ * Đổi riêng trạng thái phiên - gọi từ QR/listener, không đụng cấu hình khác.
+ *
+ * PHASE-0.85 §Z5 (S85-A8): mỗi lần đổi cũng ghi một khoảng `account_presence`
+ * để tính uptime. Chỉ `connected` tính là `up`; mọi trạng thái khác
+ * (`pending_qr`, `expired`, `logged_out`) tính là `down` - số không nhận
+ * được tin trong các trạng thái đó, kể cả đang chờ quét QR.
+ */
 export async function setAccountStatus(id: string, status: AccountStatus, zaloUid?: string): Promise<void> {
   if (zaloUid !== undefined) {
     await getDb().run("UPDATE accounts SET status = ?, zalo_uid = ? WHERE id = ?", [status, zaloUid, id]);
   } else {
     await getDb().run("UPDATE accounts SET status = ? WHERE id = ?", [status, id]);
   }
+  await markPresence(id, tenantIdOf(id), status === "connected" ? "up" : "down");
 }
 
 /**

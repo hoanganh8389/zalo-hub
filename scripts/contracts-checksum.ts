@@ -1,10 +1,13 @@
-import { computeChecksums, diffChecksums, fixturesDir, guruContextDir, readChecksumManifest, s81Dir, writeChecksumManifest } from "../contracts/checksum.js";
+import { computeChecksums, diffChecksums, fixturesDir, guruContextDir, mcpDir, readChecksumManifest, s81Dir, s85Dir, taaDir, writeChecksumManifest } from "../contracts/checksum.js";
 
 /**
  * Sinh / kiểm `CHECKSUMS.json` của MỌI bộ fixture hợp đồng (P-1: các track chung một checksum):
  *   contracts/fixtures/       zalo-hub-bridge/1.0
  *   contracts/guru-context/   bizcity-guru-context/1.0  (R-GURU-SOURCE, doc 24 GS-7)
  *   contracts/fixtures/s81/   PHASE-0.81 C-1…C-10 (01-CONTRACTS, packet X0.1)
+ *   contracts/fixtures/s85/   PHASE-0.85 C85-1…C85-7 (01-CONTRACTS, packet Z0)
+ *   contracts/fixtures/taa/   PHASE-0.87 Twin Agent Axis
+ *   contracts/fixtures/mcp/   PHASE-0.88 bizcity-mcp-bridge@1.0.0 (one MCP standard)
  *
  *   pnpm contracts:checksum          # ghi lại manifest từ fixture hiện tại
  *   pnpm contracts:check             # --check: lệch ⇒ exit 1 (CI)
@@ -13,7 +16,7 @@ import { computeChecksums, diffChecksums, fixturesDir, guruContextDir, readCheck
  */
 const check = process.argv.includes("--check");
 let failed = false;
-for (const dir of [fixturesDir(), guruContextDir(), s81Dir()]) {
+for (const dir of [fixturesDir(), guruContextDir(), s81Dir(), s85Dir(), taaDir(), mcpDir()]) {
   const actual = computeChecksums(dir);
   if (check) {
     const drift = diffChecksums(actual, readChecksumManifest(dir));

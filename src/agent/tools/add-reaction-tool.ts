@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { Reactions } from "zca-js";
 import { z } from "zod";
@@ -15,7 +16,8 @@ const REACTION_MAP: Record<string, Reactions> = {
   rose: Reactions.ROSE,
 };
 
-export function createAddReactionTool({ api, message }: ToolContext) {
+export function createAddReactionTool({ port, message }: ToolContext) {
+  const api = zaloOf({ port });
   return tool({
     description:
       "Thả reaction (biểu tượng cảm xúc) vào tin nhắn người dùng vừa gửi. Dùng khi muốn phản hồi cảm xúc nhẹ nhàng kèm/thay cho trả lời chữ.",

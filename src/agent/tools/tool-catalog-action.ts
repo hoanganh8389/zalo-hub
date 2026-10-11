@@ -29,6 +29,7 @@ import type { ToolDefinition } from "./tool-catalog-types.js";
 export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     key: "add_reaction",
+    platform: "zalo",
     label: "Thả cảm xúc",
     description: "Thả reaction (tim, like...) vào tin nhắn trong hội thoại",
     group: "action",
@@ -41,6 +42,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "send_file",
+    platform: "zalo",
     label: "Gửi file",
     description: "Gửi file từ kho shared-files hoặc tải từ URL công khai rồi gửi",
     group: "action",
@@ -54,6 +56,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_word_document",
+    platform: "zalo",
     label: "Tạo file Word",
     description: "Soạn nội dung thành file .docx (tiêu đề, đoạn văn, gạch đầu dòng, bảng) rồi gửi luôn",
     group: "action",
@@ -64,6 +67,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_excel_file",
+    platform: "zalo",
     label: "Tạo file Excel",
     description: "Soạn bảng số liệu thành file .xlsx có công thức tính sẵn rồi gửi luôn",
     group: "action",
@@ -74,6 +78,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_powerpoint_file",
+    platform: "zalo",
     label: "Tạo file PowerPoint",
     description: "Soạn slide (tiêu đề, bullet, bảng, so sánh 2 cột) thành file .pptx rồi gửi luôn",
     group: "action",
@@ -84,6 +89,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_markdown_file",
+    platform: "zalo",
     label: "Tạo file Markdown",
     description: "Soạn nội dung thành file .md (ghi chú, tài liệu kỹ thuật, checklist) rồi gửi luôn",
     group: "action",
@@ -94,6 +100,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_html_file",
+    platform: "zalo",
     label: "Tạo file HTML",
     description: "Soạn trang .html xem được trên trình duyệt rồi gửi luôn (mã chạy được bị loại bỏ)",
     group: "action",
@@ -102,6 +109,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_csv_file",
+    platform: "zalo",
     label: "Tạo file CSV",
     description: "Soạn bảng dữ liệu thành file .csv để nạp vào Excel/Google Sheets rồi gửi luôn",
     group: "action",
@@ -110,6 +118,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_text_file",
+    platform: "zalo",
     label: "Tạo file văn bản",
     description: "Soạn nội dung thành file .txt không định dạng rồi gửi luôn",
     group: "action",
@@ -118,6 +127,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_image",
+    platform: "zalo",
     label: "Vẽ ảnh AI",
     description: "Vẽ ảnh mới hoặc sửa ảnh người dùng vừa gửi (đổi màu, xóa vật thể, đổi phong cách) rồi gửi luôn",
     group: "action",
@@ -133,13 +143,14 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_voice",
+    platform: "zalo",
     label: "Tạo giọng nói (voice)",
     description: "Chuyển văn bản thành voice rồi gửi vào hội thoại (bong bóng nghe được)",
     group: "action",
     // Cấu hình TTS RIÊNG từng agent (trang Agents). Chỉ vào schema của agent khi
     // agent đó có đủ base URL + model + key TTS - scope không truyền (trang Tools
     // hỏi hạ tầng chung) thì coi là "được", badge thật do client tính theo agent.
-    available: (scope) => (scope ? agentCoTts(scope.agent) : true),
+    available: (scope) => (scope ? agentCoTts({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
     unavailableHint: "Cấu hình mục Giọng nói (TTS) cho agent này ở trang Agents",
     // Gửi thẳng qua enqueueSend (upload + sendVoice), né trần ngày - CÙNG nhóm
     // với create_image/send_file.
@@ -148,12 +159,13 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_music",
+    platform: "zalo",
     label: "Tạo nhạc AI",
     description: "Sáng tác bài hát/bản nhạc từ mô tả (thể loại, chủ đề, lời) rồi gửi vào hội thoại dạng file",
     group: "action",
     // Cấu hình OpenRouter RIÊNG từng agent (trang Agents). Chỉ vào schema khi
     // agent đó có đủ model + key - cùng nếp create_voice/agentCoTts.
-    available: (scope) => (scope ? agentCoMusic(scope.agent) : true),
+    available: (scope) => (scope ? agentCoMusic({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
     unavailableHint: "Cấu hình mục Tạo nhạc cho agent này ở trang Agents",
     // Gửi thẳng qua enqueueSend (câu báo + file), né trần ngày - cùng nhóm
     // create_image/create_voice.
@@ -162,12 +174,13 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "create_video",
+    platform: "zalo",
     label: "Tạo video AI",
     description: "Tạo video ngắn từ mô tả (cảnh, chuyển động, không khí) rồi gửi vào hội thoại dạng file",
     group: "action",
     // Cấu hình OpenRouter RIÊNG từng agent (trang Agents). Chỉ vào schema khi
     // agent đó có đủ model + key - cùng nếp create_voice/create_music.
-    available: (scope) => (scope ? agentCoVideo(scope.agent) : true),
+    available: (scope) => (scope ? agentCoVideo({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
     unavailableHint: "Cấu hình mục Tạo video cho agent này ở trang Agents",
     // Gửi thẳng qua enqueueSend (câu báo + file), né trần ngày - cùng nhóm
     // create_image/create_music.
@@ -176,6 +189,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "tag_member",
+    platform: "zalo",
     label: "Tag thành viên",
     description: "Nhắc tên (@mention) thành viên trong nhóm khi trả lời",
     group: "action",
@@ -196,6 +210,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "send_sticker",
+    platform: "zalo",
     label: "Gửi sticker",
     description: "Tìm và gửi nhãn dán (sticker) Zalo theo từ khóa cảm xúc",
     group: "action",
@@ -206,6 +221,8 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "undo_message",
+    ownerGate: "owner_dm",
+    platform: "zalo",
     label: "Thu hồi tin nhắn",
     description: "Thu hồi một tin CHỮ bot đã gửi trước đó - chỉ chủ tài khoản dùng được, chỉ trong chat riêng",
     group: "action",
@@ -219,6 +236,7 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "schedule_task",
+    platform: "zalo",
     label: "Lịch hẹn",
     description: "Đặt/xem/sửa/hủy lịch để bot tự nhắn lại đúng cuộc trò chuyện này ở một mốc giờ trong tương lai",
     group: "action",

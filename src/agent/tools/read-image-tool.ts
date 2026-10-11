@@ -77,7 +77,10 @@ export function createReadImageTool(ctx: ToolContext, ask = askAboutImage) {
         return ketQuaLoi("Ảnh này đã bị dọn khỏi bộ nhớ (quá hạn lưu trữ), không xem lại được nữa.");
       }
       try {
-        const answer = await ask(image, question);
+        // PHASE-0.85 §Z4.7b (S85-A6): cổng quyền đã chạy ở Z2 (`toolDecisionForTenant`,
+        // tool này chỉ vào schema khi capability `read_image` cho phép) - ở đây chỉ còn
+        // ghi usage, KHÔNG kiểm lại capability (giống mọi tool media khác).
+        const answer = await ask(image, question, undefined, { tenantId: ctx.account.tenantId, accountId: ctx.account.id, turnId: ctx.turnId });
         return answer || ketQuaLoi("Model đọc ảnh không trả lời được câu hỏi này.");
       } catch (err) {
         // Trả thông báo cho model diễn giải, không throw ra agent loop -

@@ -55,7 +55,7 @@ describe("mọi tool: JSON Schema GỐC phải có type (không union/discrimina
   for (const def of registry.TOOL_DEFINITIONS) {
     it(`${def.key}`, () => {
       const ctx = {
-        api: {} as never,
+        port: { surface: "zalo_personal", zalo: {} as never },
         account: { id: "acc-schema", disabledTools: [] } as never,
         agent: fakeAgentProfile(),
         message,

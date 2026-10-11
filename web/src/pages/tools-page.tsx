@@ -4,6 +4,7 @@ import type {
   ImageGenSettings,
   ManagedAccount,
   ManagedAgent,
+  PlatformMediaView,
   SearchSettings,
   ToolCatalogItem,
   VisionSettings,
@@ -17,6 +18,7 @@ import {
 import { SelectMenu } from "../shared/select-menu";
 import { Badge, ToggleKnob } from "../shared/ui-bits";
 import { ImageSettingsModal } from "./image-settings-modal";
+import { PlatformMediaSettingsModal } from "./platform-media-settings-modal";
 import { ToolChainSettingsModal } from "./tool-chain-settings-modal";
 import { VisionSettingsModal } from "./vision-settings-modal";
 
@@ -48,6 +50,8 @@ export function ToolsPage() {
   const [fetchSettings, setFetchSettings] = useState<FetchSettings | null>(null);
   const [vision, setVision] = useState<VisionSettings | null>(null);
   const [imageGen, setImageGen] = useState<ImageGenSettings | null>(null);
+  const [platformMedia, setPlatformMedia] = useState<PlatformMediaView | null>(null);
+  const [platformMediaOpen, setPlatformMediaOpen] = useState(false);
   const [settingsFor, setSettingsFor] = useState<ToolCatalogItem | null>(null);
   const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
   const [agents, setAgents] = useState<ManagedAgent[]>([]);
@@ -66,6 +70,7 @@ export function ToolsPage() {
       api.accountsAdmin.list(),
       api.vision(),
       api.imageGen(),
+      api.platformMedia(),
       // Tách lỗi riêng: nhãn "agent đang tắt" là thông tin PHỤ, còn
       // /api/agents có ghi DB (ensureDefaultAgent) nên dễ lỗi hơn các endpoint
       // kia. Để nó trong Promise.all chung thì nó hỏng là mất trắng cả trang.
@@ -74,12 +79,13 @@ export function ToolsPage() {
       // theo agent vừa sinh ra để sửa - mà không có dấu hiệu nào.
       api.agentsAdmin.list().catch(() => null),
     ])
-      .then(([toolsRes, accountsRes, visionRes, imageRes, agentsRes]) => {
+      .then(([toolsRes, accountsRes, visionRes, imageRes, platformMediaRes, agentsRes]) => {
         setTools(toolsRes.items);
         setSearch(toolsRes.search);
         setFetchSettings(toolsRes.fetch);
         setVision(visionRes);
         setImageGen(imageRes);
+        setPlatformMedia(platformMediaRes);
         setAccounts(accountsRes.items);
         setAgents(agentsRes?.items ?? []);
         setAgentLoi(agentsRes === null);
@@ -159,6 +165,30 @@ export function ToolsPage() {
       {error && (
         <div className="mb-4 rounded-xl border border-red-100 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-[13px] text-red-700 dark:text-red-300">
           {error}
+        </div>
+      )}
+
+      {platformMedia && (
+        <div className="gc-card mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-[14px] font-medium text-ink">Dịch vụ nền tảng cho tenant</span>
+              <Badge tone={Object.values(platformMedia).some((s) => s.configured) ? "blue" : "amber"} dot={false}>
+                {Object.values(platformMedia).filter((s) => s.configured).length}/5 đã cấu hình
+              </Badge>
+            </div>
+            <p className="mt-0.5 text-[12px] leading-[1.6] text-ink-soft">
+              Khoá TTS/STT/nhạc/video/Apify dùng chung cho MỌI tenant (tenant không mang khoá riêng) - PHASE-0.85.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPlatformMediaOpen(true)}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-ink-soft transition-colors hover:bg-tile hover:text-ink"
+          >
+            <IconSliders size={15} />
+            Cấu hình
+          </button>
         </div>
       )}
 
@@ -277,6 +307,18 @@ export function ToolsPage() {
             </div>
           </section>
         ))
+      )}
+
+      {platformMediaOpen && platformMedia && (
+        <PlatformMediaSettingsModal
+          view={platformMedia}
+          onClose={() => setPlatformMediaOpen(false)}
+          onSaved={(next) => {
+            setPlatformMedia(next);
+            // Cấu hình đổi -> available của tool tenant (Z2, sau này) có thể đổi theo
+            void reloadTools();
+          }}
+        />
       )}
 
       {settingsFor?.key === "read_image" && vision && (

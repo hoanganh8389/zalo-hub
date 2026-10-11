@@ -71,7 +71,7 @@ const message: ParsedMessage = {
 
 function makeCtx(agent: AgentProfile): ToolContext {
   return {
-    api: {
+    port: { surface: "zalo_personal", zalo: {
       sendMessage: async (content: { msg: string; attachments?: string[] }) => {
         const attachment = content.attachments?.[0];
         if (attachment) {
@@ -86,7 +86,7 @@ function makeCtx(agent: AgentProfile): ToolContext {
         }
         return {};
       },
-    } as never,
+    } as never },
     account: { id: "acc-v", disabledTools: [] } as never,
     agent,
     message,
@@ -96,6 +96,8 @@ function makeCtx(agent: AgentProfile): ToolContext {
 }
 
 const VIDEO_OK = { videoModel: "bytedance/seedance-2.0-mini", videoApiKey: "sk-or-x" };
+/** PHASE-0.85 §Z1: `agentCoVideo` nhận `ProviderScope`, không nhận `AgentProfile` trần - scope chủ cell (tenantId 0) cho test hành vi cũ. */
+const scope0 = (patch: Partial<AgentProfile> = {}) => ({ tenantId: 0, agent: fakeAgentProfile(patch) });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
@@ -103,11 +105,11 @@ const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
 
 describe("agentCoVideo - gate", () => {
   it("thiếu model hoặc key -> false", () => {
-    assert.equal(toolModule.agentCoVideo(fakeAgentProfile({ videoApiKey: "k" })), false);
-    assert.equal(toolModule.agentCoVideo(fakeAgentProfile({ videoModel: "bytedance/seedance-2.0-mini" })), false);
+    assert.equal(toolModule.agentCoVideo(scope0({ videoApiKey: "k" })), false);
+    assert.equal(toolModule.agentCoVideo(scope0({ videoModel: "bytedance/seedance-2.0-mini" })), false);
   });
   it("đủ model + key -> true", () => {
-    assert.equal(toolModule.agentCoVideo(fakeAgentProfile(VIDEO_OK)), true);
+    assert.equal(toolModule.agentCoVideo(scope0(VIDEO_OK)), true);
   });
 });
 

@@ -42,7 +42,10 @@ const account = { id: "acc-1", disabledTools: [] } as unknown as AccountConfig;
 const message = { accountId: "acc-1", threadId: "t-1", threadType: ThreadType.User } as unknown as ParsedMessage;
 
 const ctxVoiAgent = (agent: AgentProfile): ToolContext =>
-  ({ api: {} as API, account, agent, message, batch: [message] }) as ToolContext;
+  ({ port: { surface: "zalo_personal", zalo: {} as API }, account, agent, message, batch: [message] }) as ToolContext;
+
+/** PHASE-0.85 §Z1: `agentCoApify` nhận `ProviderScope`, không nhận `AgentProfile` trần - scope chủ cell (tenantId 0) cho test hành vi cũ. */
+const scope0 = (patch: Partial<AgentProfile> = {}) => ({ tenantId: 0, agent: fakeAgentProfile(patch) });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
@@ -50,13 +53,13 @@ const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
 
 describe("agentCoApify - gate cho available(scope)", () => {
   it("chưa có token -> false", () => {
-    assert.equal(agentCoApify(fakeAgentProfile({ apifyActorFacebook: "a/b" })), false);
+    assert.equal(agentCoApify(scope0({ apifyActorFacebook: "a/b" })), false);
   });
   it("có token nhưng không actor nào -> false", () => {
-    assert.equal(agentCoApify(fakeAgentProfile({ apifyToken: "tok" })), false);
+    assert.equal(agentCoApify(scope0({ apifyToken: "tok" })), false);
   });
   it("có token + ít nhất 1 actor -> true", () => {
-    assert.equal(agentCoApify(fakeAgentProfile({ apifyToken: "tok", apifyActorTiktok: "c/d" })), true);
+    assert.equal(agentCoApify(scope0({ apifyToken: "tok", apifyActorTiktok: "c/d" })), true);
   });
 });
 

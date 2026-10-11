@@ -1,0 +1,46 @@
+{
+  "contract": "bizcity-mcp-bridge@1.0.0",
+  "name": "bridge.tools_call.sales_summary",
+  "notes": "SW-MCP-1 'tổng kết doanh số hôm nay'. Owner turn on the cell -> tools/call sales.summary through the Hub pipe -> site core/mcp runs BizCity_CRM_Woo_Reports_Bridge as the owner. structuredContent is the core/mcp envelope; data.as_of is required on every 0.88 tool result. The cell shows the model data (wrapped as untrusted), records {tool, ms, ok, degraded} in the turn trace (mcp_calls) and never stores the body. `fallback` is what the cell does when the hop fails or exceeds 5 s: answer from the `sales` pack copy with degraded:true and the pack's as_of.",
+  "cell_request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/mcp?key_id=7&account_id=100001",
+    "headers": { "Authorization": "Bearer <CELL_SECRET>", "X-BizCity-Principal": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11", "X-BizCity-Turn-Id": "zh-7-100001-t9f3a2", "X-BizCity-Timeout-Ms": "5000" },
+    "body": { "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "sales.summary", "arguments": { "from": "2026-10-01", "to": "2026-10-01" } } }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "content": [ { "type": "text", "text": "{\"success\":true,\"complete\":true,\"message\":\"\",\"data\":{\"as_of\":\"2026-10-01T10:15:00Z\",\"from\":\"2026-10-01\",\"to\":\"2026-10-01\",\"source\":\"BizCity_CRM_Woo_Reports_Bridge::get_revenue_summary\",\"summary\":{\"gross\":4250000,\"net\":4100000,\"refunds\":150000,\"order_count\":9,\"paid_count\":8,\"aov\":472222,\"currency\":\"VND\"}}}" } ],
+        "isError": false,
+        "structuredContent": {
+          "success": true,
+          "complete": true,
+          "message": "",
+          "data": {
+            "as_of": "2026-10-01T10:15:00Z",
+            "from": "2026-10-01",
+            "to": "2026-10-01",
+            "source": "BizCity_CRM_Woo_Reports_Bridge::get_revenue_summary",
+            "summary": { "gross": 4250000, "net": 4100000, "refunds": 150000, "order_count": 9, "paid_count": 8, "aov": 472222, "currency": "VND" }
+          },
+          "meta": { "tool": "sales.summary", "duration_ms": 182 }
+        }
+      }
+    }
+  },
+  "alias_call": {
+    "notes": "The old name still works for one version (L1-4) and returns the same structuredContent; tools/list marks it _meta.bizcity.deprecated_alias_of = sales.summary.",
+    "params": { "name": "business.get_sales_metrics", "arguments": { "from": "2026-10-01", "to": "2026-10-01" } }
+  },
+  "fallback": {
+    "when": ["hub_status_5xx", "hub_status_429", "timeout_5000ms", "isError_retryable"],
+    "cell_reads_pack": "sales",
+    "tool_result_flags": { "degraded": true, "source": "pack", "as_of": "<pack as_of>" },
+    "trace": { "mcp_calls": [ { "tool": "sales.summary", "ms": 5000, "ok": false, "degraded": true } ] }
+  },
+  "trace_ok": { "mcp_calls": [ { "tool": "sales.summary", "ms": 182, "ok": true, "degraded": false } ] }
+}

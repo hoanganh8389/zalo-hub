@@ -4,7 +4,8 @@ import type { UsageReading } from "./read-usage.js";
  * C-3 - một event usage do CELL khởi tạo (01 §C-3). `request_id` duy nhất toàn cục: `zh-<key>-<account>-<turn>-<step>`
  * (step 0 = cả lượt). Đi outbox như mọi event, gửi theo lô bởi `batch-sender.ts`.
  */
-export type UsagePurpose = "bot_zalo" | "summary" | "vision" | "test_turn" | "scheduled" | "embeddings";
+// PHASE-0.87 BC-17 (NV-5): `chat_web` = lượt TwinChat / Twin GPT, `f2_api` = F2 (Hub HB-6 nhận cả hai)
+export type UsagePurpose = "bot_zalo" | "summary" | "vision" | "test_turn" | "scheduled" | "embeddings" | "chat_web" | "f2_api";
 
 export type LlmUsageEvent = {
   event: "llm_usage";
@@ -26,13 +27,15 @@ export type LlmUsageEvent = {
   finish_reason: string;
   stream: boolean;
   ts: string;
+  /** BC-17: "web" cho lượt web (Hub cho phép thiếu account_id khi channel=web); vắng = Zalo */
+  channel?: "web";
 };
 
 export function usageRequestId(keyId: number, accountId: string, turnId: number | string, step = 0): string {
   return `zh-${keyId}-${accountId}-${turnId}-${step}`;
 }
 
-const PURPOSES: readonly string[] = ["bot_zalo", "summary", "vision", "test_turn", "scheduled", "embeddings"];
+const PURPOSES: readonly string[] = ["bot_zalo", "summary", "vision", "test_turn", "scheduled", "embeddings", "chat_web", "f2_api"];
 
 export function buildLlmUsageEvent(i: {
   keyId: number;
@@ -49,6 +52,7 @@ export function buildLlmUsageEvent(i: {
   finishReason?: string;
   stream?: boolean;
   at?: Date;
+  channel?: "web";
 }): LlmUsageEvent {
   const u = i.usage ?? {};
   return {
@@ -71,5 +75,6 @@ export function buildLlmUsageEvent(i: {
     finish_reason: i.finishReason ?? (i.isError ? "error" : "stop"),
     stream: i.stream ?? true,
     ts: (i.at ?? new Date()).toISOString().replace(/\.\d{3}Z$/, "Z"),
+    ...(i.channel ? { channel: i.channel } : {}),
   };
 }

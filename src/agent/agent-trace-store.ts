@@ -24,8 +24,8 @@ export async function saveTurnTrace(turnId: number, steps: StepTrace[]): Promise
     await db.run(
       `INSERT INTO agent_steps
          (tenant_id, account_id, turn_id, step_number, attempt, text, reasoning, tool_calls, tool_results, tool_errors,
-          finish_reason, warnings, input_tokens, output_tokens, created_at)
-       SELECT t.tenant_id, t.account_id, t.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          finish_reason, warnings, input_tokens, output_tokens, cost_usd, created_at)
+       SELECT t.tenant_id, t.account_id, t.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
        FROM agent_turns t WHERE t.id = ?`,
       [
         s.stepNumber,
@@ -39,6 +39,7 @@ export async function saveTurnTrace(turnId: number, steps: StepTrace[]): Promise
         JSON.stringify(s.warnings),
         s.inputTokens,
         s.outputTokens,
+        s.costUsd ?? null,
         nowIso(),
         turnId,
       ],
@@ -58,6 +59,7 @@ type StepRow = {
   warnings: string;
   input_tokens: number;
   output_tokens: number;
+  cost_usd: number | null;
 };
 
 /** JSON hỏng trong DB không được làm chết trang dashboard */
@@ -72,7 +74,7 @@ function doJson<T>(raw: string, macDinh: T): T {
 export async function getTurnTrace(turnId: number): Promise<StepTrace[]> {
   const rows = await getDb().all<StepRow>(
     `SELECT step_number, attempt, text, reasoning, tool_calls, tool_results, tool_errors,
-            finish_reason, warnings, input_tokens, output_tokens
+            finish_reason, warnings, input_tokens, output_tokens, cost_usd
      FROM agent_steps WHERE turn_id = ? ORDER BY attempt ASC, step_number ASC, id ASC`,
     [turnId],
   );
@@ -88,6 +90,7 @@ export async function getTurnTrace(turnId: number): Promise<StepTrace[]> {
     warnings: doJson<string[]>(r.warnings, []),
     inputTokens: Number(r.input_tokens),
     outputTokens: Number(r.output_tokens),
+    costUsd: typeof r.cost_usd === "number" ? r.cost_usd : null,
   }));
 }
 

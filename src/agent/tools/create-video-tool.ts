@@ -1,20 +1,17 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
-import {
-  generateVideo,
-  isVideoConfigured,
-  type VideoConfig,
-  type VideoGenerateParams,
-} from "../../video/video-generation-client.js";
+import { generateVideo, type VideoGenerateParams } from "../../video/video-generation-client.js";
 import { checkVideoRateLimit } from "../../video/video-rate-limit.js";
 import { enqueueSend } from "../../middleware/rate-limiter.js";
 import { withNamedTempFile } from "../../shared/temp-file-store.js";
 import { createLogger } from "../../shared/logger.js";
-import type { AgentProfile } from "../../config/agent-store.js";
+import { resolveVideo, type ProviderScope } from "../../brain-core/providers/registry.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { guiFileKemCaption } from "./send-attachment-with-caption.js";
 import { ghiChuDaGuiChu, ghiChuDaGuiVideo } from "./sent-by-tool-note.js";
+import { meterTool } from "../../brain-core/usage/tool-usage.js";
 
 const log = createLogger("create-video");
 
@@ -36,15 +33,18 @@ const MAX_PROMPT_CHARS = 2000;
 const DELIVERED_NOTE = "Đã tạo và GỬI video cho người dùng rồi. KHÔNG gọi send_file để gửi lại.";
 const TIN_DANG_TAO = "Đang tạo video, việc này có thể mất vài phút...";
 
-type VideoConfigCuaAgent = Pick<AgentProfile, "videoModel" | "videoApiKey">;
-
-function videoConfigCua(agent: VideoConfigCuaAgent): VideoConfig {
-  return { model: agent.videoModel, apiKey: agent.videoApiKey ?? "" };
+/**
+ * Cấu hình tạo video hiệu lực cho scope này, qua registry (PHASE-0.85 §Z1):
+ * chủ cell đọc khoá agent như cũ, tenant chỉ đọc cấu hình NỀN TẢNG.
+ */
+function videoConfigCua(scope: ProviderScope) {
+  const r = resolveVideo(scope);
+  return r.ok ? r.settings : undefined;
 }
 
-/** Agent này đã cấu hình đủ model + API key OpenRouter để tool vào schema chưa */
-export function agentCoVideo(agent: Pick<AgentProfile, "videoModel" | "videoApiKey">): boolean {
-  return isVideoConfigured({ model: agent.videoModel, apiKey: agent.videoApiKey ?? "" });
+/** Scope này đã cấu hình đủ model + API key để tool vào schema chưa */
+export function agentCoVideo(scope: ProviderScope): boolean {
+  return resolveVideo(scope).ok;
 }
 
 export function createVideoTool(ctx: ToolContext, generate = generateVideo) {
@@ -69,10 +69,14 @@ export function createVideoTool(ctx: ToolContext, generate = generateVideo) {
       generateAudio: z.boolean().optional().describe("Có tạo kèm âm thanh cho video không"),
       caption: z.string().optional().describe("Lời nhắn gửi kèm file (tùy chọn)"),
     }),
-    execute: async ({ prompt, duration, aspectRatio, resolution, generateAudio, caption }) => {
-      if (!agentCoVideo(agent)) {
+    execute: async ({ prompt, duration, aspectRatio, resolution, generateAudio, caption }, { toolCallId }) => {
+      const scope: ProviderScope = { tenantId: ctx.account.tenantId, agent };
+      const cfg = videoConfigCua(scope);
+      if (!cfg) {
         return ketQuaLoi(
-          "Agent này chưa cấu hình tạo video (thiếu model hoặc API key OpenRouter). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập cấu hình mục Tạo video.",
+          ctx.account.tenantId > 0
+            ? "Chưa có dịch vụ tạo video nền tảng cho tenant. Nói cho người dùng biết tính năng này chưa mở."
+            : "Agent này chưa cấu hình tạo video (thiếu model hoặc API key OpenRouter). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập cấu hình mục Tạo video.",
         );
       }
 
@@ -82,7 +86,7 @@ export function createVideoTool(ctx: ToolContext, generate = generateVideo) {
 
       // Chỉ báo sau khi chắc chắn sẽ tạo thật (đã qua cửa cấu hình + trần)
       await enqueueSend(threadKey, () =>
-        ctx.api.sendMessage({ msg: TIN_DANG_TAO }, ctx.message.threadId, ctx.message.threadType),
+        zaloOf(ctx).sendMessage({ msg: TIN_DANG_TAO }, ctx.message.threadId, ctx.message.threadType),
       )
         .then(() => {
           ctx.ghiNhanDaGui?.(ghiChuDaGuiChu(TIN_DANG_TAO));
@@ -94,7 +98,13 @@ export function createVideoTool(ctx: ToolContext, generate = generateVideo) {
       const params: VideoGenerateParams = { prompt, duration, aspectRatio, resolution, generateAudio };
       let video;
       try {
-        video = await generate(params, videoConfigCua(agent));
+        // PHASE-0.85 §Z4.5 (S85-A6, Q85-1 01-CONTRACTS §9 CHƯA CHỐT): units = giây YÊU CẦU
+        // (`duration`), không phải giây provider thật sự trả - client hiện không đọc lại độ dài file
+        // audio/video ra. Đổi sang số đo thật khi có cách đọc duration từ kết quả.
+        video = await meterTool(
+          { tenantId: scope.tenantId, accountId: ctx.account.id, threadId: ctx.message.threadId, turnId: ctx.turnId, callId: toolCallId, tool: "create_video", provider: "openrouter", model: cfg.model, unit: "second" },
+          async () => ({ value: await generate(params, cfg), units: duration ?? 5, providerCostUsd: null }),
+        );
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         log.warn({ err }, "Tạo video thất bại");
@@ -104,7 +114,7 @@ export function createVideoTool(ctx: ToolContext, generate = generateVideo) {
       try {
         const fileName = `video-${Date.now()}.${video.ext}`;
         await withNamedTempFile(fileName, video.data, (filePath) =>
-          guiFileKemCaption(ctx.api, threadKey, ctx.message.threadId, ctx.message.threadType, filePath, caption),
+          guiFileKemCaption(zaloOf(ctx), threadKey, ctx.message.threadId, ctx.message.threadType, filePath, caption),
         );
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);

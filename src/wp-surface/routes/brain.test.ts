@@ -172,17 +172,20 @@ describe("brain · đọc", () => {
     assert.ok(Array.isArray(a.usage_7d));
   });
 
-  it("tools: tool bị chặn cho tenant ⇒ unavailable_reason hub_not_ready; disabled_by_agent/account phản ánh cấu hình", async () => {
+  it("tools: tool bị chặn cho tenant (chưa có snapshot) ⇒ unavailable_reason snapshot_missing; disabled_by_agent/account phản ánh cấu hình", async () => {
+    // PHASE-0.85 §Z2 (S85-A2): `unavailable_reason` giờ là CapReason của cổng capability. Tenant test
+    // này chưa từng nhận snapshot C-1/C85-1 ⇒ decideCapability trả "snapshot_missing" TRƯỚC cả khi xét
+    // danh sách chặn cứng cũ (snapshot_missing ưu tiên hơn plan_excludes_tool).
     const agents = await import("../../config/agent-store.js");
     await agents.updateAgent("t111:default", { disabledTools: ["schedule_task"] });
     const store = await import("../../config/account-store.js");
     await store.updateAccount(A, { disabledTools: ["save_memory"] });
     const body = await json<{ items: Record<string, unknown>[] }>(await get(`/wp/brain/tools?account_id=${A}`));
     const by = Object.fromEntries(body.items.map((t) => [t.key as string, t]));
-    assert.equal(by.web_search!.unavailable_reason, "hub_not_ready");
+    assert.equal(by.web_search!.unavailable_reason, "snapshot_missing");
     assert.equal(by.web_search!.enabled, false);
     assert.equal(by.web_search!.available, false);
-    assert.equal(by.create_image!.unavailable_reason, "hub_not_ready");
+    assert.equal(by.create_image!.unavailable_reason, "snapshot_missing");
     assert.equal(by.get_datetime!.unavailable_reason, undefined);
     assert.equal(by.get_datetime!.enabled, true);
     assert.equal(by.get_datetime!.available, true);

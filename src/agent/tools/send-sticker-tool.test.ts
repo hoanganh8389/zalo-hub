@@ -64,7 +64,7 @@ describe("send_sticker", () => {
     } as unknown as API;
 
     const ghiNhan: string[] = [];
-    const ctx = { api, account, message: message(), ghiNhanDaGui: (s: string) => ghiNhan.push(s) } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account, message: message(), ghiNhanDaGui: (s: string) => ghiNhan.push(s) } as any;
     const ra = ketQuaThanhCong(await chay(tool.createSendStickerTool(ctx), { tuKhoa: "haha" }));
 
     assert.match(ra, /haha/);
@@ -79,7 +79,7 @@ describe("send_sticker", () => {
       sendSticker: async () => (goiSend++, { msgId: 1 }),
     } as unknown as API;
 
-    const ctx = { api, account, message: message() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account, message: message() } as any;
     const ra = await chay(tool.createSendStickerTool(ctx), { tuKhoa: "từ khóa lạ hoắc" });
 
     assert.match(loiCuaTool(ra), /Không tìm thấy/);
@@ -93,7 +93,7 @@ describe("send_sticker", () => {
       },
     } as unknown as API;
 
-    const ctx = { api, account, message: message() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account, message: message() } as any;
     const ra = await chay(tool.createSendStickerTool(ctx), { tuKhoa: "buồn" });
 
     assert.match(loiCuaTool(ra), /Tìm sticker thất bại/);
@@ -109,7 +109,7 @@ describe("send_sticker", () => {
     } as unknown as API;
 
     const ghiNhan: string[] = [];
-    const ctx = { api, account, message: message(), ghiNhanDaGui: (s: string) => ghiNhan.push(s) } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account, message: message(), ghiNhanDaGui: (s: string) => ghiNhan.push(s) } as any;
     const ra = await chay(tool.createSendStickerTool(ctx), { tuKhoa: "vui" });
 
     assert.match(loiCuaTool(ra), /Gửi sticker thất bại/);

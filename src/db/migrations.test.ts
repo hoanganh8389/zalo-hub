@@ -10,7 +10,7 @@ import { openSqlitePort } from "./sqlite-driver.js";
 
 /**
  * Migration SQLite chạy thẳng trên file tạm (không qua env/getDb) - ba ca:
- *   1. DB rỗng ⇒ đủ 21 bảng DATA_TABLES + schema_migrations.
+ *   1. DB rỗng ⇒ đủ (DATA_TABLES.length) bảng + schema_migrations.
  *   2. Chạy lại ⇒ không làm gì, mỗi bước ghi đúng MỘT dòng.
  *   3. DB CŨ hình dạng Libe gốc (chỉ SQLITE_BASE_SCHEMA, không có tenant) ⇒
  *      nâng cấp tại chỗ thêm cột/bảng tenant, dữ liệu cũ nguyên vẹn.

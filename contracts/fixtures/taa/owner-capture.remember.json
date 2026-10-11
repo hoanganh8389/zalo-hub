@@ -1,0 +1,23 @@
+{
+  "contract": "owner-capture@1.0.0",
+  "name": "owner-capture.remember",
+  "notes": "SEAM-7 (BC-14 tool notebook_remember -> HB-5 -> CL-D1). Owner-only tool (mode notebook, group action). The site stores the text as a text source in the per-number daily notebook. Same routes, auth and retry policy as owner-capture.file.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/owner-capture",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "owner-capture@1.0.0",
+      "idempotency_key": "oc:7:100001:msg-5502:0",
+      "account_id": "100001",
+      "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
+      "trace_id": "01JTAA0000000000000000CAP2",
+      "sent_at": "2026-10-01T09:05:00Z",
+      "kind": "remember",
+      "items": [
+        { "kind": "text", "title_hint": "Hẹn chị Lan", "text": "Thứ 6 giao 20 hộp cho chị Lan ở Cầu Giấy." }
+      ]
+    }
+  },
+  "response": { "status": 200, "body": { "ok": true, "duplicate": false, "notebook_id": null } }
+}

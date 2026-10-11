@@ -376,7 +376,9 @@ async function searchSearxng(query: string, opts: SearchOptions): Promise<Search
  * dòng 1 key) - `thuLanLuotKey()` tự xoay vòng trong ĐÚNG provider đó trước
  * khi để `searchWeb()` rơi xuống provider sau trong chuỗi (2026-09-17).
  */
-export async function searchWeb(query: string, opts: SearchOptions): Promise<SearchResult[]> {
+export type SearchResolved = { results: SearchResult[]; provider: string };
+
+async function searchWebInternal(query: string, opts: SearchOptions): Promise<SearchResolved> {
   const chuoiUuTien: [string, () => Promise<SearchResult[]>][] = [];
   if (opts.tavilyApiKey) {
     chuoiUuTien.push(["tavily", () => thuLanLuotKey(opts.tavilyApiKey!, (k) => searchTavily(query, { ...opts, tavilyApiKey: k }))]);
@@ -390,7 +392,7 @@ export async function searchWeb(query: string, opts: SearchOptions): Promise<Sea
   for (const [ten, fn] of chuoiUuTien) {
     try {
       const results = await fn();
-      if (results.length > 0) return results;
+      if (results.length > 0) return { results, provider: ten };
       log.debug({ query, provider: ten }, "Provider ưu tiên không có kết quả - thử tiếp");
     } catch (err) {
       log.warn({ err, provider: ten }, "Provider ưu tiên lỗi - thử tiếp");
@@ -400,7 +402,7 @@ export async function searchWeb(query: string, opts: SearchOptions): Promise<Sea
   if (opts.braveApiKey) {
     try {
       const results = await searchBrave(query, opts);
-      if (results.length > 0) return results;
+      if (results.length > 0) return { results, provider: "brave" };
       log.debug({ query }, "Brave không có kết quả - thử DuckDuckGo");
     } catch (err) {
       log.warn({ err }, "Brave search lỗi - rơi về DuckDuckGo");
@@ -416,11 +418,25 @@ export async function searchWeb(query: string, opts: SearchOptions): Promise<Sea
   for (const [ten, fn] of chuoiKeyless) {
     try {
       const results = await fn(query, opts);
-      if (results.length > 0) return results;
+      if (results.length > 0) return { results, provider: ten };
       log.debug({ query, engine: ten }, "Engine không có kết quả - thử engine kế tiếp");
     } catch (err) {
       log.warn({ err, engine: ten }, "Engine search lỗi - thử engine kế tiếp");
     }
   }
-  return [];
+  return { results: [], provider: "" };
+}
+
+export async function searchWeb(query: string, opts: SearchOptions): Promise<SearchResult[]> {
+  return (await searchWebInternal(query, opts)).results;
+}
+
+/**
+ * PHASE-0.85 §Z4.6 (S85-A6) - như `searchWeb()` nhưng kèm TÊN nhà cung cấp THẬT đã trả kết quả
+ * trong chuỗi fallback (không phải provider được CẤU HÌNH - có thể khác nếu provider đầu chuỗi lỗi/
+ * rỗng). Dùng để ghi usage đúng dòng giá C85-3 (Brave tính tiền, DuckDuckGo/ddg-lite/bing-rss/searxng
+ * không). `searchWeb()` giữ nguyên hợp đồng cũ cho mọi caller khác - không phá test hiện có.
+ */
+export async function searchWebResolved(query: string, opts: SearchOptions): Promise<SearchResolved> {
+  return searchWebInternal(query, opts);
 }

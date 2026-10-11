@@ -1,0 +1,63 @@
+{
+  "contract": "bizcity-resource-uri@1.0.0",
+  "name": "resources",
+  "notes": "PHASE-0.88 L2 (wave 5). URIs are logical, tenant-free (the site IS the tenant). resources/list is always filtered by principal (role -> mode -> user_id): a person sees only their own notebooks, only the Guru bound to the number, only contacts their CRM role allows (D-TAA-7). Delegated (cell) principals and OAuth users use the same handlers. The projection-pack exporters and resources/read return the same content for the same principal (pack = cache of the resource); pack version/as_of == annotations.lastModified.",
+  "valid": [
+    "bizcity://guru/0",
+    "bizcity://guru/12",
+    "bizcity://guru/12/notebook/77",
+    "bizcity://notebook/77",
+    "bizcity://notebook/77/passage/9",
+    "bizcity://customer/731/context",
+    "bizcity://product/catalog",
+    "bizcity://product/42",
+    "bizcity://pack/sales"
+  ],
+  "invalid": [
+    "bizcity://notebook/abc",
+    "bizcity://notebook/77/passage/",
+    "bizcity://guru/-1",
+    "bizcity://blog/12/notebook/77",
+    "notebook://sales-handbook",
+    "bizcity://pack/../sales",
+    "bizcity://customer/731"
+  ],
+  "legacy_map": [
+    { "from": "notebook://<slug>", "to": "bizcity://notebook/{id}/passage/{pid}", "note": "citation-pack@1.1 keeps reading the slug form" },
+    { "from": "twin-source://nb/{nb}/p/{p}", "to": "bizcity://notebook/{nb}/passage/{p}" }
+  ],
+  "templates_list": {
+    "request": { "jsonrpc": "2.0", "id": 5, "method": "resources/templates/list", "params": {} },
+    "result_contains": [ "bizcity://notebook/{id}", "bizcity://notebook/{id}/passage/{pid}", "bizcity://customer/{contact_id}/context", "bizcity://product/catalog", "bizcity://product/{id}", "bizcity://guru/{ref}", "bizcity://pack/{kind}" ]
+  },
+  "list": {
+    "request": { "jsonrpc": "2.0", "id": 6, "method": "resources/list", "params": {} },
+    "principal": { "role": "owner", "modes": ["notebook", "sales"] },
+    "result": {
+      "resources": [
+        { "uri": "bizcity://notebook/77", "name": "Zalo …899 01/10", "mimeType": "application/json", "annotations": { "audience": ["assistant"], "lastModified": "2026-10-01T09:00:00Z" } },
+        { "uri": "bizcity://pack/sales", "name": "Doanh số (gói)", "mimeType": "application/json", "annotations": { "audience": ["assistant"], "lastModified": "2026-10-01T10:00:00Z" } }
+      ],
+      "nextCursor": null
+    }
+  },
+  "read": {
+    "request": { "jsonrpc": "2.0", "id": 7, "method": "resources/read", "params": { "uri": "bizcity://notebook/77" } },
+    "result": {
+      "contents": [
+        { "uri": "bizcity://notebook/77", "mimeType": "application/json", "text": "{\"id\":77,\"title\":\"Zalo …899 01/10\",\"day_key\":\"20261001\",\"sources\":3,\"as_of\":\"2026-10-01T09:00:00Z\"}" }
+      ]
+    }
+  },
+  "read_denied": {
+    "request": { "jsonrpc": "2.0", "id": 8, "method": "resources/read", "params": { "uri": "bizcity://notebook/78" } },
+    "notes": "notebook 78 belongs to another user",
+    "error": { "code": -32002, "message": "Resource not found" }
+  },
+  "capabilities": { "resources": { "subscribe": true, "listChanged": true }, "prompts": { "listChanged": true }, "tools": { "listChanged": true } },
+  "notifications": [
+    { "method": "notifications/resources/updated", "params": { "uri": "bizcity://notebook/77" }, "from_hook": "bizcity_kg_after_ingest_central" },
+    { "method": "notifications/resources/list_changed", "params": {}, "from_hook": "bizcity_kg_notebook_deleted" }
+  ],
+  "invalidate_payload_addition": { "uris": ["bizcity://notebook/77", "bizcity://pack/owner_knowledge"] }
+}

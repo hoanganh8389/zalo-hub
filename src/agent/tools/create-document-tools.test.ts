@@ -37,7 +37,7 @@ beforeEach(() => {
 
 function makeCtx() {
   return {
-    api: {
+    port: { surface: "zalo_personal", zalo: {
       sendMessage: async (
         content: { msg: string; attachments: string[] },
         threadId: string,
@@ -52,7 +52,7 @@ function makeCtx() {
         });
         return {};
       },
-    },
+    } },
     account: { id: "acc-doc", disabledTools: [] },
     message: { threadId: "t-doc", threadType: 0 },
   } as never;

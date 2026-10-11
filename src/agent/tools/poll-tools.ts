@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
 import type { ToolContext } from "./index.js";
@@ -38,7 +39,7 @@ export function createCreatePollTool(ctx: ToolContext) {
     execute: async ({ groupId, question, options, allowMultiChoices, isAnonymous, expiredTimeMinutes }) => {
       const gid = groupId && groupId.trim() ? groupId.trim() : ctx.message.threadId;
       try {
-        const ketQua = await ctx.api.createPoll(
+        const ketQua = await zaloOf(ctx).createPoll(
           {
             question,
             options,
@@ -64,7 +65,7 @@ export function createLockPollTool(ctx: ToolContext) {
     }),
     execute: async ({ pollId }) => {
       try {
-        await ctx.api.lockPoll(pollId);
+        await zaloOf(ctx).lockPoll(pollId);
         return `Đã khóa bình chọn poll_id=${pollId}.`;
       } catch (err) {
         return ketQuaLoi(`Khóa bình chọn thất bại: ${err instanceof Error ? err.message : String(err)}`);

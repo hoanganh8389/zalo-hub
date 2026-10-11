@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
 import { downloadFromPublicUrl } from "../../shared/safe-remote-download.js";
@@ -45,10 +46,10 @@ export function createSetGroupInviteLinkTool(ctx: ToolContext) {
       const gid = groupIdCua(groupId, ctx);
       try {
         if (enabled) {
-          const ketQua = await ctx.api.enableGroupLink(gid);
+          const ketQua = await zaloOf(ctx).enableGroupLink(gid);
           return `Đã bật link mời cho nhóm ${gid}: ${ketQua.link}`;
         }
-        await ctx.api.disableGroupLink(gid);
+        await zaloOf(ctx).disableGroupLink(gid);
         return `Đã tắt link mời của nhóm ${gid}.`;
       } catch (err) {
         return ketQuaLoi(`Thao tác link mời thất bại: ${err instanceof Error ? err.message : String(err)}`);
@@ -70,7 +71,7 @@ export function createRenameGroupTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        await ctx.api.changeGroupName(name, gid);
+        await zaloOf(ctx).changeGroupName(name, gid);
         return `Đã đổi tên nhóm ${gid} thành "${name}".`;
       } catch (err) {
         return ketQuaLoi(`Đổi tên nhóm thất bại: ${err instanceof Error ? err.message : String(err)}`);
@@ -94,7 +95,7 @@ export function createChangeGroupAvatarTool(ctx: ToolContext) {
       try {
         const file = await downloadFromPublicUrl(imageUrl, { maxBytes: MAX_AVATAR_BYTES });
         return await withTempFile(file.fileName, file.data, async (filePath) => {
-          await ctx.api.changeGroupAvatar(filePath, gid);
+          await zaloOf(ctx).changeGroupAvatar(filePath, gid);
           return `Đã đổi avatar nhóm ${gid}.`;
         });
       } catch (err) {
@@ -117,7 +118,7 @@ export function createPinGroupNoteTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        await ctx.api.createNote({ title, pinAct: true }, gid);
+        await zaloOf(ctx).createNote({ title, pinAct: true }, gid);
         return `Đã ghim thông báo lên nhóm ${gid}.`;
       } catch (err) {
         return ketQuaLoi(`Ghim thông báo thất bại: ${err instanceof Error ? err.message : String(err)}`);

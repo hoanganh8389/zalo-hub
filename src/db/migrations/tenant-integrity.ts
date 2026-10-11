@@ -63,6 +63,14 @@ export const ACCOUNT_OWNED_TABLES = [
   "agent_steps",
   "scheduled_job_runs",
   "image_descriptions",
+  // PHASE-0.85 §Z5: account_presence tạo ở migration 010 (sau 004) - chưa có
+  // trigger cưỡng chế I1 (bảng chưa tồn tại lúc 004 chạy), nhưng vẫn dọn theo
+  // account như mọi bảng sở hữu khác.
+  "account_presence",
+  // PHASE-0.85 §Z4: tool_usage tạo ở migration 012 (sau 004), cùng lý do trên.
+  "tool_usage",
+  // PHASE-0.87 BC-3 (projection-pack@1 §7.4): gỡ số ⇒ xoá mọi gói chiếu của số đó (migration 014)
+  "projection_packs",
 ] as const;
 
 /** Điều kiện vi phạm I1: tenant của dòng ≠ tenant của account (account lạ ⇒ chỉ tenant 0 hợp lệ) */

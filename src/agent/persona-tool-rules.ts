@@ -88,7 +88,49 @@ const RULES_TRA_LOI: PersonaRule[] = [
     tools: ["send_sticker"],
     text: '- Gọi send_sticker TRƯỚC khi viết câu trả lời chữ, đúng một lần đầu lượt, khi tin nhắn có MỘT PHẦN hoặc toàn bộ mang cảm xúc rõ ràng: chào hỏi, cảm ơn, chúc mừng, đồng ý, khen ngợi, hoặc chuyện hài hước - không bắt buộc cảm xúc đó phải nằm ở đầu câu, cứ có mặt trong tin là được. Từ khóa tìm sticker là tiếng Việt/Anh khớp đúng cảm xúc đó (vd "chào hỏi", "cảm ơn", "haha", "đồng ý"), không phải mã cố định. Sau khi gọi tool thì viết tiếp câu trả lời chữ bình thường - sticker không thay được câu trả lời. ĐỪNG gọi khi tin CHỈ THUẦN là câu hỏi kỹ thuật/tra cứu/xử lý số liệu không có chút cảm xúc nào, hay khi lịch sử gần đây đã có "[đã gửi nhãn dán:" - lạm dụng sticker mỗi lượt gây phiền chứ không thân thiện.',
   },
+  {
+    // PHASE-0.87 BC-6 / R-TAA-7: tra sổ ghi chú của chủ là HỎI TRƯỚC - luật hội thoại, không phải state machine
+    // BC-16: chỉ khi lượt có scope mine (chủ/nhân sự có mode notebook) - khoá ảo do persona-prompt thêm
+    tools: ["notebook_search:mine"],
+    text: '- Chủ hỏi điều KHÔNG có trong ngữ cảnh mà sổ ghi chú của chủ có thể có: HỎI TRƯỚC "Bạn có muốn mình tra sổ ghi chú để tìm thêm không?" và chỉ gọi notebook_search khi chủ đồng ý. Chủ đã tự nhắc tới sổ ghi chú hay tài liệu đã lưu thì tra luôn, không hỏi lại. Trả lời từ sổ thì nói rõ dữ liệu tính tới lúc nào (as_of); sổ không có thì nói thật là không thấy.',
+  },
+  {
+    // PHASE-0.87 BC-14
+    tools: ["notebook_remember"],
+    text: '- Chủ nhờ "ghi nhớ", "lưu lại", "note giúp" một điều: gọi notebook_remember với nội dung đủ ý (kèm tiêu đề ngắn nếu có), rồi báo ngắn "đã ghi vào sổ ghi chú ngày dd/mm" theo đúng ngày tool trả về.',
+  },
+  {
+    // PHASE-0.87 BC-5: tri thức của shop (Guru) - tra thêm khi đoạn kèm theo chưa đủ, không bịa
+    tools: ["notebook_search:shop"],
+    text: "- Câu hỏi về sản phẩm, giá, chính sách, hướng dẫn của shop mà đoạn tri thức kèm theo chưa đủ: gọi notebook_search với scope \"shop\" và từ khoá cụ thể trước khi trả lời; tài liệu không có thì nói thật là chưa có thông tin, không đoán.",
+  },
+  {
+    // PHASE-0.88 L2-6: giá/còn hàng trả từ gói catalog (bizcity://product/*), không qua notebook, không đoán
+    tools: ["product_lookup"],
+    text: "- Hỏi giá hoặc còn hàng của một sản phẩm: gọi product_lookup trước (danh mục sản phẩm của shop), báo đúng giá và tình trạng như kết quả; sản phẩm không có trong danh mục thì nói thật là chưa có thông tin giá, không đoán.",
+  },
+  {
+    // PHASE-0.87 BC-4: số liệu kinh doanh/lá số của chủ đến từ bản đồng bộ - không bao giờ đoán, luôn nói mốc dữ liệu
+    tools: ["biz_sales", "biz_orders", "biz_customer_find", "biz_stock", "astro_self"],
+    text: "- Chủ hỏi doanh số, đơn hàng, khách hàng, tồn kho hay lá số của mình: gọi đúng tool dữ liệu đó thay vì đoán hay hỏi lại. Nêu con số đúng như tool trả về kèm mốc dữ liệu (as_of) trong câu trả lời; tool báo chưa có dữ liệu thì nói thật, TUYỆT ĐỐI không bịa số. Thông tin khách hàng chỉ dùng để trả lời chủ, không chép sang cuộc trò chuyện nào khác.",
+  },
+  {
+    // PHASE-0.87 BC-10 / R-TAA-9: MPR chỉ chạy nền - bot không được tự "phân tích sâu" thay kết quả
+    tools: ["request_deep_analysis"],
+    text: "- Chủ muốn phân tích kỹ, báo cáo nhiều góc nhìn hay \"vì sao... nên làm gì\" trên dữ liệu kinh doanh/khách hàng/lá số/sổ ghi chú: trả lời nhanh phần tra được, rồi HỎI chủ có muốn phân tích sâu không; chủ đồng ý thì gọi request_deep_analysis một lần và báo kết quả sẽ gửi sau vào cuộc trò chuyện này. Không tự viết thay bản phân tích sâu.",
+  },
 ];
+
+// @mcp bizcity-mcp-standard@1 cell-client
+/**
+ * PHASE-0.88 L1-10 (Q88-1 "xem trước → cam kết") - khoá ảo: persona-prompt thêm khoá này khi lượt chủ/nhân sự có ÍT NHẤT
+ * MỘT tool ghi của website (site MCP, nhóm action). Tên tool ghi là động (theo `tools/list` của từng người) nên không
+ * gate bằng tên cụ thể được. Luật hội thoại thuần - cell không giữ trạng thái xác nhận nào (không state machine).
+ */
+export const SITE_ACTION_RULE_KEY = "@mcp:site_action";
+
+export const SITE_ACTION_CONFIRM_RULE =
+  '- Công cụ ghi của website (tạo đơn, giữ hàng, giao việc, đặt lịch...) trả về "CẦN XÁC NHẬN" (needs_confirmation): đọc lại bản xem trước cho người dùng bằng lời, hỏi họ có đồng ý không, và CHỈ gọi lại đúng tool đó với đúng tham số cũ kèm confirm_token khi người dùng đồng ý rõ ràng. Không tự xác nhận thay người dùng, không coi im lặng hay câu mơ hồ là đồng ý. Người dùng đổi bất kỳ tham số nào (số lượng, sản phẩm, người, giờ...) thì phải gọi lại KHÔNG kèm confirm_token để xem trước lại. Việc ghi chỉ coi là xong khi tool trả kết quả "done".';
 
 /**
  * Khối "kể tiến trình" - vô nghĩa khi account không còn tool nào: nó dạy cách
@@ -137,8 +179,9 @@ const RULES_TRA_CUU: PersonaRule[] = [
 ];
 
 /** Mọi key tool xuất hiện trong luật - test đối chiếu với registry để bắt đổi tên */
+// Khoá ảo `tool:scope` (BC-16) quy về key tool thật để test đối chiếu registry
 export const TOOL_KEYS_IN_RULES = [
-  ...new Set([...RULES_TRA_LOI, ...RULES_TRA_CUU].flatMap((r) => r.tools)),
+  ...new Set([...RULES_TRA_LOI, ...RULES_TRA_CUU].flatMap((r) => r.tools).map((k) => k.split(":")[0]!)),
 ];
 
 const hopLe = (rule: PersonaRule, available: Set<string>): boolean =>
@@ -153,6 +196,7 @@ export function toolPersonaSections(availableToolKeys: string[]): string[] {
   const sections: string[] = [];
 
   const traLoi = RULES_TRA_LOI.filter((r) => hopLe(r, available)).map((r) => r.text);
+  if (available.has(SITE_ACTION_RULE_KEY)) traLoi.push(SITE_ACTION_CONFIRM_RULE);
   if (traLoi.length > 0) sections.push(`Quy tắc dùng công cụ:\n${traLoi.join("\n")}`);
 
   if (available.size > 0) sections.push(KHOI_KE_TIEN_TRINH);

@@ -1,0 +1,25 @@
+{
+  "contract": "owner-capture@1.1.0",
+  "name": "owner-capture.staff",
+  "notes": "Wave 2 W2-4/W2-10 (doc 50 §5.4). Same routes, auth and retry as owner-capture.file. NEW: `role` of the turn and the site picks the recipient by `user_hash` among the number's principals (owner, or an enabled staff member with mode notebook and the matching capture switch) — the file lands in THAT person's daily notebook. No match ⇒ 403 capture_principal_unknown (dead-letter). Older payloads without `role` keep the wave-1 meaning (owner).",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/owner-capture",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "owner-capture@1.1.0",
+      "idempotency_key": "oc:7:100001:msg-7701:0",
+      "account_id": "100001",
+      "user_hash": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11",
+      "role": "staff",
+      "trace_id": "01JTAA0000000000000000CAP7",
+      "sent_at": "2026-10-01T09:20:00Z",
+      "kind": "file",
+      "items": [
+        { "kind": "file", "url": "https://cdn.example.test/zalo/bao-gia-lan.pdf", "file_name": "bao-gia-lan.pdf", "msg_id": "msg-7701" }
+      ]
+    }
+  },
+  "response": { "status": 200, "body": { "ok": true, "duplicate": false, "notebook_id": null } },
+  "response_unknown_principal": { "status": 403, "body": { "ok": false, "code": "capture_principal_unknown" } }
+}

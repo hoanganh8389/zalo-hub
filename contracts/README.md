@@ -1,6 +1,8 @@
 # `zalo-hub-bridge/1.0` — fixtures, checksum & mocks (PHASE-0.80 · 0-X1, P-1, P-2)
 
 Điểm giao duy nhất của 4 track (A cell · B Router Hub · C WordPress/Bot Studio · D data plane).
+
+> **Trục Twin Agent (2026-09-30):** fixture của `twin-agent-turn@1`, `twin-agent-turn-complete@1`, `deep-analysis-job@1`, `projection-pack@1`, `owner-agent-block@1` sẽ nằm ở `fixtures/taa/` (lane BC-0), cùng cơ chế checksum. Chuẩn: [R-TWIN-AGENT-AXIS](../../docs/rules/PHASE-0-RULE-TWIN-AGENT-AXIS.md), bàn giao: [30-HANDOFF-SEAMS](../../core/channel-gateway/docs/PHASE-0.87-OWNER-AGENT-VERTICAL-TOOLS/30-HANDOFF-SEAMS.md).
 Fixture là **dữ liệu**, không phải code: mỗi CI đọc cùng file `fixtures/*.json` và so
 `fixtures/CHECKSUMS.json`. Đổi fixture ⇒ tăng version hợp đồng + dòng ở `docs/PHASE-0.80-LIBE-BRIDGE/50 §D`
 rồi `pnpm contracts:checksum`. Hợp đồng gốc: `docs/PHASE-0.80-LIBE-BRIDGE/01-ARCHITECTURE-AND-CONTRACTS.md §5`.
@@ -102,3 +104,52 @@ test hình dạng: `src/contracts/s81-fixtures.test.ts` (X0.2).
 
 PHP (Hub/site) đọc cùng file: `dirname(__DIR__, 3) . '/bizcity-twin-ai/core/channel-gateway/_library/zalo-hub/contracts/fixtures/s81/<tên>.json'`
 (hoặc biến môi trường `BIZCITY_S81_FIXTURES`).
+
+## fixtures/s85/ — PHASE-0.85 (C85-1…C85-7, packet Z0)
+
+Hợp đồng gốc: `core/channel-gateway/docs/PHASE-0.85-TENANT-TOOL-METERING/01-CONTRACTS.md`. Thư mục có `CHECKSUMS.json`
+riêng (nhãn manifest `phase-0.85/s85` vì trộn nhiều hợp đồng), cùng thuật toán sha256/CRLF→LF; `pnpm contracts:checksum`
+ghi cả bốn bộ (fixtures/, guru-context/, s81/, s85/). Cùng dạng fixture: `request` + `response{status, body}`, khoá phụ
+`errors` (thân lỗi R-ERROR-UX); `alerts.json` có thêm `hub_response`/`cell_response` vì C85-6 có hai nguồn cùng khuôn.
+Dữ liệu giả thống nhất theo 01 §mở đầu: `key_id` 123 · cell `zh-test-1` · account `100123` · Guru `guru:2` · thread
+`t-8123456789` · tool `create_image`. Test hình dạng: `src/contracts/s85-fixtures.test.ts` (Z0), gồm cả kiểm "không rò"
+(`sk-`, `127.0.0.1`, `provider_cost`, `commission`) trên các fixture phía site (D85-5: chỉ `cost_usd` ra khỏi Hub).
+
+| File | Hợp đồng | Hướng |
+|---|---|---|
+| `tenant-snapshot.v11.json`, `…v11.no-image.json` | C85-1 `bizcity-provider-plane/1.1` | Hub → cell `PUT /wp/tenants/{key}/entitlement` |
+| `usage-batch.mixed.json`, `…tool-error.json` | C85-2 | cell → Hub `POST HUB/zalo-hub/usage` (trộn `llm_usage` + `tool_usage`) |
+| `unit-prices.json` | C85-3 | nội bộ Hub (`bizcity_router_unit_prices`) |
+| `usage-summary.json`, `usage-by-tool.json`, `usage-by-account.json`, `usage-by-day.json`, `usage-by-request.json`, `usage-budget.json` | C85-4 `bizcity-usage-read/1.0` | site → Hub `GET bizcity/v1/zalo-hub/usage/*` |
+| `brain-usage.json`, `brain-uptime.json` | C85-5 `zalo-hub-bridge/1.2` | site → Hub relay → cell `GET /wp/brain/{usage,uptime}` |
+| `alerts.json` | C85-6 `bizcity-alerts/1.0` | Hub `GET zalo-hub/usage/alerts` + cell `GET /wp/brain/alerts` |
+| `crm-ai-usage.overview.json` | C85-7 `bizcity-crm-ai-usage/1.0` | trình duyệt → site `GET bizcity-crm/v1/ai-usage/overview` |
+
+Z2 (tool-registry) đọc `tenant-snapshot.v11.json`/`…v11.no-image.json` để dựng schema tool theo tenant; Z6 (`brain-usage.ts`)
+và Hub/site (lane H, K) đọc phần còn lại. Chưa có module `src/brain-core/*` đọc các file này bằng code (đó là việc của
+Z2…Z6, chờ S85-D0) — Z0 chỉ đóng băng hình dạng.
+
+Phía site (K0, `bizcity-twin-ai/tests/unit/`), PHP đọc cùng file qua helper `s85_fixture()`
+(`tests/unit/support/s85-fixtures.php`, cùng khuôn `s81_fixture()`): `dirname(__DIR__, 3) . '/zalo-hub/contracts/fixtures/s85/<tên>.json'`
+(hoặc biến môi trường `BIZCITY_S85_FIXTURES`). `ZaloHubClientUsageReadS85Test.php` dùng helper này để kiểm
+`usage_read()`/`brain_read()` (K0) đọc đúng thân `usage-summary`/`brain-uptime`.
+
+## fixtures/mcp/ — PHASE-0.88 "một chuẩn MCP" (§mcp, `bizcity-mcp-bridge@1.0.0`)
+
+Hợp đồng gốc: `docs/contracts/BIZCITY-MCP-STANDARD-v1.json` + `core/channel-gateway/docs/PHASE-0.88-MCP-ONE-STANDARD/40-CONTRACTS-AND-FIXTURES.md`.
+Thư mục có `CHECKSUMS.json` riêng (nhãn manifest `bizcity-mcp-bridge@1.0.0`; thư mục trộn `bizcity-mcp-bridge@1`,
+`bizcity-mcp-tool@1`, `bizcity-resource-uri@1`), cùng thuật toán sha256/CRLF→LF. Test hình dạng phía cell:
+`src/contracts/mcp-fixtures.test.ts` (trường `_meta.bizcity` của descriptor, `structuredContent.data.as_of`, luồng xác nhận,
+mã từ chối).
+
+| File | Hợp đồng | Hướng | Nguồn hình dạng trong cell |
+|---|---|---|---|
+| `bridge.tools_list.owner.json` | bridge@1 + tool@1 | cell → Hub `POST zalo-hub/mcp?key_id&account_id` (`tools/list`) → site | `brain-core/mcp/hub-mcp-client.ts`, `brain-core/mcp/site-tools.ts` |
+| `bridge.tools_call.sales_summary.json` | bridge@1 | cell → Hub → site `tools/call sales.summary`; `fallback` = gói `sales` + `degraded`; `trace_ok`/`fallback.trace` = `mcp_calls` | `agent/tools/owner-tools/mcp-first.ts`, `brain-core/trace/turn-meta.ts` |
+| `bridge.denied.json` | bridge@1 | mọi từ chối Hub/site/tool | `hub-mcp-client.ts` (`kind`), `agent/tools/site-tool-definitions.ts` |
+| `confirm.flow.json` | tool@1 (Q88-1) | xem trước → cam kết (`needs_confirmation`, `confirm_token`) | `site-tool-definitions.ts` (`mcpResultText`), `agent/persona-tool-rules.ts` |
+| `inventory.reserve.json` | tool@1 (Q88-2) | site (giữ hàng = đơn `pending` + Woo ReserveStock) | — (cell chỉ chuyển tiếp) |
+| `resources.json` | resource-uri@1 (đợt 5) | site | — (đợt 5) |
+
+Header cell → Hub: `Authorization: Bearer <CELL_SECRET>`, `x-bizcity-cell-id`, `X-BizCity-Principal` (user_hash, không bao
+giờ log), `X-BizCity-Turn-Id`, `X-BizCity-Timeout-Ms` (5000 đọc / 8000 ghi). Lượt khách không bao giờ gọi đường này.

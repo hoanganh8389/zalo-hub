@@ -37,14 +37,16 @@ after(async () => {
 // tắt trong `listAvailableTools` - mà `as never` thì TypeScript không hé răng.
 const AGENT = fakeAgentProfile({ name: "Trợ lý" });
 
+// PHASE-0.87: người gửi là UID chủ nhắn riêng ⇒ đủ bộ tool (kể cả tool chỉ-chủ, cổng ownerGate) - các ca dưới kiểm lớp tắt
 const MSG = {
   senderName: "Hải",
+  senderId: "owner-1",
   isGroup: false,
   threadId: "t-1",
 } as ParsedMessage;
 
 function account(disabledTools: string[]) {
-  return { id: "acc-1", disabledTools } as never;
+  return { id: "acc-1", disabledTools, ownerUserId: "owner-1" } as never;
 }
 
 /** Agent tắt sẵn vài tool - dùng cho các ca kiểm lớp lọc phía agent */
@@ -79,7 +81,7 @@ describe("buildSystemPrompt - danh sách tool đang bật", () => {
     const disabled = ["send_file", "add_reaction"];
     const built = Object.keys(
       registry.buildAgentTools({
-        api: {} as never,
+        port: { surface: "zalo_personal", zalo: {} as never },
         account: account(disabled),
         agent: AGENT,
         message: MSG,
@@ -105,7 +107,7 @@ describe("buildSystemPrompt - danh sách tool đang bật", () => {
     const ag = agentTat(["web_search"]);
     const acc = account(["create_excel_file"]);
     const built = Object.keys(
-      registry.buildAgentTools({ api: {} as never, account: acc, agent: ag, message: MSG, batch: [] }),
+      registry.buildAgentTools({ port: { surface: "zalo_personal", zalo: {} as never }, account: acc, agent: ag, message: MSG, batch: [] }),
     ).sort();
     const listed = registry.listAvailableTools({ agent: ag, account: acc }).map((t) => t.key).sort();
     assert.deepEqual(listed, built);
@@ -161,7 +163,7 @@ describe("buildSystemPrompt - danh sách tool đang bật", () => {
       .sort();
     const builtIsolated = Object.keys(
       registry.buildAgentTools({
-        api: {} as never,
+        port: { surface: "zalo_personal", zalo: {} as never },
         account: acc,
         agent: AGENT,
         message: MSG,

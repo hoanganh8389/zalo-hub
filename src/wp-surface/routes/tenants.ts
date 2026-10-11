@@ -11,6 +11,7 @@ import { deleteOutboxOfTenant } from "../../hub-sink/outbox-store.js";
 import { audit, listAudit } from "../../tenant/audit-log.js";
 import { setTenantStatus } from "../../tenant/tenant-store.js";
 import { deleteSnapshot } from "../../brain-core/entitlement/store.js";
+import { deleteTenantPacks } from "../../brain-core/packs/store.js";
 import { deleteTenantKnowledge, listBindings, listLocalNotebooks, loadNotebookChunks } from "../../brain-core/knowledge/store.js";
 import { invalidateKnowledgeIndex } from "../../brain-core/knowledge/retrieve.js";
 import { fail } from "../errors.js";
@@ -127,6 +128,8 @@ export const tenantRoutes = new Hono<WpEnv>()
     // PHASE-0.81 A6.6: notebook + chunk + binding tại cell, và snapshot quyền C-1
     deleted.knowledge_chunks = await deleteTenantKnowledge(t.keyId);
     invalidateKnowledgeIndex(t.keyId);
+    // PHASE-0.87 BC-3 (projection-pack@1 §7.4): gói chiếu của tenant
+    deleted.projection_packs = await deleteTenantPacks(t.keyId);
     deleted.tenant_entitlements = (await deleteSnapshot(t.keyId)) ? 1 : 0;
     // outbox: giữ event `tenant_deleted` đang chờ, xoá phần còn lại
     deleted.outbox = await deleteOutboxOfTenantExcept(t.keyId);

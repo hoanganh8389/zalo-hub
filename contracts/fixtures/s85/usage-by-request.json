@@ -1,0 +1,22 @@
+{
+  "contract": "bizcity-usage-read/1.0",
+  "name": "usage-by-request",
+  "notes": "C85-4 `GET .../usage/by-request?request_ids=...` - up to 200 ids, raw ledger (not rollup). Site uses this to attach real `cost_usd` to a cell turn/thread row that only carries `request_id`s (C85-5).",
+  "request": {
+    "method": "GET",
+    "path": "/zalo-hub/usage/by-request?request_ids=zh-123-100123-5521-0,zh-123-100123-5521-2-create_image",
+    "headers": { "Authorization": "Bearer <1api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-usage-read/1.0",
+      "key_id": 123,
+      "items": [
+        { "request_id": "zh-123-100123-5521-0", "tool": null, "unit": "token", "units": 5410, "cost_usd": 0.0014, "is_error": false, "created_at": "2026-09-30T07:11:40Z" },
+        { "request_id": "zh-123-100123-5521-2-create_image", "tool": "create_image", "unit": "image", "units": 1, "cost_usd": 0.0449, "is_error": false, "created_at": "2026-09-30T07:12:00Z" }
+      ],
+      "missing": []
+    }
+  }
+}

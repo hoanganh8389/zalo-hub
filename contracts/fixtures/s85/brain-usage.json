@@ -1,0 +1,43 @@
+{
+  "contract": "zalo-hub-bridge/1.2",
+  "name": "brain-usage",
+  "notes": "C85-5 `GET /wp/brain/usage?group=turn` via the existing Hub relay `brain/{root}` (S85-H8 adds root `usage`). Never returns message text, prompt or persona (R-BC-10). Cross-tenant account access must 403.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/usage?group=turn&account_id=100123",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "zalo-hub-bridge/1.2",
+      "group": "turn",
+      "items": [
+        {
+          "turn_id": 5521,
+          "account_id": 100123,
+          "thread_id": "t-8123456789",
+          "started_at": "2026-09-30T07:11:02Z",
+          "duration_ms": 64100,
+          "reply_kind": "agent",
+          "denied": null,
+          "guru_ref": "guru:2",
+          "llm": {
+            "model": "openai/gpt-4o-mini",
+            "purpose": "bot_zalo",
+            "tokens_prompt": 5230,
+            "tokens_completion": 180,
+            "request_ids": ["zh-123-100123-5521-0", "zh-123-100123-5521-1"]
+          },
+          "tools": [
+            { "tool": "create_image", "unit": "image", "units": 1, "ok": true, "latency_ms": 61200, "request_id": "zh-123-100123-5521-2-create_image" }
+          ]
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  "errors": {
+    "cross_tenant": { "status": 403, "body": { "ok": false, "code": "account_not_of_tenant", "message": "Số này không thuộc khoá đang gọi", "hint": "Kiểm lại account_id có đúng của khoá 1API đang xác thực.", "help_code": "S85-C5-403" } }
+  }
+}

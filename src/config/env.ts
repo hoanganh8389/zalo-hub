@@ -181,6 +181,15 @@ const envSchema = z.object({
   // Ảnh nhận được lưu vào data/media để xem lại; file cũ hơn N ngày bị xóa
   // (dọn lúc khởi động + mỗi 24h) để đĩa không phình vô hạn.
   MEDIA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+  // PHASE-0.85 §Z3 - múi giờ dùng để tính "ngày" cho quota per_day/per_thread_day
+  // của tenant (day-key.ts). Snapshot Hub có thể gửi `tz` riêng theo site; đây
+  // chỉ là mặc định khi snapshot không kèm `tz` (D85-6 mặc định VN).
+  USAGE_TZ: z.string().min(1).default("Asia/Ho_Chi_Minh"),
+  // PHASE-0.85 §Z7 (D85-8) - dọn `tool_usage`/`account_presence`/`tenant_alerts`
+  // (đã đóng) cũ hơn N ngày, cùng nhịp dọn media/trace. `tenant_usage_counters`
+  // KHÔNG dùng cột này - bảng nhỏ (1 dòng/tenant/ngày/tool), giữ 400 ngày cố
+  // định (đủ cho biểu đồ theo tháng mà không cần thêm env riêng).
+  USAGE_RETENTION_DAYS: z.coerce.number().int().min(1).max(730).default(90),
   // Giới hạn tool tạo file .docx/.xlsx. Bot đọc tin người lạ nên phải chặn
   // trước: nội dung khổng lồ vừa tốn CPU/đĩa vừa ra file không ai đọc nổi.
   DOCUMENT_MAX_BLOCKS: z.coerce.number().int().min(1).max(500).default(60),

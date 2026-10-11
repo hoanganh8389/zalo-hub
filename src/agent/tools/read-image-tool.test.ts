@@ -57,7 +57,7 @@ function batchMsg(threadId: string, images: { url: string; localPath?: string }[
 
 function makeContext(threadId: string, batch: ParsedMessage[]): ToolContext {
   return {
-    api: {} as never,
+    port: { surface: "zalo_personal", zalo: {} as never },
     account: { id: "acc-ri", disabledTools: [] } as never,
     agent: fakeAgentProfile(),
     message: batch[batch.length - 1] ?? batchMsg(threadId, []),

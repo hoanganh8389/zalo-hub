@@ -1,3 +1,4 @@
+import { isOwnerSender } from "../owner-sender.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi, type KetQuaLoiTool } from "./tool-failure-result.js";
 
@@ -24,7 +25,7 @@ export function chanKhongPhaiChu(ctx: Pick<ToolContext, "account" | "message">):
       "Chưa cấu hình UID chủ tài khoản trên dashboard (trang Accounts) nên tool này bị khóa. Nói cho người dùng biết cần vào dashboard cấu hình trước.",
     );
   }
-  if (ctx.message.senderId !== ctx.account.ownerUserId) {
+  if (!isOwnerSender(ctx.account.ownerUserId, ctx.message.senderId)) {
     return ketQuaLoi("Chỉ chủ tài khoản mới dùng được tool này.");
   }
   return null;

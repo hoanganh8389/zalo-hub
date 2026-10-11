@@ -7,6 +7,7 @@
  */
 
 import type { LlmUsageEvent } from "../brain-core/usage/usage-event.js";
+import type { ToolUsageEvent } from "../brain-core/usage/tool-usage.js";
 
 export const CONTRACT_VERSION = "zalo-hub-bridge/1.0";
 
@@ -16,9 +17,17 @@ export type HubEventName =
   | "thread_state"
   | "usage"
   | "llm_usage"
+  /** PHASE-0.85 §Z4.3 (C85-2) - KHÔNG đi `/inbound`, gom lô cùng `llm_usage` gửi `/zalo-hub/usage` */
+  | "tool_usage"
   | "supersede_notify"
   | "memory_upsert"
-  | "tenant_deleted";
+  | "tenant_deleted"
+  /** PHASE-0.87 BC-9 (SEAM-3) - route riêng `/zalo-hub/turn-complete`, không đi `/inbound` */
+  | "twin_agent_turn_complete"
+  /** PHASE-0.87 BC-13/BC-14 (SEAM-7) - route riêng `/zalo-hub/owner-capture`, không đi `/inbound` */
+  | "owner_capture"
+  /** PHASE-0.87 BC-10 (SEAM-6) - route riêng `/zalo-hub/deep-analysis`, không đi `/inbound` */
+  | "deep_analysis_job";
 
 export type InboundForwardEvent = {
   event: "inbound_forward";
@@ -131,6 +140,58 @@ export type TenantDeletedEvent = {
   deleted_at: string;
 };
 
+/** twin-agent-turn-complete@1.0.0 (fixture `taa/turn-complete.json` request.body) */
+export type TwinAgentTurnCompleteEvent = {
+  event: "twin_agent_turn_complete";
+  /** 1.1.0 (W2-10, `taa/turn-complete.staff.json`) only for a staff turn - adds `user_hash`; owner/customer stay 1.0.0 */
+  contract: "twin-agent-turn-complete@1.0.0" | "twin-agent-turn-complete@1.1.0";
+  /** `taa:<key_id>:<surface>:<trace_id>` */
+  idempotency_key: string;
+  trace_id: string;
+  surface: "zalo_personal" | "twinchat" | "gpt";
+  account_id: string;
+  wp_user_id: number;
+  /** PHASE-0.87 (additive): reasoning level that really ran (web turns that picked a level) */
+  reasoning_effort?: string;
+  /** PHASE-0.87 (additive): only when the picked level was lowered - effort_model_unsupported | effort_capped */
+  reasoning_limit?: { code: string; requested: string; effective: string };
+  role: "owner" | "staff" | "customer";
+  /** staff turns only: the staff member's user_hash (the site resolves their user_id) */
+  user_hash?: string;
+  modes: string[];
+  blocks: string[];
+  answer_md: string;
+  finish_reason: "stop" | "length" | "client_abort" | "error";
+  model: string;
+  tokens: { prompt: number; completion: number };
+  tools: { tool: string; ok: boolean; ms: number }[];
+  packs_read: { kind: string; version: string; as_of: string }[];
+  /** PHASE-0.88 (additive, optional): site MCP calls of the turn - canonical tool name, ms, ok, degraded */
+  mcp_calls?: { tool: string; ms: number; ok: boolean; degraded: boolean }[];
+  captured: number;
+  spans: Record<string, number>;
+  events: { event_uuid: string; event_type: string; payload: Record<string, unknown> }[];
+};
+
+/** owner-capture@1.0.0 (fixtures `taa/owner-capture.{file,remember}.json` request.body) - wire body has no `event` */
+export type OwnerCaptureEvent = {
+  event: "owner_capture";
+  /** 1.1.0 (W2-10, `taa/owner-capture.staff.json`) only for a staff turn - it adds `role`; owner payloads stay 1.0.0 */
+  contract: "owner-capture@1.0.0" | "owner-capture@1.1.0";
+  role?: "staff";
+  /** `oc:<key_id>:<account_id>:<msg_id>:<i>` */
+  idempotency_key: string;
+  account_id: string;
+  user_hash: string;
+  trace_id: string;
+  sent_at: string;
+  kind: "file" | "remember";
+  items: (
+    | { kind: "image" | "file" | "audio"; url: string; file_name: string; msg_id: string }
+    | { kind: "text"; title_hint: string; text: string }
+  )[];
+};
+
 export type HubEvent =
   | InboundForwardEvent
   | BotReplyEvent
@@ -138,11 +199,32 @@ export type HubEvent =
   | UsageEvent
   /** PHASE-0.81 C-3: KHÔNG đi `/inbound` - gom lô gửi `/zalo-hub/usage` (brain-core/usage/batch-sender.ts) */
   | LlmUsageEvent
+  /** PHASE-0.85 §Z4.3 (C85-2): cùng lô `/zalo-hub/usage` với `llm_usage`, KHÔNG đi `/inbound` */
+  | ToolUsageEvent
   | SupersedeNotifyEvent
   | MemoryUpsertEvent
-  | TenantDeletedEvent;
+  | TenantDeletedEvent
+  | TwinAgentTurnCompleteEvent
+  | OwnerCaptureEvent
+  | DeepAnalysisJobEvent;
 
 /** Khoá idempotency của `bot_reply` (01 §6) */
 export function botReplyIdempotencyKey(keyId: number, accountId: string, turnId: number, part: number): string {
   return `zh:${keyId}:${accountId}:${turnId}:${part}`;
 }
+
+/** deep-analysis-job@1.1.0 start (fixture `taa/deep-analysis-job.json` request.body) - wire body has no `event` */
+export type DeepAnalysisJobEvent = {
+  event: "deep_analysis_job";
+  contract: "deep-analysis-job@1.1.0";
+  /** `da:<key_id>:<account_id>:<job_id>` */
+  idempotency_key: string;
+  job_id: string;
+  trace_id: string;
+  started_on: "zalo_personal" | "twinchat" | "gpt";
+  account_id: string;
+  user_hash: string;
+  vertical: "woo_bizops" | "astro" | "crm_customer" | "notebooks";
+  question: string;
+  sent_at: string;
+};

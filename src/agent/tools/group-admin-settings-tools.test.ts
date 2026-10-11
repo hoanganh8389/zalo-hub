@@ -34,8 +34,8 @@ const msg = (senderId = OWNER): ParsedMessage =>
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (tool: unknown, input: unknown): Promise<unknown> => (tool as any).execute(input, {});
-const ctxOf = (api: Partial<API>): any => ({ api: api as API, account: account(OWNER), message: msg() });
-const ctxKhongPhaiChu = (api: Partial<API>): any => ({ api: api as API, account: account(OWNER), message: msg("nguoi-la") });
+const ctxOf = (api: Partial<API>): any => ({ port: { surface: "zalo_personal", zalo: api as API }, account: account(OWNER), message: msg() });
+const ctxKhongPhaiChu = (api: Partial<API>): any => ({ port: { surface: "zalo_personal", zalo: api as API }, account: account(OWNER), message: msg("nguoi-la") });
 
 describe("set_group_invite_link", () => {
   it("enabled=true gọi enableGroupLink, trả về link", async () => {

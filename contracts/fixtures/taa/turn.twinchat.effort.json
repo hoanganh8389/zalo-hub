@@ -1,0 +1,117 @@
+{
+  "contract": "twin-agent-turn@1.3.0",
+  "name": "turn.twinchat.effort",
+  "notes": "Per-turn reasoning level on web turns (owner request 2026-10-01; answered in the same turn - no background deep analysis from the web). Additive optional envelope field `effort` ∈ fast|balanced|high|deep (TwinChat / Twin GPT selector Nhanh/Vừa/Cao/Sâu); the site sends it only when the user picked one. Cell maps fast→off, balanced→low, high→medium, deep→high, then clamps: never above the agent's/purpose's configured level (the ceiling), and a model the cached OpenRouter catalog marks without reasoning support ⇒ off (model not in the catalog ⇒ kept). Customers can pick too and are clamped the same way. No plan-level reasoning cap exists yet (PHASE-0.85 has no reasoning capability) - the ceiling is the agent/purpose setting. Absent ⇒ today's behaviour. Older cells ignore the field (zod object strips unknown keys). The level that really ran is reported in final_done.reasoning_effort, turn-complete.reasoning_effort and the trace meta llm.reasoning_effort. When the level that runs is LOWER than the one picked, the cell says so before any token: frame `effort_limited` {trace_id, code, requested, effective, message, hint} right after final_started (code effort_model_unsupported = model has no reasoning ⇒ Nhanh; effort_capped = above the assistant ceiling), and the same {code, requested, effective} as final_done.reasoning_limit and turn-complete.reasoning_limit. Not lowered (or model not in the catalog, or no effort sent) ⇒ no frame, no reasoning_limit. Levels in the frame use the UI scale fast|balanced|high|deep.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/twin-agent/turn",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "7",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "contract": "twin-agent-turn@1.3.0",
+      "axis": "twin-agent-axis@1",
+      "trace_id": "01JTAATWINCHATEFFORT000001",
+      "surface": "twinchat",
+      "tenant": {
+        "key_id": 7,
+        "blog_id": 1
+      },
+      "account_id": "100001",
+      "principal": {
+        "kind": "wp_user",
+        "ref": "9a8b7c6d5e4f3a2b",
+        "wp_user_id": 31
+      },
+      "role": "customer",
+      "modes": [],
+      "session": {
+        "session_id": "tc_effort_1"
+      },
+      "parts": [
+        {
+          "type": "text",
+          "text": "so sánh hai gói dịch vụ giúp mình"
+        }
+      ],
+      "effort": "deep"
+    }
+  },
+  "mapping": {
+    "fast": "off",
+    "balanced": "low",
+    "high": "medium",
+    "deep": "high"
+  },
+  "cases": [
+    {
+      "name": "deep clamped by the agent ceiling",
+      "effort": "deep",
+      "agent_ceiling": "medium",
+      "model_supports_reasoning": true,
+      "expect_effective": "medium",
+      "expect_code": "effort_capped"
+    },
+    {
+      "name": "deep under a high ceiling",
+      "effort": "deep",
+      "agent_ceiling": "high",
+      "model_supports_reasoning": true,
+      "expect_effective": "high",
+      "expect_code": null
+    },
+    {
+      "name": "model without reasoning support",
+      "effort": "high",
+      "agent_ceiling": "high",
+      "model_supports_reasoning": false,
+      "expect_effective": "off",
+      "expect_code": "effort_model_unsupported"
+    },
+    {
+      "name": "model not in the catalog",
+      "effort": "balanced",
+      "agent_ceiling": "high",
+      "model_supports_reasoning": null,
+      "expect_effective": "low",
+      "expect_code": null
+    },
+    {
+      "name": "fast",
+      "effort": "fast",
+      "agent_ceiling": "high",
+      "model_supports_reasoning": true,
+      "expect_effective": "off",
+      "expect_code": null
+    },
+    {
+      "name": "absent ⇒ agent default",
+      "effort": null,
+      "agent_ceiling": "medium",
+      "model_supports_reasoning": false,
+      "expect_effective": "medium",
+      "expect_code": null
+    }
+  ],
+  "final_done_extra_key": "reasoning_effort",
+  "frame_effort_limited": {
+    "type": "effort_limited",
+    "trace_id": "01JTAATWINCHATEFFORT000001",
+    "code": "effort_model_unsupported",
+    "requested": "deep",
+    "effective": "fast",
+    "message": "Model đang dùng không hỗ trợ suy nghĩ - lượt này trả lời ở mức Nhanh thay vì Sâu.",
+    "hint": "Chọn model có hỗ trợ suy nghĩ cho trợ lý (Bot Studio) nếu cần mức Cao/Sâu."
+  },
+  "frame_order": [
+    "final_started",
+    "effort_limited?",
+    "final_token*",
+    "tool_done*",
+    "final_done",
+    "end"
+  ]
+}

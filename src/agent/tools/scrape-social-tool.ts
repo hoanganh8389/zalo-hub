@@ -1,47 +1,41 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { runApifyActor } from "../../shared/apify-client.js";
-import type { AgentProfile } from "../../config/agent-store.js";
+import { resolveApify, type ProviderScope } from "../../brain-core/providers/registry.js";
+import type { PlatformApifySettings } from "../../config/runtime-platform-media-settings.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { wrapUntrustedContent } from "./wrap-untrusted-content.js";
+import { meterTool } from "../../brain-core/usage/tool-usage.js";
 
 type Platform = "facebook" | "tiktok" | "youtube" | "shopee";
 
-/**
- * Cấu hình Apify RIÊNG của agent (độc lập từng "nhân sự") - đọc thẳng từ
- * `AgentProfile`, KHÔNG dùng cấu hình chung. Trần Pick tối thiểu để dùng lại
- * được cho cả `available(scope)` (scope chỉ mang phần này của agent).
- */
-type ApifyConfigCuaAgent = Pick<
-  AgentProfile,
-  "apifyToken" | "apifyActorFacebook" | "apifyActorTiktok" | "apifyActorYoutube" | "apifyActorShopee"
->;
-
-function actorCho(agent: ApifyConfigCuaAgent, platform: Platform): string {
+function actorCho(settings: PlatformApifySettings, platform: Platform): string {
   switch (platform) {
     case "facebook":
-      return agent.apifyActorFacebook;
+      return settings.actorFacebook;
     case "tiktok":
-      return agent.apifyActorTiktok;
+      return settings.actorTiktok;
     case "youtube":
-      return agent.apifyActorYoutube;
+      return settings.actorYoutube;
     case "shopee":
-      return agent.apifyActorShopee;
+      return settings.actorShopee;
   }
 }
 
 /**
- * Agent này đã cấu hình Apify đủ để tool vào schema chưa: có token VÀ ít nhất
- * 1 actor. Dùng cho `available(scope)` ở tool-catalog-read.ts.
+ * Cấu hình Apify hiệu lực cho scope này, qua registry (PHASE-0.85 §Z1): chủ
+ * cell đọc khoá agent như cũ (độc lập từng "nhân sự"), tenant chỉ đọc cấu
+ * hình NỀN TẢNG. `undefined` = chưa đủ (thiếu token hoặc chưa có actor nào).
  */
-export function agentCoApify(agent: ApifyConfigCuaAgent): boolean {
-  return (
-    Boolean(agent.apifyToken) &&
-    Boolean(
-      agent.apifyActorFacebook || agent.apifyActorTiktok || agent.apifyActorYoutube || agent.apifyActorShopee,
-    )
-  );
+function apifyConfigCua(scope: ProviderScope): PlatformApifySettings | undefined {
+  const r = resolveApify(scope);
+  return r.ok ? r.settings : undefined;
+}
+
+/** Scope này đã cấu hình Apify đủ để tool vào schema chưa - dùng cho `available(scope)` */
+export function agentCoApify(scope: ProviderScope): boolean {
+  return resolveApify(scope).ok;
 }
 
 /**
@@ -62,22 +56,33 @@ export function createScrapeSocialTool(ctx: ToolContext) {
       url: z.string().url().describe("URL trang/hồ sơ/video/sản phẩm cần cào"),
       maxItems: z.number().int().min(1).max(200).optional().describe("Số item tối đa, mặc định 20"),
     }),
-    execute: async ({ platform, url, maxItems }) => {
-      if (!agent.apifyToken) {
+    execute: async ({ platform, url, maxItems }, { toolCallId }) => {
+      const scope: ProviderScope = { tenantId: ctx.account.tenantId, agent };
+      const settings = apifyConfigCua(scope);
+      if (!settings) {
         return ketQuaLoi(
-          "Agent này chưa cấu hình Apify token. Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập token Apify trong mục Cào dữ liệu.",
+          ctx.account.tenantId > 0
+            ? "Chưa có dịch vụ cào dữ liệu (Apify) nền tảng cho tenant. Nói cho người dùng biết tính năng này chưa mở."
+            : "Agent này chưa cấu hình Apify token. Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập token Apify trong mục Cào dữ liệu.",
         );
       }
-      const actorId = actorCho(agent, platform);
+      const actorId = actorCho(settings, platform);
       if (!actorId) {
         return ketQuaLoi(
-          `Agent này chưa cấu hình Actor ID cho ${platform}. Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập Actor ID cho ${platform}.`,
+          ctx.account.tenantId > 0
+            ? `Chưa có Actor ID nền tảng cho ${platform}. Nói cho người dùng biết tính năng này chưa mở cho ${platform}.`
+            : `Agent này chưa cấu hình Actor ID cho ${platform}. Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập Actor ID cho ${platform}.`,
         );
       }
 
       let items: unknown[];
       try {
-        items = await runApifyActor(actorId, { startUrls: [{ url }], maxItems: maxItems ?? 20 }, agent.apifyToken);
+        // PHASE-0.85 §Z4.6 (S85-A6): unit "run" (1 lần chạy actor), khớp quota per_day của capability
+        // scrape_social_data (01-CONTRACTS §C85-1) - KHÁC số item trả về (Hub tính tiền qua provider_cost_usd riêng nếu có).
+        items = await meterTool(
+          { tenantId: scope.tenantId, accountId: ctx.account.id, threadId: ctx.message.threadId, turnId: ctx.turnId, callId: toolCallId, tool: "scrape_social_data", provider: "apify", unit: "run" },
+          async () => ({ value: await runApifyActor(actorId, { startUrls: [{ url }], maxItems: maxItems ?? 20 }, settings.token), units: 1, providerCostUsd: null }),
+        );
       } catch (err) {
         return ketQuaLoi(
           `Apify chạy actor ${platform} lỗi: ${err instanceof Error ? err.message : String(err)}. Kiểm tra lại actor ID/token, hoặc thử URL khác.`,

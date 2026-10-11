@@ -11,6 +11,8 @@ import {
   saveImageDescription,
 } from "../conversation/image-description-store.js";
 import { createLogger } from "../shared/logger.js";
+import { sumUsage, usageMetadataExtractor, type UsageReading } from "../brain-core/usage/read-usage.js";
+import { recordSideCallUsage } from "../brain-core/usage/record.js";
 
 /**
  * "Mắt thuê" cho model chính không đọc được ảnh: gọi model vision phụ (thường
@@ -50,8 +52,12 @@ export type SidecarImage = {
  * Kết quả một lượt gọi sidecar. `truncated` là thứ bắt buộc phải có: mô tả bị
  * cắt giữa chừng mà đem cache thì bản cụt sống VĨNH VIỄN, mọi lượt sau đều đọc
  * nó và không ai biết vì sao bot trả lời thiếu.
+ *
+ * `usage` (PHASE-0.85 §Z4.7b) - tuỳ chọn: chỉ `defaultCaller` điền (đọc qua
+ * `usageMetadataExtractor`); caller test tiêm vào không cần biết field này,
+ * thiếu nó chỉ có nghĩa "không ghi usage" chứ không vỡ test cũ.
  */
-export type SidecarResult = { text: string; truncated: boolean };
+export type SidecarResult = { text: string; truncated: boolean; usage?: UsageReading | null };
 
 export type SidecarCaller = (
   settings: VisionSidecarSettings,
@@ -59,12 +65,40 @@ export type SidecarCaller = (
   prompt: string,
 ) => Promise<SidecarResult>;
 
+/**
+ * Định danh để ghi usage (PHASE-0.85 §Z4.7b, S85-A6) - KHÔNG phải cổng quyền
+ * (cổng quyền đã chạy TRƯỚC ở nơi gọi: Z2 cho tool `read_image`, gate riêng
+ * cho đường tự động mô tả ảnh trong tài liệu). `tenantId <= 0` (chủ cell) thì
+ * `recordSideCallUsage` tự bỏ qua, không cần kiểm ở đây.
+ */
+export type VisionIdentity = { tenantId: number; accountId: string; turnId?: number };
+
+async function ghiUsageSidecar(identity: VisionIdentity | undefined, model: string, usage: UsageReading | null | undefined, startedAt: number, err?: unknown): Promise<void> {
+  if (!identity) return;
+  await recordSideCallUsage({
+    tenantId: identity.tenantId,
+    accountId: identity.accountId,
+    purpose: "vision",
+    model,
+    usage: usage ?? null,
+    startedAt,
+    turnId: identity.turnId,
+    provider: "vision_sidecar",
+    isError: !!err,
+    errorCode: err instanceof Error ? err.constructor.name || "error" : err ? "error" : undefined,
+  });
+}
+
 /** Đường gọi thật - tách ra để test tiêm caller giả, không chạm mạng */
 const defaultCaller: SidecarCaller = async (settings, image, prompt) => {
   const provider = createOpenAICompatible({
     name: "vision-sidecar",
     baseURL: settings.baseUrl,
     apiKey: settings.apiKey,
+    // PHASE-0.85 §Z4.7b (S85-A6): cùng cách đọc `usage.cost` của OpenRouter mà
+    // `tenant-model.ts` dùng cho lượt agent chính - sidecar cũng qua OpenRouter
+    // nên cùng hình dạng `usage` ở chunk SSE cuối.
+    metadataExtractor: usageMetadataExtractor,
   });
   // Streaming như mọi lời gọi LLM khác trong dự án. Sidecar hiện trỏ thẳng
   // Gemini nên không dính 524 của Cloudflare, NHƯNG base URL là thứ chỉnh được
@@ -88,7 +122,7 @@ const defaultCaller: SidecarCaller = async (settings, image, prompt) => {
     }),
   );
   // finishReason "length" = model đang viết dở thì chạm trần token
-  return { text: result.text.trim(), truncated: result.finishReason === "length" };
+  return { text: result.text.trim(), truncated: result.finishReason === "length", usage: sumUsage(result.steps) };
 };
 
 /**
@@ -99,17 +133,20 @@ const defaultCaller: SidecarCaller = async (settings, image, prompt) => {
 export async function describeImage(
   image: SidecarImage,
   call: SidecarCaller = defaultCaller,
+  identity?: VisionIdentity,
 ): Promise<string | null> {
   if (image.cacheKey) {
     const cached = await getImageDescription(image.cacheKey);
-    if (cached) return cached;
+    if (cached) return cached; // cache hit = không gọi provider, không có gì để ghi usage
   }
 
   const settings = getVisionSettings();
   if (!isSidecarConfigured(settings)) return null;
 
+  const startedAt = Date.now();
   try {
-    const { text: description, truncated } = await call(settings.sidecar, image, DESCRIBE_PROMPT);
+    const { text: description, truncated, usage } = await call(settings.sidecar, image, DESCRIBE_PROMPT);
+    await ghiUsageSidecar(identity, settings.sidecar.model, usage, startedAt);
     if (!description) return null;
     // Mô tả cụt vẫn DÙNG được cho lượt này (có còn hơn không), nhưng TUYỆT ĐỐI
     // không cache: bản cụt sẽ sống mãi và mọi lượt sau đều đọc phải nó
@@ -129,6 +166,7 @@ export async function describeImage(
     }
     return description;
   } catch (err) {
+    await ghiUsageSidecar(identity, settings.sidecar.model, null, startedAt, err);
     log.warn({ cacheKey: image.cacheKey, err }, "Sidecar mô tả ảnh thất bại - bỏ qua ảnh này");
     return null;
   }
@@ -142,12 +180,13 @@ export async function ensureDescriptionsFor(
   relPaths: string[],
   loadImage: (relPath: string) => { base64: string; mediaType: string } | null,
   call: SidecarCaller = defaultCaller,
+  identity?: VisionIdentity,
 ): Promise<void> {
   for (const relPath of relPaths) {
     if (await getImageDescription(relPath)) continue;
     const stored = loadImage(relPath);
     if (!stored) continue;
-    await describeImage({ ...stored, cacheKey: relPath }, call);
+    await describeImage({ ...stored, cacheKey: relPath }, call, identity);
   }
 }
 
@@ -160,6 +199,7 @@ export async function askAboutImage(
   image: SidecarImage,
   question: string,
   call: SidecarCaller = defaultCaller,
+  identity?: VisionIdentity,
 ): Promise<string> {
   const settings = getVisionSettings();
   if (!isSidecarConfigured(settings)) {
@@ -168,7 +208,18 @@ export async function askAboutImage(
   const prompt =
     "Trả lời câu hỏi sau về ảnh bằng tiếng Việt, chính xác theo những gì nhìn thấy, " +
     `không suy diễn thông tin không có trong ảnh: ${question}`;
-  const { text: answer, truncated } = await call(settings.sidecar, image, prompt);
+  const startedAt = Date.now();
+  let truncated: boolean;
+  let answer: string;
+  try {
+    const r = await call(settings.sidecar, image, prompt);
+    await ghiUsageSidecar(identity, settings.sidecar.model, r.usage, startedAt);
+    answer = r.text;
+    truncated = r.truncated;
+  } catch (err) {
+    await ghiUsageSidecar(identity, settings.sidecar.model, null, startedAt, err);
+    throw err;
+  }
   log.info(
     { model: settings.sidecar.model, question: question.slice(0, 100), chars: answer.length, truncated },
     "Sidecar trả lời câu hỏi về ảnh",

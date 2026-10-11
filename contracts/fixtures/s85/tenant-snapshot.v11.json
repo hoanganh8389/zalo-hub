@@ -1,0 +1,53 @@
+{
+  "contract": "bizcity-provider-plane/1.1",
+  "name": "tenant-snapshot.v11",
+  "notes": "C85-1 (PHASE-0.85/01-CONTRACTS). Hub -> cell PUT /wp/tenants/{key_id}/entitlement, same route and auth as s81 C-1, only ADDING `capabilities`, `currency` and `tz`. A cell still on schema 1.0 ignores the new fields and keeps working off TENANT_UNAVAILABLE_TOOLS. `search_free` folds the 6 free search_* tools into one capability key.",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/tenants/123/entitlement",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Request-Id": "req-s85-snap-1",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contract": "bizcity-provider-plane/1.1",
+      "key_id": 123,
+      "allowed": true,
+      "reason": "",
+      "tier": "paid",
+      "plan": "pro",
+      "model_policy": { "mode": "all" },
+      "max_tokens_cap": 8192,
+      "budget": { "state": "ok", "remaining_usd": 7.4, "cap_usd": 5.0, "period": "day", "resets_at": "2026-10-01T17:00:00Z" },
+      "soft_caps": { "requests_day": 300, "tokens_day": null },
+      "knowledge_max_bytes": 20971520,
+      "key": { "hash": "sha256:9f2c0000000000000000000000000000000000000000000000000000000000aa", "domain": "tenant.example" },
+      "currency": { "code": "USD", "display": "VND", "rate": 25400 },
+      "tz": "Asia/Ho_Chi_Minh",
+      "capabilities": {
+        "llm": { "allowed": true },
+        "read_image": { "allowed": true, "per_day": 200 },
+        "stt": { "allowed": true, "per_day": 3600, "unit": "second" },
+        "create_voice": { "allowed": true, "per_day": 20000, "unit": "char" },
+        "create_image": { "allowed": true, "per_day": 20, "per_thread_day": 3, "unit": "image" },
+        "create_music": { "allowed": false, "reason": "plan_excludes_tool" },
+        "create_video": { "allowed": false, "reason": "plan_excludes_tool" },
+        "web_search": { "allowed": true, "per_day": 200, "unit": "query" },
+        "search_free": { "allowed": true, "per_day": 300, "unit": "query" },
+        "scrape_social_data": { "allowed": true, "per_day": 5, "unit": "run" }
+      },
+      "updated_at": "2026-09-30T08:00:00Z",
+      "expires_at": "2026-10-01T08:00:00Z"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": { "ok": true, "applied": true, "updated_at": "2026-09-30T08:00:00Z" }
+  },
+  "errors": {
+    "tenant_mismatch": { "status": 403, "body": { "ok": false, "code": "tenant_mismatch", "message": "X-BizCity-Key-Id khác key trong đường dẫn", "hint": "Hub phải gửi đúng key_id của snapshot trong cả header và path.", "help_code": "S85-C1-403" } },
+    "invalid_snapshot": { "status": 400, "body": { "ok": false, "code": "invalid_snapshot", "message": "Snapshot không đúng hợp đồng bizcity-provider-plane/1.1", "hint": "Kiểm lại các trường bắt buộc của C85-1.", "help_code": "S85-C1-400" } }
+  }
+}

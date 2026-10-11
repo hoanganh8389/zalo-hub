@@ -170,14 +170,17 @@ describe("di trú thật → dấu → chốt chặn (đường cutover 2B)", ()
 });
 
 describe("auditCell (kiểm toán độc lập)", () => {
-  it("CSDL sạch ⇒ ok, đủ 21 bảng + danh sách migration, báo cáo không chứa nội dung dữ liệu", async () => {
+  it("CSDL sạch ⇒ ok, đủ bảng DATA_TABLES + danh sách migration, báo cáo không chứa nội dung dữ liệu", async () => {
     const dich = moDich("a-clean");
     const r = await auditCell(dich);
     assert.equal(r.ok, true, formatCellAudit(r));
-    // PHASE-0.81: 21 bảng gốc + 4 bảng brain-core (tenant_entitlements, knowledge_*) - bám DATA_TABLES, không đếm tay
+    // PHASE-0.81: 21 bảng gốc + 4 bảng brain-core (tenant_entitlements, knowledge_*)
+    // PHASE-0.85 §Z5: +1 bảng account_presence · §Z3: +2 bảng tenant_usage_counters/tenant_spend
+    // · §Z4: +1 bảng tool_usage · §Z6: +1 bảng tenant_alerts - bám DATA_TABLES, không đếm tay
     const { DATA_TABLES } = await import("./migrations/index.js");
     assert.equal(r.tables.length, DATA_TABLES.length);
-    assert.equal(DATA_TABLES.length, 25);
+    // PHASE-0.87 BC-3: +1 bảng projection_packs
+    assert.equal(DATA_TABLES.length, 31);
     assert.ok(r.tables.every((t) => t.rows !== null));
     assert.ok(r.migrations.length >= 5);
     assert.deepEqual(r.tenantIssues, []);

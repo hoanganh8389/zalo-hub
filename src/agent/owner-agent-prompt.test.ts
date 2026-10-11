@@ -1,0 +1,75 @@
+// @axis twin-agent-axis@1 block owner_agent
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { fakeAgentProfile } from "../shared/fake-agent-profile.js";
+import { cleanupTestEnv, setupTestEnv } from "../shared/test-env-setup.js";
+import type { PromptAxis } from "./owner-agent-prompt.js";
+
+/**
+ * PHASE-0.87 BC-6 - prompt differs by ROLE only: customer = base + rule "chỉ chủ mới lưu được"; owner = + overlay,
+ * + ask-first notebook rule ONLY when the notebook tool is really in the schema (mode granted), + the capture line.
+ * No axis (scheduled/test turns) = unchanged prompt.
+ */
+
+let dataDir: string;
+let persona: typeof import("./persona-prompt.js");
+let blocks: typeof import("./owner-agent-prompt.js");
+
+before(async () => {
+  dataDir = setupTestEnv();
+  persona = await import("./persona-prompt.js");
+  blocks = await import("./owner-agent-prompt.js");
+});
+
+after(async () => {
+  await (await import("../conversation/database.js")).closeDatabase();
+  cleanupTestEnv(dataDir);
+});
+
+const agent = fakeAgentProfile({ id: "a", name: "test" });
+const msg = { threadId: "t1", senderName: "Chủ", senderId: "u1", isGroup: false, text: "hi", images: [] } as never;
+const acc = { disabledTools: [] };
+const build = (axis?: PromptAxis) => persona.buildSystemPrompt(agent, msg, undefined, acc, false, undefined, axis);
+
+const CUSTOMER: PromptAxis = { role: "customer", modes: [], capture: { files: false, remember: false } };
+const OWNER: PromptAxis = { role: "owner", modes: ["notebook"], capture: { files: true, remember: true } };
+
+describe("buildSystemPrompt theo vai (BC-6)", () => {
+  it("khách: có luật base 'chỉ chủ tài khoản mới ... lưu vào sổ ghi chú', không lớp phủ chủ, không tool/luật của chủ", () => {
+    const p = build(CUSTOMER);
+    assert.ok(p.includes(blocks.BASE_NOTEBOOK_RULE));
+    assert.ok(!p.includes("Khối chủ tài khoản"));
+    assert.ok(!p.includes("notebook_search") && !p.includes("notebook_remember"));
+    assert.ok(!p.includes("Tra sổ ghi chú của chủ"), "mục Khả năng không kể tool của chủ");
+  });
+
+  it("chủ có mode notebook: lớp phủ + luật HỎI TRƯỚC khi tra sổ + luật ghi nhớ; không có luật base", () => {
+    const p = build(OWNER);
+    assert.ok(p.includes("Khối chủ tài khoản"));
+    assert.ok(p.includes("Bạn có muốn mình tra sổ ghi chú để tìm thêm không?"));
+    assert.ok(p.includes("notebook_remember"));
+    assert.ok(p.includes("đã lưu vào sổ ghi chú ngày dd/mm"));
+    assert.ok(!p.includes(blocks.BASE_NOTEBOOK_RULE));
+  });
+
+  it("chủ KHÔNG có mode notebook: lớp phủ còn, nhưng không tool/luật sổ ghi chú (luật gate theo tool)", () => {
+    const p = build({ ...OWNER, modes: ["astro_self"] });
+    assert.ok(p.includes("Khối chủ tài khoản"));
+    assert.ok(!p.includes("notebook_search"));
+    assert.ok(!p.includes("Bạn có muốn mình tra sổ ghi chú"));
+  });
+
+  it("dòng capture của lượt có file được đưa vào prompt; không axis ⇒ prompt y như trước", () => {
+    const note = "Hệ thống: 4 tệp chủ tài khoản vừa gửi đã được gửi đi lưu vào sổ ghi chú ngày 01/10.";
+    assert.ok(build({ ...OWNER, captureNote: note }).includes(note));
+    const cu = build();
+    assert.ok(!cu.includes(blocks.BASE_NOTEBOOK_RULE) && !cu.includes("Khối chủ tài khoản"));
+    assert.equal(cu, persona.buildSystemPrompt(agent, msg, undefined, acc, false, undefined));
+  });
+
+  it("chữ trong khối vai không nêu tên tool nào (tool có thể bị tắt/thiếu mode)", () => {
+    for (const t of [blocks.BASE_NOTEBOOK_RULE, blocks.OWNER_OVERLAY, ...blocks.axisPersonaSections(OWNER)]) {
+      assert.ok(!/notebook_(search|remember)|save_memory/.test(t), t.slice(0, 60));
+    }
+  });
+});

@@ -1,9 +1,12 @@
 import { startConfigReconciler } from "./wp-surface/config-reconciler.js";
 import { startBrainCore } from "./brain-core/index.js";
+import { startAlertEvaluator, stopAlertEvaluator } from "./brain-core/alerts/evaluator.js";
+import { closeGapOnBoot, recordPresenceHeartbeat } from "./brain-core/presence/presence-store.js";
 import { env } from "./config/env.js";
 import { getEffectiveLlmSettings } from "./config/runtime-llm-settings.js";
 import { closeDatabase, initDatabase, storeDriver } from "./db/index.js";
 import { startMediaCleanupSchedule } from "./conversation/media-store.js";
+import { startUsageRetentionSchedule } from "./brain-core/usage/usage-retention.js";
 import { startHubSinkWorker, stopHubSinkWorker } from "./hub-sink/hub-sink.js";
 import { startScheduler, stopScheduler } from "./scheduler/scheduler-loop.js";
 import { startDashboardServer, stopDashboardServer } from "./server/dashboard-server.js";
@@ -57,6 +60,7 @@ function shutdown(signal: string): void {
   shuttingDown = true;
   logger.info({ signal }, "Đang tắt zalo-hub...");
   stopScheduler();
+  stopAlertEvaluator();
   stopWpSurface();
   stopHubSinkWorker();
   stopDashboardServer();
@@ -79,8 +83,20 @@ process.on("uncaughtException", (err) => {
 const heartbeatLog = createLogger("heartbeat");
 setInterval(() => heartbeatLog.debug("còn sống"), 15 * 60_000).unref();
 
+// PHASE-0.85 §Z5: đóng khoảng account_presence còn mở từ lần chạy trước
+// (process cũ bị kill/crash) TRƯỚC KHI bất kỳ listener nào ghi trạng thái mới -
+// nếu không, khoảng cũ sẽ bị coi là "up"/"down" liên tục xuyên suốt thời gian
+// cell tắt hẳn thay vì "unknown". Rồi ghi mốc heartbeat mỗi 60 s để lần khởi
+// động SAU biết "cell tắt từ lúc nào".
+await closeGapOnBoot();
+setInterval(() => {
+  void recordPresenceHeartbeat();
+}, 60_000).unref();
+
 // Dọn ảnh nhận được đã quá MEDIA_RETENTION_DAYS (chạy ngay + mỗi 24h)
 startMediaCleanupSchedule();
+// PHASE-0.85 §Z7: dọn tool_usage/account_presence/tenant_alerts đã đóng + tenant_usage_counters cũ hơn 400 ngày
+startUsageRetentionSchedule();
 // Dọn file tạm mồ côi của tool send_file (process bị kill giữa lượt gửi)
 startTempFileCleanupSchedule();
 
@@ -92,6 +108,8 @@ startHubSinkWorker();
 startConfigReconciler();
 // PHASE-0.81: brain-core - kéo platform config (C-2) + đồng bộ notebook của Guru (C-4) mỗi 10 phút
 startBrainCore();
+// PHASE-0.85 §Z6 (S85-A10): đánh giá cảnh báo vận hành mỗi 5 phút - no-op êm khi chưa có tenant nào
+startAlertEvaluator();
 
 startAllAccounts()
   // Scheduler cần account đã sẵn sàng để lấy api lúc dispatch - khởi động SAU,

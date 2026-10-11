@@ -27,7 +27,7 @@ const msg = (): ParsedMessage =>
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (tool: unknown, input: unknown): Promise<unknown> => (tool as any).execute(input, {});
-const ctxOf = (api: Partial<API>): any => ({ api: api as API, account: account(), message: msg() });
+const ctxOf = (api: Partial<API>): any => ({ port: { surface: "zalo_personal", zalo: api as API }, account: account(), message: msg() });
 
 describe("create_poll", () => {
   it("KHÔNG owner-gate: người không phải chủ vẫn tạo được (rủi ro thấp)", async () => {

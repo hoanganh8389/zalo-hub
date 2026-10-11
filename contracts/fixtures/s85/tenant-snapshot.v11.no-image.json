@@ -1,0 +1,49 @@
+{
+  "contract": "bizcity-provider-plane/1.1",
+  "name": "tenant-snapshot.v11.no-image",
+  "notes": "C85-1, plan-without-image variant used by Z2 tool-registry tests: same key/tenant as tenant-snapshot.v11 but `create_image.allowed=false` (plan free). `/brain/tools` must answer `unavailable_reason=plan_excludes_tool` for create_image and the model must never promise to draw.",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/tenants/123/entitlement",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Request-Id": "req-s85-snap-2",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contract": "bizcity-provider-plane/1.1",
+      "key_id": 123,
+      "allowed": true,
+      "reason": "",
+      "tier": "free",
+      "plan": "free",
+      "model_policy": { "mode": "all" },
+      "max_tokens_cap": 4096,
+      "budget": { "state": "ok", "remaining_usd": 1.0, "cap_usd": 1.0, "period": "month", "resets_at": "2026-10-01T00:00:00Z" },
+      "soft_caps": { "requests_day": 50, "tokens_day": null },
+      "knowledge_max_bytes": 5242880,
+      "key": { "hash": "sha256:9f2c0000000000000000000000000000000000000000000000000000000000aa", "domain": "tenant.example" },
+      "currency": { "code": "USD", "display": "VND", "rate": 25400 },
+      "tz": "Asia/Ho_Chi_Minh",
+      "capabilities": {
+        "llm": { "allowed": true },
+        "read_image": { "allowed": true, "per_day": 20 },
+        "stt": { "allowed": false, "reason": "plan_excludes_tool" },
+        "create_voice": { "allowed": false, "reason": "plan_excludes_tool" },
+        "create_image": { "allowed": false, "reason": "plan_excludes_tool" },
+        "create_music": { "allowed": false, "reason": "plan_excludes_tool" },
+        "create_video": { "allowed": false, "reason": "plan_excludes_tool" },
+        "web_search": { "allowed": true, "per_day": 20, "unit": "query" },
+        "search_free": { "allowed": true, "per_day": 50, "unit": "query" },
+        "scrape_social_data": { "allowed": false, "reason": "plan_excludes_tool" }
+      },
+      "updated_at": "2026-09-30T08:00:00Z",
+      "expires_at": "2026-10-01T08:00:00Z"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": { "ok": true, "applied": true, "updated_at": "2026-09-30T08:00:00Z" }
+  }
+}

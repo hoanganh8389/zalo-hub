@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { scheduleKnowledgeSync } from "../../brain-core/knowledge/sync.js";
 import { invalidateGuru } from "../guru-context-client.js";
+import { invalidateSiteTools } from "../../brain-core/mcp/site-tools.js";
 import { fail } from "../errors.js";
 import { logWp, type WpEnv } from "../middleware.js";
 
@@ -23,6 +24,8 @@ export const guruInvalidateRoutes = new Hono<WpEnv>().post("/guru/invalidate", a
   const keyId = c.get("tenant").keyId;
   if (parsed.data.key_id !== keyId) return fail(c, 403, "tenant_mismatch", "key_id của thân khác X-BizCity-Key-Id");
   const invalidated = invalidateGuru(keyId, parsed.data.refs);
+  // PHASE-0.88 L1-1: thay đổi phía site ⇒ danh sách tool MCP của mọi số thuộc key này hỏi lại ở lượt sau
+  invalidateSiteTools(keyId);
   const keo = parsed.data.notebooks.length > 0 || ["notebook_changed", "binding_changed"].includes(parsed.data.reason);
   if (keo) scheduleKnowledgeSync(keyId, 200);
   logWp(c, "guru.invalidate", { refs: parsed.data.refs.length, notebooks: parsed.data.notebooks.length, reason: parsed.data.reason, invalidated });

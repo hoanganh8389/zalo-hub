@@ -1,4 +1,5 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { cachedSupportsReasoning } from "../brain-core/platform/models-catalog.js";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
@@ -76,6 +77,11 @@ export type ModelOverride = {
   modelApiKey?: string | null;
   /** Mức suy nghĩ riêng của agent; null/undefined = theo mức mặc định chung */
   reasoningEffort?: ReasoningEffort | null;
+  /**
+   * PHASE-0.87 - mức người dùng CHỌN cho lượt này (web: Nhanh/Vừa/Cao/Sâu). Chỉ hạ được, không nâng: hiệu lực =
+   * min(chọn, mức của agent/mục đích); model không hỗ trợ suy nghĩ ⇒ off. Vắng = hành vi cũ.
+   */
+  requestedEffort?: ReasoningEffort | null;
   /**
    * Tenant của LƯỢT (key_id > 0) - PHASE-0.81 D-S81-1: brain-core gọi thẳng OpenRouter bằng khoá nền tảng của cell,
    * model chọn theo snapshot C-1 + platform config C-2 (`src/brain-core/llm/tenant-model.ts`). Caller đặt bằng
@@ -314,7 +320,56 @@ export function modelHieuLuc(override?: ModelOverride): { provider: LlmProviderK
  * platform config C-2 (ops console quyết chi phí suy nghĩ); platform chưa có mục đích đó thì theo agent/tuning như cũ.
  */
 export function resolveReasoningEffort(override?: ModelOverride): ReasoningEffort {
+  return explainReasoningEffort(override).effective;
+}
+
+/** Vì sao mức chạy thật thấp hơn mức người dùng chọn (null = không bị hạ) */
+export type EffortLimit = "effort_model_unsupported" | "effort_capped";
+
+export type EffortDecision = {
+  effective: ReasoningEffort;
+  /** mức người dùng chọn cho lượt (vắng = lượt không chọn) */
+  requested: ReasoningEffort | null;
+  /** chỉ có khi effective THẤP HƠN requested: model không hỗ trợ suy nghĩ thắng trần của agent */
+  limit: EffortLimit | null;
+};
+
+/**
+ * PHASE-0.87 - mức suy nghĩ hiệu lực kèm lý do bị hạ, để adapter báo rõ cho client (không âm thầm chạy mức thấp hơn).
+ *   trần = mức của agent / mục đích tenant; chọn > trần ⇒ `effort_capped`;
+ *   danh mục OpenRouter đã đệm nói model không suy nghĩ ⇒ off + `effort_model_unsupported`;
+ *   model không có trong danh mục ⇒ giữ mức, không đoán, không báo.
+ */
+export function explainReasoningEffort(override?: ModelOverride): EffortDecision {
   const rieng = override?.reasoningEffort ?? getTuning("LLM_REASONING_EFFORT");
-  if ((override?.tenantId ?? 0) > 0) return tenantReasoningEffort(override?.purpose, rieng);
-  return rieng;
+  const tran = (override?.tenantId ?? 0) > 0 ? tenantReasoningEffort(override?.purpose, rieng) : rieng;
+  const requested = override?.requestedEffort ?? null;
+  if (!requested) return { effective: tran, requested: null, limit: null };
+  let effective = minEffort(requested, tran);
+  let limit: EffortLimit | null = EFFORT_RANK[effective] < EFFORT_RANK[requested] ? "effort_capped" : null;
+  if (effective !== "off" && modelSupportsReasoning(override!) === false) {
+    effective = "off";
+    limit = "effort_model_unsupported";
+  }
+  return { effective, requested, limit };
+}
+
+const EFFORT_RANK: Record<ReasoningEffort, number> = { off: 0, low: 1, medium: 2, high: 3, xhigh: 4 };
+
+/** Mức thấp hơn của hai mức (trần của agent luôn thắng lựa chọn của người dùng) */
+export function minEffort(a: ReasoningEffort, b: ReasoningEffort): ReasoningEffort {
+  return EFFORT_RANK[a] <= EFFORT_RANK[b] ? a : b;
+}
+
+/** Model của lượt có hỗ trợ suy nghĩ không, theo danh mục OpenRouter đã đệm; null = không biết */
+function modelSupportsReasoning(override: ModelOverride): boolean | null {
+  let model = "";
+  try {
+    model = (override.tenantId ?? 0) > 0
+      ? chooseTenantModel({ tenantId: override.tenantId!, agentModel: override.modelName, purpose: override.purpose }).model
+      : modelHieuLuc(override).model;
+  } catch {
+    return null;
+  }
+  return model ? cachedSupportsReasoning(model) : null;
 }

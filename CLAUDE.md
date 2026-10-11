@@ -1,5 +1,11 @@
 # CLAUDE.md - zalo-agent
 
+> **R-LEAN-4 (Tối thượng, 2026-09-30):** mọi việc ở đây cũng ≤ 4 bước (Contract → Code → Test Node → Record) và mọi màn dashboard ≤ 4 bước. Phía cell nhận thêm việc (lượt trả lời, stream, tool) để plugin client về dưới 10 MB PHP và dưới 30 bảng — đừng đẩy việc ngược về PHP của client. Luật: [R-LEAN-4](../docs/rules/PHASE-0-RULE-LEAN-FOUR-STEP.md).
+
+> **Trục chuẩn (Tối thượng):** [R-TWIN-AGENT-AXIS](../docs/rules/PHASE-0-RULE-TWIN-AGENT-AXIS.md) — `runAgentTurn` ở đây là **một agent** trả lời Zalo Cá nhân, TwinChat và Twin GPT; vai `owner`/`customer` do server xác định, khách = bỏ khối Owner Agent; dữ liệu nghiệp vụ chỉ tới từ gói chiếu (`projection-pack@1`), không gọi PHP trong lượt; không dựng lại TwinBrain/MPR. Mọi file hiện thực một phần của trục mang dòng `// @axis twin-agent-axis@1 <surface|block|pack|tool|seam> <id>`. Lane: `../core/channel-gateway/docs/PHASE-0.87-OWNER-AGENT-VERTICAL-TOOLS/10-LANE-BC-BRAIN-CORE.md`.
+>
+> **v1.1 (2026-09-30) — bắt buộc khi sửa vòng agent:** đọc [Surface Adapter Guide](../docs/framework/TWIN-AGENT-SURFACE-ADAPTER-GUIDE-v1.md). (1) `runAgentTurn` dùng chung ba bề mặt: **không** nhánh theo bề mặt ngoài khối định dạng kênh của prompt; tool gửi tin qua `ChannelPort`, không gọi `ctx.api` (zca) trực tiếp (BC-7). (2) **v1.2:** lượt chủ trên Zalo = tin **1-1** có `senderId === account.ownerUserId` (ô "UID chủ tài khoản", cùng điều kiện với `cross-thread-gate.ts` — dùng chung một hàm `isOwnerSender`); **không** dùng "Cloud của tôi"; tin `isSelf` vẫn không bao giờ là lượt. Nhóm ⇒ luôn `customer`. Chủ gửi file ⇒ tự ghi outbox `owner-capture {file}` (không chờ model); "ghi nhớ" ⇒ tool `notebook_remember`; người khác xin lưu ⇒ luật persona trả lời "chỉ chủ tài khoản mới yêu cầu được". `owner_knowledge` không tự nhét vào lượt: agent hỏi trước khi tra sổ ghi chú. (3) Khối Owner Agent chỉ gắn tool/gói của các **mode** site gửi trong bundle (`agent-mode-access@1`); cell không tính quyền; `owner_knowledge` chỉ của đúng `user_hash`.
+
 Bot AI thường trú trên Zalo **tài khoản cá nhân**, nhiều account chạy chung một process.
 Luồng: tin nhắn Zalo -> lọc -> gộp theo thread -> agent loop (LLM tự gọi tool) -> trả lời.
 

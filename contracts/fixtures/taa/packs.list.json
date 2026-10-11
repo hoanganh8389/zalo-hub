@@ -1,0 +1,32 @@
+{
+  "contract": "projection-pack@1.1.0",
+  "name": "packs.list",
+  "notes": "SEAM-2 packs (CL-1 -> HB-1 -> BC-3). Cell -> Hub `GET <HUB>/wp-json/bizcity/v1/zalo-hub/packs?key_id&account_id` (Bearer cell secret). Hub relays to `GET {site}/wp-json/bizcity-channel/v1/zalo-bridge/packs?account_id` with the per-account callback token and stores nothing. Wave 1 kinds: owner_knowledge + notebook_meta (mode notebook) = the owner's daily notebooks OF THIS NUMBER only (KG-Hub notebooks owned by owner_user_id with settings.scope_id = zalo_account:<account_id>). Kinds of wave 2 are listed with enabled:false. `If-None-Match` equal to etag => 304.",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs?key_id=7&account_id=100001",
+    "headers": { "Authorization": "Bearer <cell_secret>", "If-None-Match": "\"p-00000000\"" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "projection-pack@1.1.0",
+      "account_id": "100001",
+      "owner_user_id_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
+      "packs": [
+        { "kind": "owner_knowledge", "audience": "owner_agent", "mode": "notebook", "version": "v-1a2b3c4d", "as_of": "2026-10-01T09:10:00Z", "bytes": 5120, "items": 3, "enabled": true },
+        { "kind": "notebook_meta", "audience": "owner_agent", "mode": "notebook", "version": "v-5e6f7a8b", "as_of": "2026-10-01T09:10:00Z", "bytes": 310, "items": 1, "enabled": true },
+        { "kind": "sales", "audience": "owner_agent", "mode": "sales", "enabled": false, "reason": "not_in_wave" }
+      ],
+      "etag": "\"p-9c8b7a61\""
+    }
+  },
+  "response_not_modified": { "status": 304, "body": null },
+  "response_no_owner": {
+    "status": 200,
+    "body": { "contract": "projection-pack@1.1.0", "account_id": "100002", "owner_user_id_hash": "", "packs": [
+      { "kind": "owner_knowledge", "audience": "owner_agent", "mode": "notebook", "enabled": false, "reason": "no_owner_verified" },
+      { "kind": "notebook_meta", "audience": "owner_agent", "mode": "notebook", "enabled": false, "reason": "no_owner_verified" }
+    ], "etag": "\"p-00000001\"" }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "contract": "deep-analysis-job@1.1.0",
+  "name": "deep-analysis-job",
+  "notes": "SEAM-6 (BC-10 -> HB relay -> CL-8 -> HB relay -> BC-10). Start: cell outbox `deep_analysis_job` -> `POST <HUB>/wp-json/bizcity/v1/zalo-hub/deep-analysis` (Bearer cell secret; wire body has no `event`) -> Hub resolves the site by key_id and relays to `POST {site}/wp-json/bizcity-channel/v1/zalo-bridge/deep-analysis` (callback token); the site answers 202 at once and runs TwinBrain MPR in a background job. job_id = da_ + sha256(key|account|trace|call index)[0:24], so a retried turn re-derives it and the outbox dedupes on `idempotency_key`. Result: site -> Hub -> cell `POST /wp/deep-analysis/result` (Bearer cell secret + X-BizCity-Key-Id); the cell sends the SAME answer_md the site shows on TwinChat / Twin GPT to the 1-1 chat of the number's owner UID (D-TAA-4), idempotent on job_id; ok:false => one apology line. user_hash in the result must equal the bundle principal or the cell answers 409 owner_changed.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/deep-analysis",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "7", "Content-Type": "application/json" },
+    "body": {
+      "contract": "deep-analysis-job@1.1.0",
+      "idempotency_key": "da:7:100001:da_3f2a9c1e0b7d6a5c4e3f2a1b",
+      "job_id": "da_3f2a9c1e0b7d6a5c4e3f2a1b",
+      "trace_id": "01JTAAZALO0000000000000001",
+      "started_on": "zalo_personal",
+      "account_id": "100001",
+      "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
+      "vertical": "woo_bizops",
+      "question": "Vì sao doanh số tháng 9 giảm so với tháng 8, nên làm gì trong tháng 10?",
+      "sent_at": "2026-10-01T09:00:00Z"
+    }
+  },
+  "response": { "status": 202, "body": { "ok": true, "job_id": "da_3f2a9c1e0b7d6a5c4e3f2a1b" } },
+  "result_request": {
+    "method": "POST",
+    "path": "/wp/deep-analysis/result",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "7", "Content-Type": "application/json" },
+    "body": {
+      "account_id": "100001",
+      "job_id": "da_3f2a9c1e0b7d6a5c4e3f2a1b",
+      "ok": true,
+      "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
+      "answer_md": "Doanh số tháng 9 giảm 12% chủ yếu do đơn hộp 1kg hết hàng từ 18/9. Tháng 10: nhập lại hộp 1kg trước ngày 5 và nhắn lại 20 khách quen.",
+      "citations": [ { "title": "Doanh số theo ngày (Woo)", "url": "https://shop.example/wp-admin/admin.php?page=wc-reports" } ],
+      "timeline_url": "https://shop.example/twin/deep/da_3f2a9c1e0b7d6a5c4e3f2a1b"
+    }
+  },
+  "result_response": { "status": 200, "body": { "ok": true, "job_id": "da_3f2a9c1e0b7d6a5c4e3f2a1b", "delivered": true, "parts": 1 } },
+  "result_failed_request": {
+    "method": "POST",
+    "path": "/wp/deep-analysis/result",
+    "body": { "account_id": "100001", "job_id": "da_000000000000000000000000", "ok": false, "answer_md": "" }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "contract": "bizcity-mcp-tool@1.0.0",
+  "name": "confirm.flow",
+  "notes": "Q88-1 'xem trước -> cam kết'. Generic wrapper in BizCity_MCP_Tool_Registry::call() for every tool whose _meta.bizcity.confirm = always: without confirm_token the handler's preview() runs and NOTHING is written; the result is a SUCCESS envelope with data.status = needs_confirmation, a human preview and a one-time confirm_token (BizCity_MCP_Action_Confirmation::issue with args_hash = sha256 of the canonical JSON of the arguments WITHOUT confirm_token, keys sorted; TTL 900 s; bound to client_id + user_id + tool name). Calling again with the SAME arguments + confirm_token consumes it and runs the write. The cell keeps NO state: the token only lives in the tool result inside the conversation; a persona rule makes the agent read the preview back and call again only after the user agrees. ChatGPT/Claude get the same behaviour.",
+  "preview_call": {
+    "params": { "name": "order.create", "arguments": { "contact_ref": "crm:731", "items": [ { "product_id": 42, "qty": 2 } ], "hold_minutes": 30 } },
+    "result": {
+      "isError": false,
+      "structuredContent": {
+        "success": true,
+        "data": {
+          "as_of": "2026-10-01T10:20:00Z",
+          "status": "needs_confirmation",
+          "preview": {
+            "summary": "Tạo đơn nháp cho Lê Văn Hùng: 2 × Áo A (225.000đ) = 450.000đ, giữ hàng 30 phút.",
+            "lines": [ { "product_id": 42, "name": "Áo A", "qty": 2, "unit_price": 225000, "line_total": 450000 } ],
+            "total": 450000,
+            "currency": "VND",
+            "hold_minutes": 30
+          },
+          "confirm_token": "mcp_confirm_EXAMPLE",
+          "expires_at": "2026-10-01T10:35:00Z"
+        }
+      }
+    }
+  },
+  "commit_call": {
+    "params": { "name": "order.create", "arguments": { "contact_ref": "crm:731", "items": [ { "product_id": 42, "qty": 2 } ], "hold_minutes": 30, "confirm_token": "mcp_confirm_EXAMPLE" } },
+    "result": {
+      "isError": false,
+      "structuredContent": {
+        "success": true,
+        "data": { "as_of": "2026-10-01T10:21:10Z", "status": "done", "order_id": 5123, "reserved": [ { "product_id": 42, "qty": 2 } ], "hold_expires_at": "2026-10-01T10:51:10Z", "total": 450000, "currency": "VND" }
+      }
+    }
+  },
+  "refusals": [
+    { "id": "args_changed", "when": "confirm_token issued for other arguments (e.g. qty 3)", "code": "MCP_CONFIRM_ARGS_CHANGED" },
+    { "id": "used", "when": "same confirm_token presented twice", "code": "MCP_CONFIRM_INVALID" },
+    { "id": "expired", "when": "after 900 s", "code": "MCP_CONFIRM_INVALID" },
+    { "id": "other_user", "when": "token issued to another user/client", "code": "MCP_CONFIRM_INVALID" }
+  ],
+  "args_hash": {
+    "algorithm": "sha256",
+    "input": "JSON of the arguments object without confirm_token, object keys sorted recursively, no whitespace",
+    "example_input": "{\"contact_ref\":\"crm:731\",\"hold_minutes\":30,\"items\":[{\"product_id\":42,\"qty\":2}]}"
+  },
+  "never_tools": ["crm.customer.update", "staff.notify", "inventory.release"],
+  "always_tools": ["order.create", "inventory.reserve", "staff.assign", "booking.create", "booking.cancel", "automation.run"]
+}

@@ -1,0 +1,26 @@
+{
+  "contract": "bizcity-usage-read/1.0",
+  "name": "usage-budget",
+  "notes": "C85-4 `GET .../usage/budget` - budget state + the capability set currently pushed to the cell (mirrors C85-1) + `used_today` from the rollup. `snapshot.cells[].cell` is a LABEL, never the cell_id/URL (R-B2B2C §1.1: B2 never sees the data plane).",
+  "request": {
+    "method": "GET",
+    "path": "/zalo-hub/usage/budget",
+    "headers": { "Authorization": "Bearer <1api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-usage-read/1.0",
+      "plan": "pro",
+      "tier": "paid",
+      "budget": { "state": "low", "remaining_usd": 0.74, "cap_usd": 5.0, "period": "day", "resets_at": "2026-10-01T17:00:00Z" },
+      "capabilities": {
+        "create_image": { "allowed": true, "per_day": 20, "used_today": 17, "per_thread_day": 3 },
+        "stt": { "allowed": true, "per_day": 3600, "used_today": 312.5 },
+        "web_search": { "allowed": true, "per_day": 200, "used_today": 37 }
+      },
+      "currency": { "code": "USD", "display": "VND", "rate": 25400 },
+      "snapshot": { "pushed_at": "2026-09-30T07:00:00Z", "cells": [ { "cell": "cell-1", "applied": true } ] }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "contract": "projection-pack@1.1.0",
+  "name": "packs.business.pages",
+  "notes": "SEAM-2 wave 2 (CL-2 exporters -> HB-1 -> BC-3/BC-4). One page per owner business kind, exactly as the site serves `GET zalo-bridge/packs/{kind}?account_id` and the Hub relays it. Every item must survive the cell cleaner unchanged (`cleanPackItems`), so these rows are the canonical shapes: `sales` rows carry `row` = period|top_product (period: grain day YYYY-MM-DD for 90 days + grain month YYYY-MM for 12 months); `orders` last 50, customer label already masked; `customers` top 200, phone masked to the last 3 digits (`…678`), no email/address; `stock` only low/out products; `astro_self` one row = the principal's own is_self profile. Exporters run as owner_user_id, read-only, no LLM/embedding (projection-pack@1 §6).",
+  "pages": {
+    "sales": {
+      "contract": "projection-pack@1.1.0", "kind": "sales", "version": "v-5a1e5000", "as_of": "2026-10-01T08:59:00Z", "full": true, "next_cursor": null,
+      "items": [
+        { "row": "period", "grain": "day", "date": "2026-09-30", "order_count": 2, "paid_count": 1, "gross": 200000, "net": 150000, "refunds": 50000, "aov": 150000, "currency": "VND" },
+        { "row": "period", "grain": "month", "date": "2026-09", "order_count": 40, "paid_count": 38, "gross": 4000000, "net": 3900000, "refunds": 100000, "aov": 102632, "currency": "VND" },
+        { "row": "top_product", "product_id": 7, "name": "Hộp 500g", "qty": 30, "gross": 3600000, "currency": "VND" }
+      ]
+    },
+    "orders": {
+      "contract": "projection-pack@1.1.0", "kind": "orders", "version": "v-0bde0000", "as_of": "2026-10-01T08:59:00Z", "full": true, "next_cursor": null,
+      "items": [
+        { "order_ref": "1001", "date": "2026-09-30T10:00:00Z", "total": 120000, "currency": "VND", "status": "processing", "customer_label_masked": "Chị Lan …678", "items_count": 1 }
+      ]
+    },
+    "customers": {
+      "contract": "projection-pack@1.1.0", "kind": "customers", "version": "v-c0570000", "as_of": "2026-10-01T08:59:00Z", "full": true, "next_cursor": null,
+      "items": [
+        { "contact_ref": "crm:512", "name": "Nguyễn Thị Lan", "phone_masked": "…678", "orders": 5, "total_spent": 900000, "last_order_at": "2026-09-30T10:00:00Z", "crm_stage": "khách quen", "last_contact_at": "2026-09-30T11:00:00Z" }
+      ]
+    },
+    "stock": {
+      "contract": "projection-pack@1.1.0", "kind": "stock", "version": "v-5f0c0000", "as_of": "2026-10-01T08:59:00Z", "full": true, "next_cursor": null,
+      "items": [
+        { "product_id": 7, "name": "Hộp 500g", "stock_qty": 3, "status": "low" },
+        { "product_id": 8, "name": "Hộp 1kg", "stock_qty": 0, "status": "out" }
+      ]
+    },
+    "astro_self": {
+      "contract": "projection-pack@1.1.0", "kind": "astro_self", "version": "v-a5700000", "as_of": "2026-10-01T08:59:00Z", "full": true, "next_cursor": null,
+      "items": [
+        { "profile_ref": "bccm:31", "natal_summary": "Mặt Trời Sư Tử, Mặt Trăng Song Ngư, cung Mọc Xử Nữ.", "periods": [ { "from": "2026-09-01", "to": "2026-10-15", "highlights": "Tài chính thuận, hợp ký kết." } ] }
+      ]
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { getDb, nowIso } from "../../db/index.js";
 import { upsertSql } from "../../db/sql.js";
 import { brainLogger } from "../log.js";
 import type { SnapshotDenyReason, TenantSnapshot } from "./schema.js";
-import { resetSpend, spentSince } from "./spend-counter.js";
+import { hydrateSpend, resetSpend } from "./spend-counter.js";
 
 const log = brainLogger("entitlement");
 
@@ -122,7 +122,10 @@ export function denyReasonOf(snapshot: TenantSnapshot | null, nowMs: number, spe
  */
 export async function evaluate(tenantId: number, now = Date.now()): Promise<EvaluateResult> {
   const snapshot = await getSnapshot(tenantId, now);
-  const reason = denyReasonOf(snapshot, now, snapshot ? spentSince(tenantId, snapshot.updated_at) : 0);
+  // PHASE-0.85 §Z3: nạp chi tiêu bền TRƯỚC khi tính - `evaluate()` chạy đầu mỗi lượt nên cache RAM
+  // đã ấm sẵn cho `spentSince()` đồng bộ ở tenant-tool-policy.ts sau đó (đúng nếp `peekSnapshot`).
+  const spent = snapshot ? await hydrateSpend(tenantId, snapshot.updated_at) : 0;
+  const reason = denyReasonOf(snapshot, now, spent);
   if (reason) return snapshot ? { ok: false, reason, snapshot } : { ok: false, reason };
   return { ok: true, snapshot: snapshot! };
 }

@@ -1,0 +1,22 @@
+{
+  "contract": "bizcity-mcp-tool@1.0.0",
+  "name": "inventory.reserve",
+  "notes": "Q88-2. No reservation table: a hold is a WooCommerce `pending` order plus Woo's own ReserveStock (Automattic\\WooCommerce\\Checkout\\Helpers\\ReserveStock, table wc_reserved_stock, expiry column; Woo's cron cancels unpaid pending orders after woocommerce_hold_stock_minutes). inventory.reserve = order.create with the same arguments (contact optional: a hold for a walk-in uses a guest order). inventory.release releases + cancels that draft order. inventory.check returns available = stock - reserved. If the Woo class is missing the tool answers isError MCP_INVENTORY_RESERVE_UNAVAILABLE (never a silent success). hold_minutes is clamped to [5, woocommerce_hold_stock_minutes or 60].",
+  "reserve": {
+    "params": { "name": "inventory.reserve", "arguments": { "items": [ { "product_id": 42, "qty": 2 } ], "hold_minutes": 30, "note": "giữ cho chị Lan", "confirm_token": "mcp_confirm_EXAMPLE" } },
+    "data": { "as_of": "2026-10-01T10:21:10Z", "status": "done", "order_id": 5124, "reserved": [ { "product_id": 42, "qty": 2 } ], "hold_expires_at": "2026-10-01T10:51:10Z" }
+  },
+  "release": {
+    "params": { "name": "inventory.release", "arguments": { "order_id": 5124 } },
+    "data": { "as_of": "2026-10-01T10:30:00Z", "status": "done", "order_id": 5124, "released": [ { "product_id": 42, "qty": 2 } ], "order_status": "cancelled" }
+  },
+  "check": {
+    "params": { "name": "inventory.check", "arguments": { "product_ids": [42] } },
+    "data": { "as_of": "2026-10-01T10:22:00Z", "items": [ { "product_id": 42, "name": "Áo A", "stock": 10, "reserved": 2, "available": 8, "stock_status": "instock" } ], "low_stock": [], "out_of_stock": [] }
+  },
+  "refusals": [
+    { "id": "unavailable", "when": "ReserveStock class missing or WooCommerce inactive", "code": "MCP_INVENTORY_RESERVE_UNAVAILABLE" },
+    { "id": "not_enough", "when": "available < qty", "code": "MCP_INVENTORY_NOT_ENOUGH" },
+    { "id": "release_not_draft", "when": "order is not a pending order created by order.create/inventory.reserve", "code": "MCP_SCOPE_DENIED" }
+  ]
+}

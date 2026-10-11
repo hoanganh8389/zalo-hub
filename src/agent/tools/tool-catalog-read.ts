@@ -2,6 +2,7 @@ import { isSidecarConfigured } from "../../config/runtime-vision-settings.js";
 import { createGetDatetimeTool } from "./get-datetime-tool.js";
 import { createGetGroupInfoTool } from "./get-group-info-tool.js";
 import { createListThreadsTool } from "./list-threads-tool.js";
+import { createProductLookupTool } from "./product-lookup-tool.js";
 import { createReadImageTool } from "./read-image-tool.js";
 import { createReadThreadTool } from "./read-thread-tool.js";
 import { createSearchArxivTool } from "./search-arxiv-tool.js";
@@ -37,7 +38,7 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     description: "Tìm thông tin mới trên web theo chuỗi nguồn, DuckDuckGo luôn đứng cuối",
     group: "read",
     hasSettings: true,
-    build: () => createWebSearchTool(),
+    build: (ctx) => createWebSearchTool(ctx),
   },
   {
     key: "web_fetch",
@@ -63,7 +64,17 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     build: (ctx) => createReadImageTool(ctx),
   },
   {
+    // PHASE-0.88 L2-6: giá/còn hàng từ gói `catalog` tại cell (audience base) - mọi vai, chỉ khi số có bản catalog; không gọi Hub
+    key: "product_lookup",
+    label: "Tra giá sản phẩm",
+    description: "Tra giá, tình trạng còn hàng và link sản phẩm trong danh mục của shop",
+    group: "read",
+    turnAvailable: (t) => t.catalog === true,
+    build: (ctx) => createProductLookupTool(ctx),
+  },
+  {
     key: "get_group_info",
+    platform: "zalo",
     label: "Thông tin nhóm",
     description: "Xem tên nhóm, số thành viên, danh sách thành viên của nhóm hiện tại",
     group: "read",
@@ -71,6 +82,8 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "list_threads",
+    ownerGate: "owner_dm",
+    platform: "zalo",
     label: "Danh sách cuộc trò chuyện",
     description: "Liệt kê các nhóm/chat riêng bot đang tham gia - chỉ chủ tài khoản dùng được, chỉ trong chat riêng",
     group: "read",
@@ -81,6 +94,8 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "read_thread",
+    ownerGate: "owner_dm",
+    platform: "zalo",
     label: "Đọc nội dung nhóm khác",
     description: "Đọc tóm tắt + tin gần đây của một nhóm/chat khác - chỉ chủ tài khoản dùng được, chỉ trong chat riêng",
     group: "read",
@@ -92,42 +107,42 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     label: "Tìm arXiv",
     description: "Tìm bài báo preprint/khoa học trên arXiv (vật lý, ML, toán, khoa học máy tính...)",
     group: "read",
-    build: () => createSearchArxivTool(),
+    build: (ctx) => createSearchArxivTool(ctx),
   },
   {
     key: "search_scholar",
     label: "Tìm nghiên cứu học thuật",
     description: "Tìm bài báo có peer-review qua Semantic Scholar / Crossref / PubMed (tự chuyển nguồn)",
     group: "read",
-    build: () => createSearchScholarTool(),
+    build: (ctx) => createSearchScholarTool(ctx),
   },
   {
     key: "search_github",
     label: "Tìm GitHub",
     description: "Tìm repository/issue trên GitHub - mã nguồn, thư viện, dự án tham khảo",
     group: "read",
-    build: () => createSearchGithubTool(),
+    build: (ctx) => createSearchGithubTool(ctx),
   },
   {
     key: "search_stackexchange",
     label: "Tìm StackExchange",
     description: "Tìm câu hỏi/lời giải trên Stack Overflow / StackExchange khi gặp lỗi cụ thể",
     group: "read",
-    build: () => createSearchStackExchangeTool(),
+    build: (ctx) => createSearchStackExchangeTool(ctx),
   },
   {
     key: "search_hackernews",
     label: "Tìm Hacker News",
     description: "Tìm thảo luận công nghệ trên Hacker News",
     group: "read",
-    build: () => createSearchHackerNewsTool(),
+    build: (ctx) => createSearchHackerNewsTool(ctx),
   },
   {
     key: "search_wikipedia",
     label: "Tra Wikipedia",
     description: "Tra cứu bài viết Wikipedia, ưu tiên tiếng Việt",
     group: "read",
-    build: () => createSearchWikipediaTool(),
+    build: (ctx) => createSearchWikipediaTool(ctx),
   },
   {
     key: "scrape_social_data",
@@ -138,7 +153,7 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     // khi agent đó có token + ít nhất 1 actor - scope không truyền (trang Tools
     // hỏi hạ tầng chung) thì coi là "được" để dòng tool vẫn hiện, badge thật do
     // client tự tính theo agent của account đang chọn.
-    available: (scope) => (scope ? agentCoApify(scope.agent) : true),
+    available: (scope) => (scope ? agentCoApify({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
     unavailableHint: "Cấu hình Apify token + Actor ID cho agent này ở trang Agents",
     build: (ctx) => createScrapeSocialTool(ctx),
   },

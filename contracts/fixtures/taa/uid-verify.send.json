@@ -1,0 +1,41 @@
+{
+  "contract": "uid-verify@1.0.0",
+  "name": "uid-verify.send",
+  "notes": "D-TAA-6 (2026-10-01) — CL-14 site → HB-2 Hub → BC-11 cell. Bot Studio asks the number to send ONE 1-1 Zalo message with a one-time link to the owner's or a staff member's UID. Hub: same site-key gate as packs/invalidate; `link` must be https and its host must equal the number's site host (else 400 link_host_mismatch); 5 per number per 10 min (429 rate_limited). Cell: `uid` must be the bundle's policy.owner_uid (role owner) or one of owner_agent.staff[].uid (role staff), else 403 uid_not_principal; number not running ⇒ 409 account_not_ready; `expires_at` must be in the future and ≤ 20 min ahead, else 400; fixed text (no LLM); the link is a bearer secret — never logged; same idempotency_key ⇒ sent once. No return path: the person opens the link on the site while logged in; the next bundle carries principal.uid_verified_at / staff[].uid_verified_at.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/uid-verify",
+    "headers": { "Authorization": "Bearer <site 1API key>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "uid-verify@1.0.0",
+      "account_id": "100001",
+      "uid": "2222222222222222222",
+      "role": "staff",
+      "user_hash": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11",
+      "link": "https://shop.test/?bizcity_uid_verify=0123456789abcdef0123456789abcdef0123456789abcdef",
+      "expires_at": "2026-10-01T09:15:00Z",
+      "idempotency_key": "uv:0f1e2d3c4b5a6978"
+    }
+  },
+  "cell_request": {
+    "method": "POST",
+    "path": "/wp/uid-verify/send",
+    "body": "same as request.body"
+  },
+  "cell_message_text": "Xác minh Zalo cho tài khoản website: mở link này trong 15 phút khi đang đăng nhập đúng tài khoản của bạn: <link>. Nếu bạn không yêu cầu, hãy bỏ qua tin này.",
+  "response": { "status": 200, "body": { "ok": true, "sent": true } },
+  "response_duplicate": { "status": 200, "body": { "ok": true, "sent": true, "duplicate": true } },
+  "response_uid_not_principal": { "status": 403, "body": { "ok": false, "code": "uid_not_principal" } },
+  "response_account_not_ready": { "status": 409, "body": { "ok": false, "code": "account_not_ready" } },
+  "response_link_host_mismatch": { "status": 400, "body": { "ok": false, "code": "link_host_mismatch" } },
+  "response_rate_limited": { "status": 429, "body": { "ok": false, "code": "rate_limited" } },
+  "site_landing": {
+    "path": "/?bizcity_uid_verify=<48 hex>",
+    "rules": [
+      "not logged in ⇒ wp-login, then back to the same URL",
+      "logged in as another user ⇒ refused, token NOT consumed",
+      "matching user and the UID still on the number ⇒ owner: policy.owner_uid_verified {uid, at}; staff: staff_principals[].verified_at; token deleted (single use); bundle re-pushed",
+      "expired / used ⇒ refused"
+    ]
+  }
+}

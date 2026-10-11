@@ -6,7 +6,7 @@ import mammoth from "mammoth";
 // `export * from "pdfjs-dist"` nên lấy type qua đường gốc vẫn đúng, không kéo
 // runtime code (import type bị xoá lúc biên dịch).
 import type { PDFPageProxy } from "pdfjs-dist";
-import { describeImage } from "../agent/vision-sidecar.js";
+import { describeImage, type VisionIdentity } from "../agent/vision-sidecar.js";
 import { createLogger } from "../shared/logger.js";
 import { withTempFile } from "../shared/temp-file-store.js";
 
@@ -75,12 +75,23 @@ export type PageImageDescription =
 export async function describePageImageIfAny(
   page: PDFPageProxy,
   pageNum: number,
+  identity?: VisionIdentity,
+  /**
+   * PHASE-0.85 §Z4.7b (S85-A6): gói của tenant có cho `read_image` không (đã
+   * kiểm MỘT LẦN cho cả file ở `readBatchDocuments`, không kiểm lại mỗi
+   * trang). `false` ⇒ KHÔNG render/gọi sidecar (tốn tiền provider mà
+   * không ai trả) - trả về cùng hình dạng "có ảnh nhưng chưa mô tả được"
+   * như ca sidecar lỗi/chưa cấu hình, không lộ lý do thật (gói/hạn mức) ra
+   * nội dung tài liệu.
+   */
+  allowed = true,
 ): Promise<PageImageDescription> {
   try {
     const { OPS } = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const imageOps = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageXObjectRepeat]);
     const opList = await page.getOperatorList();
     if (!opList.fnArray.some((fn) => imageOps.has(fn))) return { hasImage: false };
+    if (!allowed) return { hasImage: true, description: null };
 
     const { createCanvas } = await import("@napi-rs/canvas");
     const viewport = page.getViewport({ scale: PDF_RENDER_SCALE });
@@ -98,7 +109,7 @@ export async function describePageImageIfAny(
     const png = canvas.toBuffer("image/png");
 
     const cacheKey = `pdf-page:${crypto.createHash("sha256").update(png).digest("hex")}`;
-    const description = await describeImage({ base64: png.toString("base64"), mediaType: "image/png", cacheKey });
+    const description = await describeImage({ base64: png.toString("base64"), mediaType: "image/png", cacheKey }, undefined, identity);
     return { hasImage: true, description };
   } catch (err) {
     log.debug({ pageNum, err }, "Không mô tả được ảnh trang PDF - bỏ qua");
@@ -156,6 +167,9 @@ function ghepDongTuTextItems(items: Awaited<ReturnType<PDFPageProxy["getTextCont
 export async function extractPdfText(
   data: Buffer,
   describePageImage: PageImageDescriber = describePageImageIfAny,
+  identity?: VisionIdentity,
+  /** Xem ghi chú `allowed` ở `describePageImageIfAny` - mặc định `true` (chủ cell / không truyền = hành vi cũ) */
+  imageDescribeAllowed = true,
 ): Promise<string> {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   // Thiếu `standardFontDataUrl` (font chuẩn không nhúng trong PDF) chỉ sinh 1
@@ -197,7 +211,7 @@ export async function extractPdfText(
         chunk.map(async (pageNum): Promise<[number, PageImageDescription]> => {
           const page = await doc.getPage(pageNum);
           try {
-            return [pageNum, await describePageImage(page, pageNum)];
+            return [pageNum, await describePageImage(page, pageNum, identity, imageDescribeAllowed)];
           } finally {
             page.cleanup();
           }
@@ -282,10 +296,15 @@ export function isSupportedDocumentExtension(ext: string): ext is SupportedDocum
 }
 
 /** Dispatch theo đuôi file - throw nếu đuôi lạ hoặc file hỏng, caller (media-store.ts) quyết định câu thông báo */
-export async function extractDocumentText(data: Buffer, ext: string): Promise<string> {
+export async function extractDocumentText(
+  data: Buffer,
+  ext: string,
+  identity?: VisionIdentity,
+  imageDescribeAllowed = true,
+): Promise<string> {
   switch (ext) {
     case "pdf":
-      return extractPdfText(data);
+      return extractPdfText(data, undefined, identity, imageDescribeAllowed);
     case "docx":
       return extractDocxText(data);
     case "xlsx":

@@ -1,0 +1,32 @@
+{
+  "contract": "twin-agent-turn-complete@1.1.0",
+  "name": "turn-complete.staff",
+  "notes": "Wave 2 W2-5/W2-10 (doc 50 §5.5). `role: staff` + that person's `user_hash` ⇒ the site writes the twin record under the staff member's user_id (resolved from the hash among the number's principals). Unknown hash ⇒ the record is kept without a user (never under the owner).",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/turn-complete",
+    "body": {
+      "event": "twin_agent_turn_complete",
+      "contract": "twin-agent-turn-complete@1.1.0",
+      "idempotency_key": "taa:7:zalo_personal:01JTAA0000000000000000TRN7",
+      "trace_id": "01JTAA0000000000000000TRN7",
+      "surface": "zalo_personal",
+      "account_id": "100001",
+      "wp_user_id": 0,
+      "role": "staff",
+      "user_hash": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11",
+      "modes": ["notebook", "astro_self"],
+      "blocks": ["base", "owner_agent"],
+      "answer_md": "Dạ, mình đã lưu báo giá vào sổ ghi chú ngày 01/10 của chị Lan.",
+      "finish_reason": "stop",
+      "model": "openai/gpt-4o-mini",
+      "tokens": { "prompt": 900, "completion": 30 },
+      "tools": [],
+      "packs_read": [],
+      "captured": 1,
+      "spans": { "t_recv": 0, "t_done": 2100 },
+      "events": []
+    }
+  },
+  "response": { "status": 200, "body": { "ok": true, "duplicate": false, "stored": 1 } }
+}

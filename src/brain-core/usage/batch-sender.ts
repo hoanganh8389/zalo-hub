@@ -1,16 +1,19 @@
 import { env } from "../../config/env.js";
 import { markOutboxFailed, markOutboxSent, NON_RETRYABLE_ATTEMPTS, type OutboxRow } from "../../hub-sink/outbox-store.js";
-import { PROVIDER_PLANE_CONTRACT } from "../entitlement/schema.js";
+import { PROVIDER_PLANE_CONTRACT, PROVIDER_PLANE_CONTRACT_V11 } from "../entitlement/schema.js";
 import { brainLogger } from "../log.js";
 import type { LlmUsageEvent } from "./usage-event.js";
+import type { ToolUsageEvent } from "./tool-usage.js";
 
 const log = brainLogger("usage-batch");
 
 /**
- * A3.4 (C-3) - gom event `llm_usage` của outbox thành lô ≤ 200 và POST `<HUB>/zalo-hub/usage` (Bearer cell secret).
- * Outbox vẫn là nơi giữ bền (ghi trước, gửi sau): lô 5xx/mạng/429 ⇒ mọi dòng giữ `pending` + backoff; event bị Hub
- * liệt kê trong `rejected` ⇒ dòng đó `dead` + log; `accepted`/`duplicate` ⇒ `sent`. Route chưa có (404) cũng thử lại
- * tới khi hết tuổi outbox - Hub B1 deploy sau cell không làm mất usage.
+ * A3.4 (C-3) + PHASE-0.85 §Z4.3 (C85-2) - gom event `llm_usage`/`tool_usage` của outbox thành lô ≤ 200
+ * và POST `<HUB>/zalo-hub/usage` (Bearer cell secret), TRỘN CẢ HAI LOẠI trong cùng lô (đúng C85-2: "Lô
+ * có thể trộn llm_usage và tool_usage"). Outbox vẫn là nơi giữ bền (ghi trước, gửi sau): lô 5xx/mạng/429
+ * ⇒ mọi dòng giữ `pending` + backoff; event bị Hub liệt kê trong `rejected` ⇒ dòng đó `dead` + log;
+ * `accepted`/`duplicate` ⇒ `sent`. Route chưa có (404) cũng thử lại tới khi hết tuổi outbox - Hub B1
+ * deploy sau cell không làm mất usage.
  */
 
 export const USAGE_BATCH_MAX = 200;
@@ -18,11 +21,14 @@ const TIMEOUT_MS = 15_000;
 
 type Deps = { fetch?: typeof fetch; baseUrl?: string; cellSecret?: string };
 
+type UsageEvent = LlmUsageEvent | ToolUsageEvent;
+
 export function usageUrl(baseUrl = env.HUB_BASE_URL): string {
   return `${baseUrl.replace(/\/+$/, "")}/zalo-hub/usage`;
 }
 
-function toWire(e: LlmUsageEvent): Omit<LlmUsageEvent, "event"> {
+/** `event` là discriminator NỘI BỘ của outbox - `llm_usage` không có `type` trên wire (C-3), `tool_usage` giữ `type` (C85-2) */
+function toWire(e: UsageEvent): Record<string, unknown> {
   const { event: _e, ...rest } = e;
   return rest;
 }
@@ -43,11 +49,13 @@ export async function sendUsageRows(rows: OutboxRow[], deps: Deps = {}): Promise
 async function sendOneBatch(rows: OutboxRow[], deps: Deps): Promise<number> {
   if (rows.length === 0) return 0;
   const byRequest = new Map<string, OutboxRow>();
-  for (const r of rows) byRequest.set((r.payload as unknown as LlmUsageEvent).request_id, r);
+  for (const r of rows) byRequest.set((r.payload as unknown as UsageEvent).request_id, r);
+  // Lô có tool_usage (§Z4.3, C85-2) ⇒ khai đúng 1.1; lô chỉ llm_usage (C-3) giữ nguyên 1.0 như trước.
+  const hasToolUsage = rows.some((r) => r.event === "tool_usage");
   const body = {
-    contract: PROVIDER_PLANE_CONTRACT,
+    contract: hasToolUsage ? PROVIDER_PLANE_CONTRACT_V11 : PROVIDER_PLANE_CONTRACT,
     cell_id: env.CELL_ID,
-    events: rows.map((r) => toWire(r.payload as unknown as LlmUsageEvent)),
+    events: rows.map((r) => toWire(r.payload as unknown as UsageEvent)),
   };
   let res: Response;
   try {

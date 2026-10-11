@@ -42,6 +42,32 @@ export function s81Dir(): string {
 /** The s81 folder mixes several contracts (provider-plane, guru-context 1.2, bridge 1.1) - its manifest carries a fixed label. */
 export const S81_MANIFEST_CONTRACT = "phase-0.81/s81";
 
+/** PHASE-0.85 (01-CONTRACTS §Z0): fixtures of the C85-1…C85-7 contracts, shared by cell, Hub and site tests (own CHECKSUMS.json). */
+export function s85Dir(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "s85");
+}
+
+/** The s85 folder mixes several contracts (provider-plane 1.1, usage-read, bridge 1.2, alerts, crm-ai-usage) - fixed label like s81. */
+export const S85_MANIFEST_CONTRACT = "phase-0.85/s85";
+
+// @axis twin-agent-axis@1 seam SEAM-1..7
+/** PHASE-0.87 (BC-0 / CL-0): fixtures of the Twin Agent Axis contracts, shared by cell, Hub and site tests (own CHECKSUMS.json). */
+export function taaDir(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "taa");
+}
+
+/** The taa folder mixes the axis contracts (twin-agent-turn, projection-pack, owner-agent-block, owner-capture) - fixed label. */
+export const TAA_MANIFEST_CONTRACT = "phase-0.87/taa";
+
+// @mcp bizcity-mcp-standard@1 cell-client
+/** PHASE-0.88 (40-CONTRACTS-AND-FIXTURES): fixtures of the one MCP standard (bridge, confirm, inventory, resources), shared by cell, Hub and site tests (own CHECKSUMS.json). */
+export function mcpDir(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "mcp");
+}
+
+/** The mcp folder mixes bizcity-mcp-bridge@1, bizcity-mcp-tool@1 and bizcity-resource-uri@1 - its manifest carries the bridge label. */
+export const MCP_MANIFEST_CONTRACT = "bizcity-mcp-bridge@1.0.0";
+
 export function sha256Normalized(bytes: Buffer | string): string {
   const text = (typeof bytes === "string" ? bytes : bytes.toString("utf8")).replace(/\r\n/g, "\n");
   return createHash("sha256").update(text, "utf8").digest("hex");
@@ -71,6 +97,9 @@ export function computeChecksums(dir = fixturesDir()): ChecksumManifest {
     }
   }
   if (path.resolve(dir) === s81Dir()) contract = S81_MANIFEST_CONTRACT;
+  if (path.resolve(dir) === s85Dir()) contract = S85_MANIFEST_CONTRACT;
+  if (path.resolve(dir) === taaDir()) contract = TAA_MANIFEST_CONTRACT;
+  if (path.resolve(dir) === mcpDir()) contract = MCP_MANIFEST_CONTRACT;
   return { contract: contract || "zalo-hub-bridge/1.0", algorithm: "sha256", normalization: "crlf-to-lf", files };
 }
 

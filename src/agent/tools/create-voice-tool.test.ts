@@ -87,7 +87,7 @@ const message: ParsedMessage = {
 
 function makeCtx(agent: AgentProfile): ToolContext {
   return {
-    api: {
+    port: { surface: "zalo_personal", zalo: {
       sendMessage: async (content: { msg: string; attachments?: string[] }) => {
         if (sendMessageError) throw sendMessageError;
         const attachment = content.attachments?.[0];
@@ -103,7 +103,7 @@ function makeCtx(agent: AgentProfile): ToolContext {
         }
         return {};
       },
-    } as never,
+    } as never },
     account: { id: "acc-v", disabledTools: [] } as never,
     agent,
     message,
@@ -113,6 +113,8 @@ function makeCtx(agent: AgentProfile): ToolContext {
 }
 
 const TTS_OK = { ttsBaseUrl: "https://router.test", ttsModel: "tts-1", ttsApiKey: "sk-tts" };
+/** PHASE-0.85 §Z1: `agentCoTts` nhận `ProviderScope`, không nhận `AgentProfile` trần - scope chủ cell (tenantId 0) cho test hành vi cũ. */
+const scope0 = (patch: Partial<AgentProfile> = {}) => ({ tenantId: 0, agent: fakeAgentProfile(patch) });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
@@ -120,18 +122,18 @@ const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
 
 describe("agentCoTts - gate", () => {
   it("openai-compatible: thiếu base URL/model/key -> false", () => {
-    assert.equal(agentCoTts(fakeAgentProfile({ ttsModel: "tts-1", ttsApiKey: "k" })), false);
-    assert.equal(agentCoTts(fakeAgentProfile(TTS_OK)), true);
+    assert.equal(agentCoTts(scope0({ ttsModel: "tts-1", ttsApiKey: "k" })), false);
+    assert.equal(agentCoTts(scope0(TTS_OK)), true);
   });
 
   it("elevenlabs: cần voice_id (KHÔNG cần base URL/model) - khác hẳn openai-compatible", () => {
     assert.equal(
-      agentCoTts(fakeAgentProfile({ ttsProvider: "elevenlabs", ttsApiKey: "el-key" })),
+      agentCoTts(scope0({ ttsProvider: "elevenlabs", ttsApiKey: "el-key" })),
       false,
       "chưa có voice_id thì chưa đủ",
     );
     assert.equal(
-      agentCoTts(fakeAgentProfile({ ttsProvider: "elevenlabs", ttsApiKey: "el-key", ttsVoice: "pNInz6obpgDQGcFmaJgB" })),
+      agentCoTts(scope0({ ttsProvider: "elevenlabs", ttsApiKey: "el-key", ttsVoice: "pNInz6obpgDQGcFmaJgB" })),
       true,
       "có voice_id + key là đủ, KHÔNG cần ttsBaseUrl/ttsModel",
     );
@@ -139,13 +141,13 @@ describe("agentCoTts - gate", () => {
 
   it("vbee: cần voiceCode + App-Id (KHÔNG cần base URL/model) - khác hẳn openai-compatible", () => {
     assert.equal(
-      agentCoTts(fakeAgentProfile({ ttsProvider: "vbee", ttsApiKey: "vbee-token", ttsVoice: "hn_female_ngochuyen_full_48k-fhg" })),
+      agentCoTts(scope0({ ttsProvider: "vbee", ttsApiKey: "vbee-token", ttsVoice: "hn_female_ngochuyen_full_48k-fhg" })),
       false,
       "thiếu App-Id thì chưa đủ dù có voiceCode + key",
     );
     assert.equal(
       agentCoTts(
-        fakeAgentProfile({
+        scope0({
           ttsProvider: "vbee",
           ttsApiKey: "vbee-token",
           ttsVoice: "hn_female_ngochuyen_full_48k-fhg",
@@ -159,13 +161,13 @@ describe("agentCoTts - gate", () => {
 
   it("google-ai-studio: cần model + key (KHÔNG cần voice, có default) - khác hẳn openai-compatible", () => {
     assert.equal(
-      agentCoTts(fakeAgentProfile({ ttsProvider: "google-ai-studio", ttsApiKey: "gai-key" })),
+      agentCoTts(scope0({ ttsProvider: "google-ai-studio", ttsApiKey: "gai-key" })),
       false,
       "thiếu model thì chưa đủ dù có key",
     );
     assert.equal(
       agentCoTts(
-        fakeAgentProfile({ ttsProvider: "google-ai-studio", ttsApiKey: "gai-key", ttsModel: "gemini-2.5-flash-preview-tts" }),
+        scope0({ ttsProvider: "google-ai-studio", ttsApiKey: "gai-key", ttsModel: "gemini-2.5-flash-preview-tts" }),
       ),
       true,
       "có model + key là đủ, KHÔNG cần ttsVoice/ttsBaseUrl",

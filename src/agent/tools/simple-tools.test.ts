@@ -95,7 +95,7 @@ const message = (over: Partial<ParsedMessage> = {}): ParsedMessage =>
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (tool: unknown, input: unknown): Promise<unknown> => (tool as any).execute(input, {});
-const ctx = (msg: ParsedMessage) => ({ api, account, message: msg }) as any;
+const ctx = (msg: ParsedMessage) => ({ port: { surface: "zalo_personal", zalo: api }, account, message: msg }) as any;
 
 describe("send_file", () => {
   it("file không có trong kho -> nhánh HỎNG có đánh dấu, KHÔNG gửi gì", async () => {

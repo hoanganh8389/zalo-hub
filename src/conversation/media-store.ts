@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pruneOldTraces } from "../agent/agent-trace-store.js";
-import type { AgentProfile } from "../config/agent-store.js";
 import { dataDir } from "../config/env.js";
 import { startDailyTask } from "../shared/daily-task-schedule.js";
 import { downloadAudio, type DownloadedAudio } from "../shared/download-audio.js";
@@ -12,7 +11,11 @@ import {
   extractDocumentText,
   isSupportedDocumentExtension,
 } from "../documents/extract-document-text.js";
-import { isSttConfigured, transcribeAudio } from "../voice/stt-client.js";
+import { transcribeAudio } from "../voice/stt-client.js";
+import { resolveStt, type ProviderScope } from "../brain-core/providers/registry.js";
+import { decideCapability } from "../brain-core/entitlement/capability.js";
+import { peekSnapshot } from "../brain-core/entitlement/store.js";
+import { meterTool } from "../brain-core/usage/tool-usage.js";
 import { extensionFromFileName } from "../zalo/zalo-message-parser.js";
 import { estimateImageTokens, readImageSize } from "../zalo/zalo-image-variant.js";
 import { pruneExpiredImageDescriptions } from "./image-description-store.js";
@@ -102,9 +105,17 @@ export function imagePathsOf(images: { localPath?: string }[]): string[] {
   return images.map((i) => i.localPath).filter((p): p is string => Boolean(p));
 }
 
-export type TranscribableMessage = { voiceUrl?: string; text: string };
+export type TranscribableMessage = { voiceUrl?: string; text: string; msgId?: string };
 export type AudioDownloader = (url: string) => Promise<DownloadedAudio | null>;
 export type Transcriber = typeof transcribeAudio;
+
+/**
+ * Danh tính để ghi `tool_usage` (PHASE-0.85 §Z4.7/S85-A6) - TUỲ CHỌN vì hàm này
+ * có 2 đường gọi: qua lượt (có turnId) và nền/fire-and-forget lúc nhận tin
+ * (không có lượt). Thiếu `identity` (test cũ, hoặc account rỗng) ⇒ bỏ qua ghi
+ * usage, không chặn đường phiên âm chính.
+ */
+export type TranscribeIdentity = { accountId: string; threadId?: string; turnId?: number };
 
 /**
  * Phiên âm tin nhắn THOẠI của cả batch, GHI ĐÈ `msg.text` bằng transcript (hoặc
@@ -119,30 +130,45 @@ export type Transcriber = typeof transcribeAudio;
  * `xuLyLuot`. Không throw bao giờ nên caller fire-and-forget/await tuỳ ý.
  *
  * `download`/`transcribe` tiêm được để test không chạm mạng thật.
+ *
+ * PHASE-0.85 §Z1.2: cấu hình STT đi qua registry nhà cung cấp
+ * (`brain-core/providers/registry.ts`) - tenant chỉ đọc cấu hình NỀN TẢNG,
+ * chủ cell giữ nguyên khoá theo agent như cũ (D-L12(a), R-PF-9).
+ *
+ * PHASE-0.85 §Z2 (S85-A3): cổng THẬT theo capability snapshot - tin thoại của
+ * tenant chỉ phiên âm khi `capabilities.stt.allowed` (đọc từ snapshot cache
+ * đồng bộ, `decideCapability` thuần). Không qua cổng (gói không có STT, chưa
+ * có snapshot, hết hạn, hết ngân sách) ⇒ đi ĐÚNG nhánh "chưa cấu hình" bên
+ * dưới - tin vẫn về CRM, không có "mã lý do STT" riêng cho người dùng cuối.
  */
 export async function transcribeBatchVoice(
-  agent: Pick<AgentProfile, "sttBaseUrl" | "sttModel" | "sttApiKey" | "sttEnabled">,
+  scope: ProviderScope,
   messages: TranscribableMessage[],
   download: AudioDownloader = downloadAudio,
   transcribe: Transcriber = transcribeAudio,
+  identity?: TranscribeIdentity,
 ): Promise<void> {
-  const cfg = { baseUrl: agent.sttBaseUrl, model: agent.sttModel, apiKey: agent.sttApiKey ?? "" };
-  const daCauHinh = isSttConfigured(cfg);
+  const capOk = scope.tenantId <= 0 || decideCapability(peekSnapshot(scope.tenantId), "stt", new Date()).ok;
+  const resolved = capOk ? resolveStt(scope) : ({ ok: false, reason: "provider_not_configured" } as const);
 
   for (const msg of messages) {
     if (!msg.voiceUrl) continue;
 
     // Nút gạt tắt: KHÔNG xoá cấu hình, chỉ tạm ngưng - vẫn phải BÁO chứ không
     // im lặng bỏ qua (cùng lý do "chưa cấu hình" bên dưới).
-    if (!agent.sttEnabled) {
+    if (!scope.agent.sttEnabled) {
       msg.text = "[Tin nhắn thoại - tính năng phiên âm (STT) đang TẮT cho agent này]";
       continue;
     }
 
-    if (!daCauHinh) {
-      msg.text = "[Tin nhắn thoại - chưa cấu hình Speech to Text cho agent này]";
+    if (!resolved.ok) {
+      msg.text =
+        scope.tenantId > 0
+          ? "[Tin nhắn thoại - chưa có dịch vụ phiên âm (STT) nền tảng cho tenant]"
+          : "[Tin nhắn thoại - chưa cấu hình Speech to Text cho agent này]";
       continue;
     }
+    const cfg = resolved.settings;
 
     try {
       const downloaded = await download(msg.voiceUrl);
@@ -150,7 +176,30 @@ export async function transcribeBatchVoice(
         msg.text = "[Tin nhắn thoại - không tải được file âm thanh]";
         continue;
       }
-      const transcript = (await transcribe(downloaded.data, downloaded.fileName, cfg)).trim();
+      const chayPhienAm = () => transcribe(downloaded.data, downloaded.fileName, cfg);
+      // PHASE-0.85 §Z4.7 (S85-A6): ghi tool_usage cho STT khi có danh tính (identity) -
+      // đường nền/fire-and-forget lúc nhận tin không luôn có turnId, dùng msgId làm
+      // callId (đúng ghi chú C85-2 "STT không có lượt"). Q85-2 chưa giải: chưa có cách
+      // đo thời lượng audio thật ở đây (downloadAudio không trả duration) nên units=0
+      // là placeholder - Hub billing STT tạm không dựa vào cột này.
+      const transcript = identity
+        ? (
+            await meterTool(
+              {
+                tenantId: scope.tenantId,
+                accountId: identity.accountId,
+                threadId: identity.threadId,
+                turnId: identity.turnId,
+                callId: msg.msgId || `stt-${Date.now()}`,
+                tool: "stt",
+                provider: "openai-compatible",
+                model: cfg.model,
+                unit: "second",
+              },
+              async () => ({ value: (await chayPhienAm()).trim(), units: 0, providerCostUsd: null }),
+            )
+          )
+        : (await chayPhienAm()).trim();
       msg.text = transcript || "[Tin nhắn thoại - không nghe rõ nội dung]";
       log.info({ chars: transcript.length }, "Đã phiên âm tin nhắn thoại");
     } catch (err) {
@@ -180,12 +229,27 @@ export type DocumentExtractor = typeof extractDocumentText;
  * `persistBatchImages`/`transcribeBatchVoice`): bọc try/catch quanh mỗi tin.
  *
  * `download`/`extract` tiêm được để test không chạm mạng/file thật.
+ *
+ * PHASE-0.85 §Z4.7b (S85-A6): đọc text của tài liệu KHÔNG qua cổng (không gọi
+ * nhà cung cấp, không tốn tiền) - vẫn luôn bật cho mọi tenant như trước. CHỈ
+ * nhánh PHỤ "trang ít chữ, có ảnh -> mô tả qua vision sidecar" bên trong PDF
+ * mới tốn tiền provider, nên CHỈ nhánh đó qua cổng `read_image` (capability
+ * snapshot, cùng `decideCapability` với Z2/STT) - tính MỘT LẦN cho cả file,
+ * không phải mỗi trang. Không qua cổng (gói không cho, hết ngân sách...) ⇒
+ * các trang ảnh của file đó rơi về đúng câu "chưa mô tả được" như sidecar lỗi,
+ * KHÔNG gọi provider nên không tốn tiền mà cũng không ai trả được.
  */
 export async function readBatchDocuments(
   messages: ReadableDocMessage[],
   download: DocumentDownloader = downloadDocument,
   extract: DocumentExtractor = extractDocumentText,
+  scope?: { tenantId: number },
+  identity?: { accountId: string; turnId?: number },
 ): Promise<void> {
+  const tenantId = scope?.tenantId ?? 0;
+  const capOk = tenantId <= 0 || decideCapability(peekSnapshot(tenantId), "read_image", new Date()).ok;
+  const visionIdentity = identity ? { tenantId, accountId: identity.accountId, turnId: identity.turnId } : undefined;
+
   for (const msg of messages) {
     if (!msg.documentUrl) continue;
     const ten = msg.documentFileName || "tài liệu";
@@ -202,7 +266,7 @@ export async function readBatchDocuments(
         msg.text = `[File ${ten} - không tải được]`;
         continue;
       }
-      const text = (await extract(downloaded.data, ext)).trim();
+      const text = (await extract(downloaded.data, ext, visionIdentity, capOk)).trim();
       msg.text =
         text ||
         (ext === "pdf"

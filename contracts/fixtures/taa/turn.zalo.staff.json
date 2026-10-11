@@ -1,0 +1,14 @@
+{
+  "contract": "twin-agent-turn@1.3.0",
+  "name": "turn.zalo.staff",
+  "notes": "Wave 2 W2-8 (doc 50 §5.2). resolveTurnRole with staff: the owner wins first (UID chủ); else a 1-1 sender whose UID matches a `staff` entry WITH at least one mode is role `staff` (evidence staff_uid_match, blocks base+owner_agent, that person's user_hash and modes); a staff entry with no modes, a group, isSelf and everyone else behave as in turn.zalo.json. Owner-only gates (cross-thread read, group admin) accept role owner only. Account = bundle.owner_agent.staff.json.",
+  "bundle": "bundle.owner_agent.staff.json",
+  "cases": [
+    { "name": "owner 1-1", "sender_uid": "1234567890123456789", "is_group": false, "is_self": false, "expect": { "turn": true, "role": "owner", "role_evidence": "owner_uid_match", "blocks": ["base", "owner_agent"], "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00", "owner_only_tools": true } },
+    { "name": "staff editor 1-1", "sender_uid": "2222222222222222222", "is_group": false, "is_self": false, "expect": { "turn": true, "role": "staff", "role_evidence": "staff_uid_match", "blocks": ["base", "owner_agent"], "modes": ["notebook", "astro_self"], "user_hash": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11", "capture": { "files": true, "remember": true }, "owner_only_tools": false } },
+    { "name": "staff supervisor 1-1, remember off", "sender_uid": "3333333333333333333", "is_group": false, "is_self": false, "expect": { "turn": true, "role": "staff", "role_evidence": "staff_uid_match", "blocks": ["base", "owner_agent"], "modes": ["notebook", "astro_self", "sales", "orders", "customers", "stock"], "user_hash": "bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22", "capture": { "files": true, "remember": false }, "owner_only_tools": false } },
+    { "name": "staff without any mode", "sender_uid": "4444444444444444444", "is_group": false, "is_self": false, "expect": { "turn": true, "role": "customer", "role_evidence": "default_customer", "blocks": ["base"], "modes": [] } },
+    { "name": "staff in a group", "sender_uid": "2222222222222222222", "is_group": true, "is_self": false, "expect": { "turn": true, "role": "customer", "role_evidence": "default_customer", "blocks": ["base"], "modes": [] } },
+    { "name": "stranger 1-1", "sender_uid": "9999999999", "is_group": false, "is_self": false, "expect": { "turn": true, "role": "customer", "role_evidence": "default_customer", "blocks": ["base"], "modes": [] } }
+  ]
+}

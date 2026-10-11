@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { ThreadType } from "zca-js";
 import { z } from "zod";
@@ -71,7 +72,7 @@ export function createUndoMessageTool(ctx: ToolContext) {
       let loiCuoi = "";
       for (const { msgId, cliMsgId } of tin.sentMsgIds) {
         try {
-          await ctx.api.undo({ msgId, cliMsgId }, threadId, threadType);
+          await zaloOf(ctx).undo({ msgId, cliMsgId }, threadId, threadType);
           thanhCong++;
         } catch (err) {
           loiCuoi = err instanceof Error ? err.message : String(err);

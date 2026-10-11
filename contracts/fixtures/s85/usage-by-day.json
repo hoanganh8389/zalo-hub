@@ -1,0 +1,24 @@
+{
+  "contract": "bizcity-usage-read/1.0",
+  "name": "usage-by-day",
+  "notes": "C85-4 `GET .../usage/by-day` - one row per calendar day (tenant tz), used to draw the 30-day chart (K6.4 CostChart30d).",
+  "request": {
+    "method": "GET",
+    "path": "/zalo-hub/usage/by-day?from=2026-09-01T00:00:00%2B07:00&to=2026-09-30T23:59:59%2B07:00&tz=Asia%2FHo_Chi_Minh",
+    "headers": { "Authorization": "Bearer <1api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-usage-read/1.0",
+      "key_id": 123,
+      "tz": "Asia/Ho_Chi_Minh",
+      "days": [
+        { "day": "2026-09-29", "requests": 121, "errors": 2, "tokens_total": 301200, "cost_usd": 1.02, "by_tool": { "create_image": 0.44, "stt": 0.03 } },
+        { "day": "2026-09-30", "requests": 184, "errors": 3, "tokens_total": 450400, "cost_usd": 1.8421, "by_tool": { "create_image": 0.6817, "stt": 0.0313, "web_search": 0.185 } }
+      ],
+      "fresh_at": "2026-09-30T07:20:00Z",
+      "pending_from_cell": false
+    }
+  }
+}

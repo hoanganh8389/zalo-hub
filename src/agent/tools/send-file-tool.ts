@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import fs from "node:fs";
 import path from "node:path";
 import { tool } from "ai";
@@ -24,7 +25,8 @@ const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
 // Nguồn URL do LLM quyết mà LLM đọc tin của người lạ, nên đường tải phải đi qua
 // safe-remote-download: chặn IP nội bộ (SSRF - loopback, 169.254.169.254...) và
 // cắt theo stream khi vượt 25MB. File tạm bị xóa ngay sau khi gửi.
-export function createSendFileTool({ api, account, message, ghiNhanDaGui }: ToolContext) {
+export function createSendFileTool({ port, account, message, ghiNhanDaGui }: ToolContext) {
+  const api = zaloOf({ port });
   // Ghi history NGAY TRONG hàm gửi để hai nhánh (URL và kho shared-files) không
   // thể quên: tin này không đi qua `deliverChatReply` nên không ai ghi hộ.
   const sendAttachment = async (filePath: string, caption: string | undefined, tenHienThi: string) => {

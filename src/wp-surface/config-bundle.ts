@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TOOL_KEYS } from "../agent/tools/tool-catalog.js";
+import { TOOL_DEFINITIONS, TOOL_KEYS } from "../agent/tools/tool-catalog.js";
 import { getAccount, updateAccount, type AccountConfig, type AccountMode, type OfficeHours } from "../config/account-store.js";
 import { createAgent, getAgent, tenantAgentId, updateAgent, type FaqItem } from "../config/agent-store.js";
 import { getTuning, setAccountTuning } from "../config/runtime-tuning-settings.js";
@@ -11,6 +11,8 @@ import { readSetting } from "../config/settings-cache.js";
 import { getDb } from "../db/index.js";
 import { setBinding } from "../brain-core/knowledge/store.js";
 import { scheduleKnowledgeSync } from "../brain-core/knowledge/sync.js";
+import { schedulePackSync } from "../brain-core/packs/sync.js";
+import { ownerAgentBundleSchema, ownerAgentFromBundle } from "../config/owner-agent-block.js";
 
 /**
  * `PUT /wp/config` (1a-6 tối thiểu + 1c-2 đầy đủ) - nhận `config_bundle` (01 §5.5)
@@ -89,11 +91,14 @@ const accountSchema = z.object({
   // C-5: site ánh hybrid → manual và ghi nguồn để UI giải thích; cell chỉ nhận, không dùng
   mode_source: z.string().max(32).optional(),
   tuning: z.record(z.string(), z.unknown()).optional(),
+  // PHASE-0.87 BC-2 (owner-agent-block@1 §4): khối Owner Agent - tuỳ chọn, bundle cũ không có vẫn áp (số chỉ có lượt khách)
+  owner_agent: ownerAgentBundleSchema.optional().nullable(),
 });
 
 export const configBundleSchema = z.object({
-  // PHASE-0.81 C-5: nhận cả 1.0 và 1.1 (1.1 chỉ thêm trường tuỳ chọn)
-  contract: z.enum(["zalo-hub-bridge/1.0", "zalo-hub-bridge/1.1"]),
+  // PHASE-0.81 C-5: nhận cả 1.0 và 1.1 (1.1 chỉ thêm trường tuỳ chọn). PHASE-0.87 BC-2: 1.2 = bundle mang `owner_agent` -
+  // site gửi 1.2 khi có khối đó, nên cell CŨ (chỉ biết 1.0|1.1) từ chối rõ `invalid_bundle` thay vì âm thầm bỏ qua ⇒ deploy cell trước.
+  contract: z.enum(["zalo-hub-bridge/1.0", "zalo-hub-bridge/1.1", "zalo-hub-bridge/1.2"]),
   version: z.number().int().min(1),
   key_id: z.number().int().min(1),
   generated_at: z.string().optional(),
@@ -254,7 +259,10 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
         else ignored.add(`agents.${a.ref}.tools_enabled.${n}`);
       }
       const disabled = new Set<string>();
-      if (a.tools_enabled) for (const k of TOOL_KEYS) if (!enabled.has(k)) disabled.add(k);
+      // PHASE-0.87: tool của khối Owner Agent (có `mode`) do mode của chủ quyết, không theo danh sách tool của Guru
+      // Tool theo ngữ cảnh lượt (mode của chủ/nhân sự, hoặc cổng turnAvailable như notebook_search - BC-16) không do
+      // danh sách tool của Guru quyết: mode/scope quyết, nếu không Guru sẽ vô tình tắt sổ ghi chú của chính chủ
+      if (a.tools_enabled) for (const d of TOOL_DEFINITIONS) if (!d.mode && !d.turnAvailable && !enabled.has(d.key)) disabled.add(d.key);
       for (const n of a.tools_disabled ?? []) {
         const k = toolKey(n);
         if (k) disabled.add(k);
@@ -305,6 +313,7 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
   }
 
   // ── accounts ──
+  let coOwnerAgent = false;
   const cuaTenant = new Set(listAccountIdsOfTenant(keyId));
   for (const acc of bundle.accounts) {
     if (!cuaTenant.has(acc.account_id)) {
@@ -379,6 +388,23 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
       if (!warnings.includes("hybrid_mapped_manual")) warnings.push("hybrid_mapped_manual");
     } else if (acc.mode) patch.mode = acc.mode as AccountMode;
 
+    if (acc.owner_agent !== undefined) {
+      if (acc.owner_agent === null) patch.ownerAgent = null;
+      else {
+        const { block, ignoredModes, ignoredStaff, warnings: oaWarnings } = ownerAgentFromBundle(acc.owner_agent);
+        patch.ownerAgent = block;
+        for (const m of ignoredModes) ignored.add(m === "principal.user_hash" ? `accounts.${acc.account_id}.owner_agent.principal.user_hash` : `accounts.${acc.account_id}.owner_agent.modes.${m}`);
+        // W2-8: dòng staff hỏng/trùng ⇒ chỉ báo chỉ số dòng (không UID/hash); > 20 ⇒ cảnh báo, giữ 20 người đầu
+        for (const s of ignoredStaff) ignored.add(`accounts.${acc.account_id}.owner_agent.${s}`);
+        for (const w of oaWarnings) warnings.push(`accounts.${acc.account_id}.${w}`);
+        if (block.enabled && block.principal && !(patch.ownerUserId ?? current.ownerUserId).trim()) {
+          // Không log UID/hash - chỉ báo thiếu ô "UID chủ tài khoản": không ai là chủ (fail closed)
+          warnings.push(`accounts.${acc.account_id}.owner_agent: thiếu policy.owner_uid - chưa có lượt chủ`);
+        }
+      }
+      coOwnerAgent = true;
+    }
+
     await updateAccount(acc.account_id, patch);
     await applyTuning(acc.account_id, keyId, { ...(bundle.tuning ?? {}), ...(acc.tuning ?? {}) }, ignored, warnings);
     applied.accounts.push(acc.account_id);
@@ -398,5 +424,7 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
   await advanceConfigVersion(keyId, bundle.version);
   // PHASE-0.81 A6.3: có notebook ⇒ kéo C-4 ngay sau khi áp (nền, debounce); không có ⇒ vẫn chạy để xoá bản đã bỏ gắn
   if (coKnowledge || bundle.agents.length > 0) scheduleKnowledgeSync(keyId);
+  // PHASE-0.87 BC-3: khối owner_agent đổi ⇒ kéo (hoặc dọn) gói chiếu của tenant, nền + debounce
+  if (coOwnerAgent) schedulePackSync(keyId);
   return { ok: true, version_applied: bundle.version, ignored: [...ignored].sort(), warnings, applied };
 }

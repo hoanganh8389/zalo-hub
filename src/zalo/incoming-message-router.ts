@@ -245,10 +245,18 @@ async function ghiVaoHistory(config: AccountConfig, api: API, msg: ParsedMessage
   }
   if (msg.voiceUrl) {
     const agent = await getAgentForAccount((await getThreadAgentId(config.id, msg.threadId)) ?? config.agentId);
-    void transcribeBatchVoice(agent, [msg]).then(() => setMessageContent(rowId, describeForHistory(msg)));
+    void transcribeBatchVoice(
+      { tenantId: config.tenantId, agent },
+      [msg],
+      undefined,
+      undefined,
+      { accountId: config.id, threadId: msg.threadId },
+    ).then(() => setMessageContent(rowId, describeForHistory(msg)));
   }
   if (msg.documentUrl) {
-    void readBatchDocuments([msg]).then(() => setMessageContent(rowId, describeForHistory(msg)));
+    void readBatchDocuments([msg], undefined, undefined, { tenantId: config.tenantId }, { accountId: config.id }).then(() =>
+      setMessageContent(rowId, describeForHistory(msg)),
+    );
   }
   if (msg.stickerRef) {
     // Tra chi tiết XONG mới biết có ảnh tĩnh hay không (gắn vào msg.images

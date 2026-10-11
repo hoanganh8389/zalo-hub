@@ -1,15 +1,17 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
-import { generateMusic, isMusicConfigured, type MusicConfig } from "../../music/music-generation-client.js";
+import { generateMusic, type MusicConfig } from "../../music/music-generation-client.js";
 import { checkMusicRateLimit } from "../../music/music-rate-limit.js";
 import { enqueueSend } from "../../middleware/rate-limiter.js";
 import { withNamedTempFile } from "../../shared/temp-file-store.js";
 import { createLogger } from "../../shared/logger.js";
-import type { AgentProfile } from "../../config/agent-store.js";
+import { resolveMusic, type ProviderScope } from "../../brain-core/providers/registry.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { guiFileKemCaption } from "./send-attachment-with-caption.js";
 import { ghiChuDaGuiChu, ghiChuDaGuiNhac } from "./sent-by-tool-note.js";
+import { meterTool } from "../../brain-core/usage/tool-usage.js";
 
 const log = createLogger("create-music");
 
@@ -30,39 +32,19 @@ const MAX_PROMPT_CHARS = 4000;
 const DELIVERED_NOTE = "Đã tạo và GỬI bài hát cho người dùng rồi. KHÔNG gọi send_file để gửi lại.";
 const TIN_DANG_TAO = "Đang tạo nhạc, đợi khoảng 1 phút nhé...";
 
-/** Cấu hình tạo nhạc riêng của agent (Pick từ AgentProfile). `ttsApiKey` cần
- * kèm theo vì nhánh "google-ai-studio" DÙNG CHUNG bộ key với TTS, không có
- * cột key riêng - xem `music-generation-client.ts`. */
-type MusicConfigCuaAgent = Pick<
-  AgentProfile,
-  "musicProvider" | "musicModel" | "musicVoice" | "musicFormat" | "musicApiKey" | "ttsApiKey"
->;
-
-function musicConfigCua(agent: MusicConfigCuaAgent): MusicConfig {
-  const provider = agent.musicProvider || "openrouter";
-  return {
-    provider,
-    model: agent.musicModel,
-    voice: agent.musicVoice,
-    format: agent.musicFormat,
-    apiKey: provider === "google-ai-studio" ? (agent.ttsApiKey ?? "") : (agent.musicApiKey ?? ""),
-  };
+/**
+ * Cấu hình tạo nhạc hiệu lực cho scope này, qua registry (PHASE-0.85 §Z1):
+ * chủ cell đọc khoá agent như cũ (kể cả quirk "google-ai-studio" dùng chung
+ * khoá với TTS), tenant chỉ đọc cấu hình NỀN TẢNG. `undefined` = chưa đủ.
+ */
+function musicConfigCua(scope: ProviderScope): MusicConfig | undefined {
+  const r = resolveMusic(scope);
+  return r.ok ? r.settings : undefined;
 }
 
-/**
- * Agent này đã cấu hình đủ để tool vào schema chưa (khác nhau theo nhà cung
- * cấp). Nhận Pick RIÊNG (không phải `MusicConfigCuaAgent` đầy đủ) vì
- * `ToolScope.agent` (`tool-registry.ts`) không mang `musicVoice`/`musicFormat`
- * - 2 field đó không ảnh hưởng "đã cấu hình đủ chưa", chỉ `isMusicConfigured`
- * mới cần.
- */
-export function agentCoMusic(agent: Pick<AgentProfile, "musicProvider" | "musicModel" | "musicApiKey" | "ttsApiKey">): boolean {
-  const provider = agent.musicProvider || "openrouter";
-  return isMusicConfigured({
-    provider,
-    model: agent.musicModel,
-    apiKey: provider === "google-ai-studio" ? (agent.ttsApiKey ?? "") : (agent.musicApiKey ?? ""),
-  });
+/** Scope này đã cấu hình đủ để tool vào schema chưa - dùng cho `available(scope)` */
+export function agentCoMusic(scope: ProviderScope): boolean {
+  return resolveMusic(scope).ok;
 }
 
 export function createMusicTool(ctx: ToolContext, generate = generateMusic) {
@@ -78,12 +60,16 @@ export function createMusicTool(ctx: ToolContext, generate = generateMusic) {
         .describe("Mô tả chi tiết bài hát cần tạo: thể loại, chủ đề, không khí, và lời bài hát nếu người dùng có yêu cầu"),
       caption: z.string().optional().describe("Lời nhắn gửi kèm file (tùy chọn)"),
     }),
-    execute: async ({ prompt, caption }) => {
-      if (!agentCoMusic(agent)) {
+    execute: async ({ prompt, caption }, { toolCallId }) => {
+      const scope: ProviderScope = { tenantId: ctx.account.tenantId, agent };
+      const cfg = musicConfigCua(scope);
+      if (!cfg) {
         return ketQuaLoi(
-          agent.musicProvider === "google-ai-studio"
-            ? "Agent này chưa cấu hình tạo nhạc qua Google AI Studio (thiếu API key - mục này DÙNG CHUNG key với Giọng nói/TTS). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập API key ở mục Giọng nói (TTS)."
-            : "Agent này chưa cấu hình tạo nhạc (thiếu model hoặc API key OpenRouter). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập cấu hình mục Tạo nhạc.",
+          ctx.account.tenantId > 0
+            ? "Chưa có dịch vụ tạo nhạc nền tảng cho tenant. Nói cho người dùng biết tính năng này chưa mở."
+            : agent.musicProvider === "google-ai-studio"
+              ? "Agent này chưa cấu hình tạo nhạc qua Google AI Studio (thiếu API key - mục này DÙNG CHUNG key với Giọng nói/TTS). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập API key ở mục Giọng nói (TTS)."
+              : "Agent này chưa cấu hình tạo nhạc (thiếu model hoặc API key OpenRouter). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập cấu hình mục Tạo nhạc.",
         );
       }
 
@@ -93,7 +79,7 @@ export function createMusicTool(ctx: ToolContext, generate = generateMusic) {
 
       // Chỉ báo sau khi chắc chắn sẽ tạo thật (đã qua cửa cấu hình + trần)
       await enqueueSend(threadKey, () =>
-        ctx.api.sendMessage({ msg: TIN_DANG_TAO }, ctx.message.threadId, ctx.message.threadType),
+        zaloOf(ctx).sendMessage({ msg: TIN_DANG_TAO }, ctx.message.threadId, ctx.message.threadType),
       )
         .then(() => {
           ctx.ghiNhanDaGui?.(ghiChuDaGuiChu(TIN_DANG_TAO));
@@ -104,7 +90,11 @@ export function createMusicTool(ctx: ToolContext, generate = generateMusic) {
 
       let music;
       try {
-        music = await generate(prompt, musicConfigCua(agent));
+        // PHASE-0.85 §Z4.5 (S85-A6): 1 bài = units:1 (track)
+        music = await meterTool(
+          { tenantId: scope.tenantId, accountId: ctx.account.id, threadId: ctx.message.threadId, turnId: ctx.turnId, callId: toolCallId, tool: "create_music", provider: cfg.provider, model: cfg.model, unit: "track" },
+          async () => ({ value: await generate(prompt, cfg), units: 1, providerCostUsd: null }),
+        );
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         log.warn({ err }, "Tạo nhạc thất bại");
@@ -114,7 +104,7 @@ export function createMusicTool(ctx: ToolContext, generate = generateMusic) {
       try {
         const fileName = `nhac-${Date.now()}.${music.ext}`;
         await withNamedTempFile(fileName, music.data, (filePath) =>
-          guiFileKemCaption(ctx.api, threadKey, ctx.message.threadId, ctx.message.threadType, filePath, caption),
+          guiFileKemCaption(zaloOf(ctx), threadKey, ctx.message.threadId, ctx.message.threadType, filePath, caption),
         );
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);

@@ -463,6 +463,16 @@ export const api = {
     }),
   clearImageGen: () => request<ImageGenSettings & { ok: true }>("/api/image-gen", { method: "DELETE" }),
 
+  // PHASE-0.85 §Z1.7 - cấu hình nhà cung cấp nền tảng cho TTS/STT/nhạc/video/Apify khi phục vụ tenant
+  platformMedia: () => request<PlatformMediaView>("/api/platform-media"),
+  updatePlatformMedia: (section: PlatformMediaSection, update: Record<string, string>) =>
+    request<PlatformMediaView & { ok: true }>(`/api/platform-media/${section}`, {
+      method: "PATCH",
+      body: JSON.stringify(update),
+    }),
+  clearPlatformMedia: (section: PlatformMediaSection) =>
+    request<PlatformMediaView & { ok: true }>(`/api/platform-media/${section}`, { method: "DELETE" }),
+
   schedule: {
     list: (accountId: string) =>
       request<{ items: ScheduledJobItem[]; timezone: string }>(
@@ -780,6 +790,22 @@ export type ImageGenSettings = {
   /** apiKeyMasked trống vẫn ra chuỗi "chưa cấu hình" nên phải có cờ riêng */
   hasApiKey: boolean;
   configured: boolean;
+};
+
+/**
+ * PHASE-0.85 §Z1.7 - cấu hình nhà cung cấp NỀN TẢNG cho TTS/STT/nhạc/video/
+ * Apify khi phục vụ TENANT (D-L12(a), R-PF-9: tenant không mang khoá nhà cung
+ * cấp riêng). Khác các mục Agents (khoá theo từng "nhân sự"), đây là MỘT bộ
+ * khoá dùng chung cho MỌI tenant - chỉ chủ cell (trang dashboard này) sửa được.
+ */
+export type PlatformMediaSection = "tts" | "stt" | "music" | "video" | "apify";
+
+export type PlatformMediaView = {
+  tts: { provider: string; baseUrl: string; model: string; voice: string; format: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
+  stt: { baseUrl: string; model: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
+  music: { provider: string; model: string; voice: string; format: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
+  video: { model: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
+  apify: { tokenMasked: string; hasToken: boolean; actorFacebook: string; actorTiktok: string; actorYoutube: string; actorShopee: string; configured: boolean };
 };
 
 // ===== Lịch hẹn (scheduler) =====

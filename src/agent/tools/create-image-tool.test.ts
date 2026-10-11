@@ -97,7 +97,7 @@ function batchMsg(images: { url: string; localPath?: string }[]): ParsedMessage 
 
 function makeCtx(batch: ParsedMessage[] = [batchMsg([])]): ToolContext {
   return {
-    api: {
+    port: { surface: "zalo_personal", zalo: {
       sendMessage: async (content: { msg: string; attachments?: string[] }) => {
         const attachment = content.attachments?.[0];
         if (attachment) {
@@ -112,7 +112,7 @@ function makeCtx(batch: ParsedMessage[] = [batchMsg([])]): ToolContext {
         }
         return {};
       },
-    } as never,
+    } as never },
     account: { id: "acc-img", disabledTools: [] } as never,
     agent: fakeAgentProfile(),
     message: batch[batch.length - 1]!,

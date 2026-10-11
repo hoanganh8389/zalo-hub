@@ -1,0 +1,60 @@
+{
+  "contract": "bizcity-alerts/1.0",
+  "name": "alerts",
+  "notes": "C85-6, both sources in the same shape: `GET bizcity/v1/zalo-hub/usage/alerts` (Hub, money) and `GET /wp/brain/alerts` (cell, operational, via relay root `alerts`). Site merges the two lists (K3) without deduping by anything but `id`. message/hint are Vietnamese and never name an internal provider or leak a URL/key.",
+  "hub_response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-alerts/1.0",
+      "alerts": [
+        {
+          "id": "hub:123:budget_low:2026-09-30",
+          "source": "hub",
+          "code": "zh_budget_low",
+          "severity": "warning",
+          "scope": { "key_id": 123, "account_id": null, "tool": null },
+          "message": "Ngân sách AI hôm nay còn 15 % ($0.74 / $5.00).",
+          "hint": "Nâng gói hoặc giảm công cụ tốn phí (vẽ ảnh, video) để bot không dừng giữa ngày.",
+          "help_code": "zh-usage-010",
+          "since": "2026-09-30T06:55:00Z",
+          "resolved_at": null,
+          "action": { "label": "Xem gói", "href": "hub:plans" }
+        }
+      ]
+    }
+  },
+  "cell_response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-alerts/1.0",
+      "alerts": [
+        {
+          "id": "cell:123:zh_tool_quota_reached:create_image:2026-09-30",
+          "source": "cell",
+          "code": "zh_tool_quota_reached",
+          "severity": "warning",
+          "scope": { "key_id": 123, "account_id": 100123, "tool": "create_image" },
+          "message": "Số 100123 đã dùng hết lượt vẽ ảnh hôm nay (20/20).",
+          "hint": "Quota tự mở lại vào 0h ngày mai, hoặc nâng gói để có thêm lượt.",
+          "help_code": "zh-usage-020",
+          "since": "2026-09-30T06:40:00Z",
+          "resolved_at": null,
+          "action": { "label": "Xem giới hạn", "href": "crm:ai-usage/limits" }
+        },
+        {
+          "id": "cell:123:zh_account_disconnected:100124:2026-09-30",
+          "source": "cell",
+          "code": "zh_account_disconnected",
+          "severity": "critical",
+          "scope": { "key_id": 123, "account_id": 100124, "tool": null },
+          "message": "Số 100124 mất kết nối 14 phút, cần quét lại QR.",
+          "hint": "Mở Channel Gateway để quét mã QR nối lại số này.",
+          "help_code": "zh-usage-021",
+          "since": "2026-09-30T06:50:00Z",
+          "resolved_at": null,
+          "action": { "label": "Xem số", "href": "cg:zalo/100124" }
+        }
+      ]
+    }
+  }
+}

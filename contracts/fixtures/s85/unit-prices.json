@@ -1,0 +1,13 @@
+{
+  "contract": "bizcity-provider-plane/1.1",
+  "name": "unit-prices",
+  "notes": "C85-3, internal Hub table `bizcity_router_unit_prices`. Used when `provider_cost_usd` is null: Hub multiplies `units x usd_per_unit`, picking the most specific matching row (exact `provider` before `*`, latest `effective_from` <= event ts). Prices here are [PLACEHOLDER] for tests only - the real numbers are entered by the program owner (D85-3).",
+  "rows": [
+    { "service": "zalo_hub", "tool": "create_voice", "unit": "char", "provider": "*", "usd_per_unit": 0.000016, "effective_from": "2026-10-01T00:00:00Z" },
+    { "service": "zalo_hub", "tool": "stt", "unit": "second", "provider": "*", "usd_per_unit": 0.0001, "effective_from": "2026-10-01T00:00:00Z" },
+    { "service": "zalo_hub", "tool": "web_search", "unit": "query", "provider": "brave", "usd_per_unit": 0.005, "effective_from": "2026-10-01T00:00:00Z" },
+    { "service": "zalo_hub", "tool": "web_search", "unit": "query", "provider": "duckduckgo", "usd_per_unit": 0, "effective_from": "2026-10-01T00:00:00Z" },
+    { "service": "zalo_hub", "tool": "search_free", "unit": "query", "provider": "*", "usd_per_unit": 0, "effective_from": "2026-10-01T00:00:00Z" },
+    { "service": "zalo_hub", "tool": "scrape_social_data", "unit": "item", "provider": "apify", "usd_per_unit": 0.002, "effective_from": "2026-10-01T00:00:00Z" }
+  ]
+}

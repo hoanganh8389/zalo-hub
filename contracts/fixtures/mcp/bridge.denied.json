@@ -1,0 +1,18 @@
+{
+  "contract": "bizcity-mcp-bridge@1.0.0",
+  "name": "bridge.denied",
+  "notes": "Every refusal on the cell -> Hub -> site MCP path. Hub refusals use the R-ERROR-UX body {ok:false, code, message, hint, help_code} with the HTTP status shown. Site transport refusals (before JSON-RPC dispatch) answer HTTP 401/400 with a JSON-RPC error {code:-32000, data:{mcp_code, hint, help_code}} like core/mcp auth errors. Tool-level refusals are a normal JSON-RPC result with isError:true and structuredContent.code. Each delegated request writes one JSONL line tool_name=mcp.delegation with the reason (R-MCP-OAUTH-ID.6). The cell treats every refusal as 'tool failed' (ketQuaLoi) and, for read tools with a fallback pack, answers from the pack with degraded:true.",
+  "cases": [
+    { "id": "hub_bad_principal", "layer": "hub", "status": 400, "when": "X-BizCity-Principal missing or not 64 hex", "body": { "ok": false, "code": "invalid_principal", "help_code": "S88-MCP-400" } },
+    { "id": "hub_rate_limited", "layer": "hub", "status": 429, "when": "more than 120 MCP requests per minute for this key", "body": { "ok": false, "code": "rate_limited", "help_code": "S88-MCP-429" } },
+    { "id": "hub_body_too_large", "layer": "hub", "status": 413, "when": "request body > 262144 bytes", "body": { "ok": false, "code": "body_too_large", "help_code": "S88-MCP-413" } },
+    { "id": "hub_site_unreachable", "layer": "hub", "status": 502, "when": "site did not answer (network error)", "body": { "ok": false, "code": "callback_unreachable", "help_code": "S88-MCP-502" } },
+    { "id": "hub_site_timeout", "layer": "hub", "status": 504, "when": "site did not answer within the cell's X-BizCity-Timeout-Ms (clamped 1000..8000) + 1000 ms", "body": { "ok": false, "code": "site_timeout", "help_code": "S88-MCP-504" } },
+    { "id": "hub_site_unsupported", "layer": "hub", "status": 502, "when": "site answered 404 rest_no_route (bizcity-twin-ai older than 0.88)", "body": { "ok": false, "code": "site_mcp_unsupported", "help_code": "S88-MCP-502" } },
+    { "id": "site_bad_token", "layer": "site", "status": 401, "when": "callback token of the number does not match", "jsonrpc_error": { "code": -32000, "data": { "mcp_code": "MCP_AUTH_INVALID" } }, "jsonl_reason": "delegation_bad_token" },
+    { "id": "site_principal_unbound", "layer": "site", "status": 401, "when": "user_hash is not an ACTIVE owner/staff principal of this number (by_hash() returned null, incl. suspended staff or owner_agent disabled)", "jsonrpc_error": { "code": -32000, "data": { "mcp_code": "MCP_DELEGATION_PRINCIPAL_UNBOUND" } }, "jsonl_reason": "delegation_principal_unbound" },
+    { "id": "site_no_scope", "layer": "site", "status": 401, "when": "principal has no mode that maps to any scope", "jsonrpc_error": { "code": -32000, "data": { "mcp_code": "MCP_SCOPE_DENIED" } }, "jsonl_reason": "delegation_no_scope" },
+    { "id": "site_mode_not_allowed", "layer": "tool", "status": 200, "when": "tools/call of a tool whose _meta.bizcity.mode is not one of the principal's modes (or a tool with no mode)", "result": { "isError": true, "structuredContent": { "success": false, "code": "MCP_MODE_NOT_ALLOWED" } } },
+    { "id": "site_crm_scope_denied", "layer": "tool", "status": 200, "when": "lead/agent touches a contact not assigned to them (D-TAA-7)", "result": { "isError": true, "structuredContent": { "success": false, "code": "MCP_SCOPE_DENIED" } } }
+  ]
+}

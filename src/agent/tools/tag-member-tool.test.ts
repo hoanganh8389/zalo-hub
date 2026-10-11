@@ -62,7 +62,7 @@ const message = (isGroup = true): ParsedMessage =>
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (input: unknown, isGroup = true): Promise<unknown> =>
   (
-    tool.createTagMemberTool({ api, account, message: message(isGroup) } as any) as any
+    tool.createTagMemberTool({ port: { surface: "zalo_personal", zalo: api }, account, message: message(isGroup) } as any) as any
   ).execute(input, {});
 
 describe("tag_member - nội dung tag cũng qua lớp làm sạch", () => {

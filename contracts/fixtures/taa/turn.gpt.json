@@ -1,0 +1,24 @@
+{
+  "contract": "twin-agent-turn@1.2.0",
+  "name": "turn.gpt",
+  "notes": "SEAM-1 web, Twin GPT (/gpt/, CL-7). Same route and runner as turn.twinchat; a customer (any logged-in user without an owner principal) gets role customer: no owner tools, no owner packs (packs_read stays empty), no Zalo tools. Here the site sent role owner WITHOUT user_hash: the cell fails closed and treats the turn as customer.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/twin-agent/turn",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "7", "Content-Type": "application/json", "Accept": "text/event-stream" },
+    "body": {
+      "contract": "twin-agent-turn@1.2.0",
+      "axis": "twin-agent-axis@1",
+      "trace_id": "01JTAAGPT00000000000000001",
+      "surface": "gpt",
+      "tenant": { "key_id": 7 },
+      "account_id": "100001",
+      "principal": { "kind": "wp_user", "ref": "9a8b7c6d5e4f3a2b", "wp_user_id": 31 },
+      "role": "owner",
+      "modes": ["sales"],
+      "session": { "session_id": "gpt_77" },
+      "parts": [ { "type": "text", "text": "doanh số tháng này thế nào?" } ]
+    }
+  },
+  "expect": { "role": "customer", "modes": [], "blocks": ["base"] }
+}

@@ -1,0 +1,31 @@
+{
+  "contract": "zalo-hub-bridge/1.2",
+  "name": "brain-uptime",
+  "notes": "C85-5 `GET /wp/brain/uptime`. `uptime_pct` comes from `account_presence` (S85-A8/Z5). A gap where the cell itself was down (no events at all) counts as `unknown`: excluded from the numerator, included in the denominator, flagged `gaps:true`.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/uptime?account_id=100123",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "zalo-hub-bridge/1.2",
+      "accounts": [
+        {
+          "account_id": 100123,
+          "label": "Shop chính",
+          "now": { "state": "connected", "since": "2026-09-30T05:40:00Z" },
+          "window": { "from": "2026-09-30T00:00:00+07:00", "to": "2026-09-30T14:20:00+07:00", "uptime_pct": 97.8, "disconnects": 1, "longest_down_s": 1140 },
+          "days": [
+            { "day": "2026-09-29", "uptime_pct": 100.0 },
+            { "day": "2026-09-30", "uptime_pct": 97.8 }
+          ],
+          "threads_active_today": 42,
+          "session": { "listener": "connected", "last_message_at": "2026-09-30T07:18:40Z" },
+          "gaps": false
+        }
+      ]
+    }
+  }
+}

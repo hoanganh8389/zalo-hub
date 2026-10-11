@@ -101,6 +101,20 @@ export async function modelsCatalog(opts: { keyId?: number; q?: string; fetch?: 
   return { ok: true, provider: "openrouter", stale, fetched_at: new Date(cache!.at).toISOString(), models };
 }
 
+/**
+ * PHASE-0.87 (mức suy nghĩ theo lượt) - `supports_reasoning` của một model đọc từ bộ nhớ đệm, không gọi mạng.
+ * null = không có trong bộ nhớ đệm (chưa tải danh mục / model ngoài OpenRouter) ⇒ người gọi giữ mức, không đoán.
+ */
+export function cachedSupportsReasoning(modelId: string): boolean | null {
+  const m = cache?.models.find((x) => x.id === modelId);
+  return m ? m.supports_reasoning : null;
+}
+
+/** Chỉ cho test */
+export function setModelsCatalogForTest(models: CatalogModel[]): void {
+  cache = { at: Date.now(), models };
+}
+
 /** Chỉ cho test */
 export function resetModelsCatalog(): void {
   cache = null;

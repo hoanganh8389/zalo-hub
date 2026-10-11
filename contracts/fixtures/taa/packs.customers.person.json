@@ -1,0 +1,54 @@
+{
+  "contract": "projection-pack@1.2.0",
+  "name": "packs.customers.person",
+  "notes": "D-TAA-7 (CL-15 site → BC-15 cell). A CRM lead/agent principal has mode `customers` but sees ONLY the contacts assigned to them: the site marks the `customers` entry of THAT principal's list with `scope: \"person\"` and the pages (with the same `principal=<user_hash>`) hold only their assigned contacts. Absent scope or `scope: \"shop\"` = the shared per-number copy (admin/supervisor), stored under user_hash ''. The cell stores a person copy under the principal's user_hash, writes a marker row as soon as the list says `person` (so a lead/agent never falls back to the shop copy: missing or failed pull ⇒ \"chưa có dữ liệu\"), reads the person copy first, and deletes it when the scope goes back to shop. Phones masked to the last 3 digits like every customers page.",
+  "request_list": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs?key_id=7&account_id=100001&principal=cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33",
+    "site_path": "/wp-json/bizcity-channel/v1/zalo-bridge/packs?account_id=100001&principal=cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33"
+  },
+  "response_list": {
+    "status": 200,
+    "body": {
+      "contract": "projection-pack@1.2.0",
+      "account_id": "100001",
+      "owner_user_id_hash": "cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33",
+      "principal_role": "staff",
+      "packs": [
+        { "kind": "customers", "audience": "owner_agent", "mode": "customers", "scope": "person", "version": "v-c0c0p001", "as_of": "2026-10-01T09:20:00Z", "bytes": 412, "items": 1, "enabled": true }
+      ],
+      "etag": "\"p-c0c0p001\""
+    }
+  },
+  "request_page": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs/customers?key_id=7&account_id=100001&principal=cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33&limit=200"
+  },
+  "response_page": {
+    "status": 200,
+    "body": {
+      "contract": "projection-pack@1.2.0",
+      "kind": "customers",
+      "version": "v-c0c0p001",
+      "as_of": "2026-10-01T09:20:00Z",
+      "full": true,
+      "next_cursor": null,
+      "items": [
+        { "contact_ref": "crm:731", "name": "Lê Văn Hùng", "phone_masked": "…452", "orders": 2, "total_spent": 440000, "last_order_at": "2026-09-28T08:00:00Z", "crm_stage": "đang chăm sóc", "last_contact_at": "2026-09-30T15:00:00Z" }
+      ]
+    }
+  },
+  "response_list_shop_scope": {
+    "status": 200,
+    "body": {
+      "contract": "projection-pack@1.2.0",
+      "account_id": "100001",
+      "owner_user_id_hash": "dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44",
+      "principal_role": "staff",
+      "packs": [
+        { "kind": "customers", "audience": "owner_agent", "mode": "customers", "scope": "shop", "version": "v-c0c05h0p", "as_of": "2026-10-01T09:20:00Z", "bytes": 18234, "items": 200, "enabled": true }
+      ],
+      "etag": "\"p-c0c05h0p\""
+    }
+  }
+}

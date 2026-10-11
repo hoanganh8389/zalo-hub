@@ -1,0 +1,28 @@
+{
+  "contract": "projection-pack@1.1.0",
+  "name": "packs.owner_knowledge.page",
+  "notes": "SEAM-2 page. `GET <HUB>/zalo-hub/packs/owner_knowledge?key_id&account_id&cursor&limit` -> site `GET zalo-bridge/packs/owner_knowledge?account_id&cursor&limit`. Items = C-4 chunk + notebook_id, across every daily notebook of this number, paged by passage id (limit <= 200). full:true => the cell replaces the whole kind once it has the last page (next_cursor null). Text <= 4000 chars. No LLM, no embedding on the site.",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs/owner_knowledge?key_id=7&account_id=100001&limit=200",
+    "headers": { "Authorization": "Bearer <cell_secret>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "projection-pack@1.1.0",
+      "kind": "owner_knowledge",
+      "version": "v-1a2b3c4d",
+      "as_of": "2026-10-01T09:10:00Z",
+      "full": true,
+      "next_cursor": null,
+      "items": [
+        { "chunk_id": "88:9001", "notebook_id": 88, "source_id": 501, "source_title": "bang-gia.pdf", "text": "Bảng giá tháng 10: hộp 500g 120.000đ, hộp 1kg 220.000đ.", "hash": "sha1:6f0e5b3e8e1f5c2d0a9b8c7d6e5f4a3b2c1d0e9f", "updated_at": "2026-10-01T09:01:00Z" },
+        { "chunk_id": "88:9002", "notebook_id": 88, "source_id": 501, "source_title": "bang-gia.pdf", "text": "Giao hàng nội thành miễn phí cho đơn từ 500.000đ.", "hash": "sha1:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b", "updated_at": "2026-10-01T09:01:00Z" },
+        { "chunk_id": "88:9003", "notebook_id": 88, "source_id": 502, "source_title": "Hẹn chị Lan", "text": "Thứ 6 giao 20 hộp cho chị Lan ở Cầu Giấy.", "hash": "sha1:0f9e8d7c6b5a49382716f5e4d3c2b1a09f8e7d6c", "updated_at": "2026-10-01T09:06:00Z" }
+      ]
+    }
+  },
+  "response_mode_not_allowed": { "status": 403, "body": { "ok": false, "code": "mode_not_allowed", "message": "Chủ số chưa có quyền dùng sổ ghi chú qua Agent.", "hint": "Cấp quyền \"notebook\" cho chủ số (Bot Studio -> Agent của chủ).", "help_code": "S87-PACK-403" } },
+  "response_kind_unknown": { "status": 404, "body": { "ok": false, "code": "pack_kind_unknown", "message": "Loại gói không tồn tại.", "hint": "Dùng owner_knowledge hoặc notebook_meta.", "help_code": "S87-PACK-404" } }
+}

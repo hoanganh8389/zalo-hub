@@ -47,6 +47,9 @@ after(async () => {
 const chay = (tool: unknown, input: unknown): Promise<unknown> =>
   (tool as any).execute(input, {});
 
+/** ctx tối thiểu cho web_search - tool này không gửi tin, chỉ cần account/message để ghi usage (Z4.6) */
+const ctxWebSearch = { account: { id: "acc-ws", tenantId: 0, disabledTools: [] }, message: { threadId: "t-ws" } } as never;
+
 const datFetch = (body: string, ok = true) => {
   globalThis.fetch = (async () =>
     new Response(body, { status: ok ? 200 : 500 })) as unknown as typeof fetch;
@@ -66,19 +69,19 @@ describe("web_search - đánh dấu đúng cả hai chiều", () => {
     // thật sự không có gì, vừa có thể là dịch vụ tìm kiếm đang chết - cả hai đều
     // là lượt gọi không mang về gì, và lặp lại thì phải bị đếm.
     datFetch("<html><body>không có kết quả</body></html>");
-    const ra = await chay(webSearch.createWebSearchTool(), { query: "từ khóa lạ" });
+    const ra = await chay(webSearch.createWebSearchTool(ctxWebSearch), { query: "từ khóa lạ" });
     assert.match(loiCuaTool(ra), /Không tìm thấy kết quả nào/);
   });
 
   it("dịch vụ trả 500 (mọi provider chết) cũng ra nhánh hỏng, KHÔNG ném ra agent loop", async () => {
     datFetch("", false);
-    const ra = await chay(webSearch.createWebSearchTool(), { query: "giá vàng" });
+    const ra = await chay(webSearch.createWebSearchTool(ctxWebSearch), { query: "giá vàng" });
     assert.ok(loiCuaTool(ra).length > 0);
   });
 
   it("có kết quả -> chuỗi trần, KHÔNG được đánh dấu hỏng", async () => {
     datFetch(trangDdg(3));
-    const ra = await chay(webSearch.createWebSearchTool(), { query: "giá vàng" });
+    const ra = await chay(webSearch.createWebSearchTool(ctxWebSearch), { query: "giá vàng" });
     const text = ketQuaThanhCong(ra);
     assert.match(text, /vd0\.test/);
     // Bọc chống prompt injection phải còn nguyên - đây là nội dung bên ngoài

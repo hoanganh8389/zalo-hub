@@ -47,6 +47,11 @@ export function inboundUrl(baseUrl = env.HUB_BASE_URL): string {
  * event khác đi `/inbound` với trường `event`.
  */
 export function eventUrl(event: HubEvent["event"], baseUrl = env.HUB_BASE_URL): string {
+  // PHASE-0.87 SEAM-3/SEAM-7: hai route riêng của Hub (Bearer cell secret như /inbound)
+  const root = baseUrl.replace(/\/+$/, "");
+  if (event === "twin_agent_turn_complete") return `${root}/zalo-hub/turn-complete`;
+  if (event === "owner_capture") return `${root}/zalo-hub/owner-capture`;
+  if (event === "deep_analysis_job") return `${root}/zalo-hub/deep-analysis`;
   const base = inboundUrl(baseUrl);
   return event === "supersede_notify" ? base.replace(/\/inbound$/, "/superseded") : base;
 }
@@ -57,6 +62,15 @@ export function eventUrl(event: HubEvent["event"], baseUrl = env.HUB_BASE_URL): 
  * thử thêm cũng vậy). WP nhận event lạ trả 200 `{ok:true, ignored:true}` -
  * coi là đã gửi.
  */
+/** owner-capture@1 and deep-analysis-job@1 have no `event` field on the wire (fixture bodies); every other event keeps it */
+export function wireBody(event: HubEvent): unknown {
+  if (event.event === "owner_capture" || event.event === "deep_analysis_job") {
+    const { event: _e, ...body } = event;
+    return body;
+  }
+  return event;
+}
+
 export async function postHubEvent(
   event: HubEvent,
   tenant: { keyId: number; clientInstanceId: string },
@@ -84,7 +98,7 @@ export async function postHubEvent(
         // nên dùng trace_id/hash event, ổn định qua các lần thử lại.
         "x-bizcity-request-id": traceId,
       },
-      body: JSON.stringify(event),
+      body: JSON.stringify(wireBody(event)),
       signal: ctl.signal,
     });
   } catch (err) {

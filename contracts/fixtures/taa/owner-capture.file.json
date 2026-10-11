@@ -1,0 +1,25 @@
+{
+  "contract": "owner-capture@1.0.0",
+  "name": "owner-capture.file",
+  "notes": "SEAM-7 (BC-13 -> HB-5 -> CL-D1). Cell outbox -> POST <HUB>/wp-json/bizcity/v1/zalo-hub/owner-capture (Bearer cell secret) -> Hub -> POST {site}/wp-json/bizcity-channel/v1/zalo-bridge/owner-capture (per-account callback Bearer, the /inbound callback URL with /owner-capture swapped in). Sent automatically when the owner's 1-1 message carries a file/image/voice; one item per attachment; idempotency_key = oc:<key_id>:<account_id>:<msg_id>:<i> (one request per item). Site answers at once (the ingest is a background job), so notebook_id is null. 4xx dead-letters, 5xx retries 48 h.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/owner-capture",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "owner-capture@1.0.0",
+      "idempotency_key": "oc:7:100001:msg-5501:0",
+      "account_id": "100001",
+      "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
+      "trace_id": "01JTAA0000000000000000CAP1",
+      "sent_at": "2026-10-01T09:00:00Z",
+      "kind": "file",
+      "items": [
+        { "kind": "file", "url": "https://cdn.example.test/zalo/bang-gia.pdf", "file_name": "bang-gia.pdf", "msg_id": "msg-5501" }
+      ]
+    }
+  },
+  "response": { "status": 200, "body": { "ok": true, "duplicate": false, "notebook_id": null } },
+  "response_duplicate": { "status": 200, "body": { "ok": true, "duplicate": true } },
+  "response_unauthorized": { "status": 401, "body": { "ok": false, "code": "unauthorized" } }
+}

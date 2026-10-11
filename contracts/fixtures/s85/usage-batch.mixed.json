@@ -1,0 +1,80 @@
+{
+  "contract": "bizcity-provider-plane/1.1",
+  "name": "usage-batch.mixed",
+  "notes": "C85-2. Same route/auth as s81 C-3 `POST <HUB>/zalo-hub/usage` - a batch MAY mix `llm_usage` events (no `type`, C-3 shape) with `tool_usage` events (C85-2). Nothing here carries thread_id, a phone number or message text (R-B2B2C: end-customer identity never reaches the Hub).",
+  "request": {
+    "method": "POST",
+    "path": "/zalo-hub/usage",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "bizcity-provider-plane/1.1",
+      "cell_id": "zh-test-1",
+      "events": [
+        {
+          "request_id": "zh-123-100123-5521-0",
+          "key_id": 123,
+          "account_id": 100123,
+          "service": "zalo_hub",
+          "purpose": "bot_zalo",
+          "provider": "openrouter",
+          "model": "openai/gpt-4o-mini",
+          "prompt_tokens": 5230,
+          "completion_tokens": 180,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "cost_usd": 0.0014,
+          "latency_ms": 2100,
+          "is_error": false,
+          "error_code": "",
+          "finish_reason": "stop",
+          "stream": true,
+          "ts": "2026-09-30T07:11:40Z"
+        },
+        {
+          "type": "tool_usage",
+          "request_id": "zh-123-100123-5521-2-create_image",
+          "key_id": 123,
+          "account_id": 100123,
+          "service": "zalo_hub",
+          "purpose": "tool",
+          "tool": "create_image",
+          "provider": "openrouter",
+          "model": "google/gemini-2.5-flash-image",
+          "unit": "image",
+          "units": 1,
+          "provider_cost_usd": 0.039,
+          "tokens_prompt": 0,
+          "tokens_completion": 0,
+          "latency_ms": 61200,
+          "is_error": false,
+          "error_code": "",
+          "ts": "2026-09-30T07:12:00Z"
+        },
+        {
+          "type": "tool_usage",
+          "request_id": "zh-123-100123-stt-msg-8123456789-42",
+          "key_id": 123,
+          "account_id": 100123,
+          "service": "zalo_hub",
+          "purpose": "stt",
+          "tool": "stt",
+          "provider": "openai-compatible",
+          "model": "whisper-1",
+          "unit": "second",
+          "units": 12.4,
+          "provider_cost_usd": null,
+          "tokens_prompt": 0,
+          "tokens_completion": 0,
+          "latency_ms": 900,
+          "is_error": false,
+          "error_code": "",
+          "ts": "2026-09-30T07:13:10Z"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": { "ok": true, "accepted": 3, "duplicate": 0, "rejected": [] }
+  }
+}

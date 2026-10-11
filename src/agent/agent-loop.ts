@@ -5,16 +5,17 @@ import { resolveTurnContext } from "../brain-core/context/prefetch.js";
 import { chooseTenantModel, DEFAULT_TENANT_PURPOSE, tenantOutputCap } from "../brain-core/llm/tenant-model.js";
 import { resolveTenantPersona } from "../brain-core/persona/cell-default.js";
 import { localNotebookIdsFor } from "../brain-core/knowledge/bindings.js";
+import { getPackMeta, SITE_PACK_HASH } from "../brain-core/packs/store.js";
 import { knowledgeSection, retrieveKnowledge } from "../brain-core/knowledge/retrieve.js";
 import { sumUsage } from "../brain-core/usage/read-usage.js";
 import type { Spans } from "../brain-core/trace/spans.js";
 import type { TurnMeta } from "../brain-core/trace/turn-meta.js";
 import { getTenant } from "../tenant/tenant-store.js";
-import type { API } from "zca-js";
+import type { ChannelPort } from "./channel-port.js";
 import type { AccountConfig } from "../config/account-store.js";
 import { getAgentForAccount } from "../config/agent-store.js";
 import { isSidecarConfigured } from "../config/runtime-vision-settings.js";
-import { getRecentMessages } from "../conversation/history-store.js";
+import { getRecentMessages, type StoredMessage } from "../conversation/history-store.js";
 import { getMemoriesForContext } from "../conversation/memory-store.js";
 import { getThreadAgentId, getThreadContextEpoch, getThreadSummary } from "../conversation/thread-store.js";
 import { createLogger } from "../shared/logger.js";
@@ -22,9 +23,12 @@ import { TECHNICAL_ERROR_REPLY } from "../zalo/send-reply-in-parts.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
 import { summarizeStep, type StepTrace } from "./agent-step-trace.js";
 import { buildTurnMessages, type ImageContextMode } from "./agent-turn-content.js";
-import { modelHieuLuc, resolveLanguageModel, resolveReasoningEffort, resolveReasoningOptions, type ModelOverride } from "./llm-provider.js";
+import { explainReasoningEffort, modelHieuLuc, resolveLanguageModel, resolveReasoningEffort, resolveReasoningOptions, type EffortDecision, type ModelOverride } from "./llm-provider.js";
+import type { ReasoningEffort } from "./reasoning-options.js";
 import { markModelNoVision } from "./model-vision-detection.js";
 import { buildSystemPrompt } from "./persona-prompt.js";
+import type { TurnAxis } from "./turn-axis.js";
+import { attachSiteTools } from "./tools/site-tool-definitions.js";
 import { buildAgentTools, TOOL_DEFINITIONS, type ToolContext } from "./tools/index.js";
 import { forLog, taoQuanSatStep } from "./agent-step-observer.js";
 import { nguongTheoTranStep, ToolLoopGuard } from "./tool-loop-guard.js";
@@ -88,7 +92,8 @@ export const STEP_LIMIT_REPLY =
   "Mình tra hơi nhiều bước mà vẫn chưa gom đủ để trả lời cho chắc. Anh/chị hỏi lại gọn hơn một chút giúp mình nhé, ví dụ chỉ một mục hoặc một nguồn thôi.";
 
 export type AgentTurnParams = {
-  api: API;
+  /** PHASE-0.87 BC-7: kênh của lượt (adapter bề mặt dựng) - không còn zca `API` trong chữ ký của vòng lặp */
+  port: ChannelPort;
   account: AccountConfig;
   /** Các tin nhắn đã gộp của lượt này (ảnh và caption Zalo gửi tách nhau) */
   batch: ParsedMessage[];
@@ -100,6 +105,15 @@ export type AgentTurnParams = {
    * mảng thì nhánh catch vẫn còn đủ những gì đã chạy được.
    */
   trace: StepTrace[];
+  /**
+   * PHASE-0.85 §Z4.1 (S85-A6) - id của `agent_turns` đang chạy, chỉ để gắn vào
+   * `request_id` của usage tool (`zh-<key>-<account>-<turn>-<toolCallId>-<tool>`,
+   * xem `brain-core/usage/tool-usage.ts`). Optional: lượt "Thử bot"/test/tool
+   * chưa có turn thật vẫn chạy được, `request_id` rơi về phần `x` (đúng nếp
+   * `u.ctx.turnId ?? "x"` của C85-2 §01-CONTRACTS). KHÔNG dùng cho gì khác -
+   * đọc/ghi trace vẫn qua tham số `trace` ở trên, không qua đây.
+   */
+  turnId?: number;
   /**
    * Điểm tiêm model, chỉ test truyền vào (mặc định là `resolveLanguageModel`).
    * Cùng nếp đã dùng ở `persistBatchImages` (tiêm downloader) và
@@ -160,6 +174,20 @@ export type AgentTurnParams = {
    * chạy chính, không lượt chốt. Đã có chữ tới khách (`daPhatRa`) ⇒ vòng lặp KHÔNG tự thử lại khi lỗi (tránh gửi trùng).
    */
   streamReply?: { onDelta(text: string): void; onStepEnd(coGoiTool: boolean): void; daPhatRa(): boolean };
+  /**
+   * PHASE-0.87 (R-TWIN-AGENT-AXIS) - vai/mode của lượt do ADAPTER bề mặt xác định (Zalo: `resolveTurnRole`). Hàm này
+   * chỉ dùng để chọn khối: lớp phủ chủ + tool của mode được cấp; không có nhánh theo bề mặt. Vắng = lượt cũ (lịch, thử bot).
+   */
+  axis?: TurnAxis;
+  /**
+   * PHASE-0.87 BC-8 (A1 intake): lịch sử do ADAPTER đưa vào (web: site giữ hội thoại TwinChat/Twin GPT). Vắng = đọc kho
+   * lịch sử của cell như cũ (Zalo).
+   */
+  history?: StoredMessage[];
+  /** PHASE-0.87: mức suy nghĩ người dùng chọn cho lượt (chỉ hạ được, xem ModelOverride.requestedEffort) */
+  requestedEffort?: ReasoningEffort;
+  /** PHASE-0.87: gọi một lần với mức hiệu lực + lý do bị hạ, trước lời gọi model đầu tiên */
+  onEffortResolved?: (d: EffortDecision) => void;
 };
 
 /**
@@ -186,6 +214,8 @@ export type AgentTurnResult = {
     reasoningTokens?: number;
   };
   replyKind: AgentReplyKind;
+  /** PHASE-0.87: mức suy nghĩ thật đã chạy (adapter web đưa vào final_done + turn-complete) */
+  reasoningEffort?: ReasoningEffort;
 };
 
 /**
@@ -196,10 +226,11 @@ export type AgentTurnResult = {
  * sẽ xuất hiện 2 lần trong input của model.
  */
 export async function runAgentTurn({
-  api,
+  port,
   account,
   batch,
   trace,
+  turnId,
   resolveModel = resolveLanguageModel,
   abortSignal,
   isolated = false,
@@ -210,6 +241,10 @@ export async function runAgentTurn({
   meta,
   spans,
   streamReply,
+  axis,
+  history: historyFromAdapter,
+  requestedEffort,
+  onEffortResolved,
 }: AgentTurnParams): Promise<AgentTurnResult> {
   // Tin cuối đại diện cho lượt: tools (thả reaction, quote) tác động lên tin này
   const latest = batch[batch.length - 1]!;
@@ -254,30 +289,42 @@ export async function runAgentTurn({
       : { persona: guru.persona !== undefined ? guru.persona : agentGoc.persona, source: guru.source };
   const agent = personaLuot.persona !== agentGoc.persona ? { ...agentGoc, persona: personaLuot.persona } : agentGoc;
   // Model của lượt: tenant + mục đích đi kèm override để brain-core chọn model/trần/mức nghĩ (A1.3/A1.4/A8.2)
-  const modelOverride: ModelOverride = { ...agent, tenantId, purpose };
+  const modelOverride: ModelOverride = { ...agent, tenantId, purpose, requestedEffort: requestedEffort ?? null };
+  // Mức suy nghĩ THẬT của lượt (sau trần agent/mục đích và model) - vào trace + kết quả cho adapter ghi lại
+  const quyetDinhNghi = explainReasoningEffort(modelOverride);
+  const effortLuot = quyetDinhNghi.effective;
+  // Báo adapter NGAY (trước khi gọi model) khi mức người dùng chọn bị hạ - web hiện cho người dùng biết vì sao
+  onEffortResolved?.(quyetDinhNghi);
 
   // PHASE-0.81 A6.5: notebook của Guru lưu TẠI CELL, truy xuất theo câu hỏi của lượt - dữ liệu, không phải lệnh
   const guruRef = guruRefOf(agentGoc);
   let triThuc = "";
   let knowledgeTrace: TurnMeta["knowledge"] = { hits: 0, notebooks: {}, retrieve_ms: 0 };
+  // PHASE-0.87 BC-5: notebook của Guru có tại cell - cũng quyết tool `knowledge_search` (base) có vào schema không
+  let nbIds: number[] = [];
   if (tenantId > 0 && guruRef && !isolated) {
-    const nbIds = await localNotebookIdsFor(tenantId, guruRef);
+    nbIds = await localNotebookIdsFor(tenantId, guruRef);
     if (nbIds.length > 0) {
-      const r = await retrieveKnowledge(tenantId, nbIds, query).catch(() => null);
+      const r = await retrieveKnowledge(tenantId, nbIds, query, { accountId: account.id }).catch(() => null);
       if (r) {
         triThuc = knowledgeSection(r.hits);
         knowledgeTrace = { hits: r.hits.length, notebooks: r.notebooks, retrieve_ms: r.retrieve_ms };
       }
     }
   }
+  // PHASE-0.88 L1-1 (R-TAA-5 v1.3): lượt chủ/nhân sự - danh sách tool MCP của website cho ĐÚNG người này (cache 60 s,
+  // trần 3 s). Lượt khách / lượt lịch / không phải tenant: không có request nào.
+  await attachSiteTools(axis, isolated);
   spans?.mark("t_ctx_ready");
   if (meta) {
     meta.guru = { source: personaLuot.source, ref: guruRef ?? agentGoc.agentRef ?? "", etag: guru.etag, instruction_chars: personaLuot.persona.length };
     meta.context = { blocks: guru.blocks, contact: guru.contact, fetched: ctx.fetched, wait_ms: ctx.waitMs };
     meta.knowledge = knowledgeTrace;
-    meta.llm = llmTraceOf(modelOverride, purpose);
+    meta.llm = { ...llmTraceOf(modelOverride, purpose), reasoning_effort: effortLuot };
   }
-  const compose = { engineRulesText: guru.engineRulesText };
+  // PHASE-0.88 L2-6: số có bản gói `catalog` tại cell ⇒ `product_lookup` (mọi vai; chỉ đọc cache, không gọi Hub)
+  const catalogPack = tenantId > 0 ? (await getPackMeta(tenantId, account.id, "catalog", SITE_PACK_HASH).catch(() => null)) !== null : false;
+  const compose = { engineRulesText: guru.engineRulesText, guruNotebooks: nbIds.length > 0, catalog: catalogPack };
   // Mọi bước (kể cả lần thử lại và lượt chốt) - chi phí THẬT là tổng của mọi lần gọi đã tính tiền (A3.1)
   const moiBuoc: { providerMetadata?: unknown }[] = [];
   const tranOutput = tenantOutputCap(tenantId, purpose, getTuning("LLM_MAX_OUTPUT_TOKENS"));
@@ -301,7 +348,8 @@ export async function runAgentTurn({
   // (không chỉ bỏ qua kết quả) - job lịch hẹn không được đọc hội thoại đang có
   // của thread, tránh trộn ngữ cảnh giữa "user đang nói chuyện gì" với "job tự
   // báo cáo lúc 3 giờ sáng".
-  const history = isolated ? [] : await getRecentMessages(account.id, latest.threadId);
+  // PHASE-0.87 BC-8: lượt web - site giữ lịch sử, adapter đưa vào (A1); cell không giữ bản thứ hai
+  const history = isolated ? [] : (historyFromAdapter ?? (await getRecentMessages(account.id, latest.threadId)));
   // Ảnh xử lý theo chế độ: native (model tự đọc) / describe (sidecar mô tả) /
   // hybrid (combo: cả hai) / blind (bỏ ảnh, dặn bot nói thật)
   // Trần token hiệu lực: agent đặt riêng thắng cấu hình chung - cùng nếp với
@@ -461,13 +509,13 @@ export async function runAgentTurn({
             threadId: latest.threadId,
             contextEpoch,
           }),
-          system: buildSystemPrompt(agent, latest, memory, account, isolated, compose),
+          system: buildSystemPrompt(agent, latest, memory, account, isolated, compose, axis),
           messages: nguCanh,
           // Hai lớp lọc tool giao nhau: agent khai năng lực, account áp chính sách.
           // Thêm `isolated` lọc bớt tool không hợp với lượt theo lịch (add_reaction
           // không có msgId thật, read_image không có ảnh, save_memory chặn injection
           // từ job) - xem runsInScheduledTurn ở tool-registry.ts
-          tools: buildAgentTools({ api, account, agent, message: latest, batch, isolated, ghiNhanDaGui, simulate: simulateTools }),
+          tools: buildAgentTools({ port, guruNotebookIds: nbIds, catalogPack, account, agent, message: latest, batch, isolated, ghiNhanDaGui, simulate: simulateTools, turnId, axis }),
           // Hai điều kiện dừng. `stepCountIs` chặn số VÒNG; điều kiện token chặn
           // KÍCH THƯỚC - kết quả tool cộng dồn qua từng step (web_fetch một mình đã
           // tới WEB_FETCH_MAX_CHARS ký tự), nên một lượt ít step vẫn phình được.
@@ -590,7 +638,7 @@ export async function runAgentTurn({
             threadId: latest.threadId,
             contextEpoch,
           }),
-          system: buildSystemPrompt(agent, latest, memory, account, isolated, compose),
+          system: buildSystemPrompt(agent, latest, memory, account, isolated, compose, axis),
           messages: tinChot,
           maxOutputTokens: tranOutput,
           maxRetries: 1,
@@ -783,6 +831,7 @@ export async function runAgentTurn({
       text: ROUTER_DOWN_REPLY,
       usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: result.steps.length, ...phiCuaLuot() },
       replyKind: "fallback_router_empty",
+      reasoningEffort: effortLuot,
     };
   }
 
@@ -838,6 +887,7 @@ export async function runAgentTurn({
       },
       // model thật viết lượt chốt thì vẫn tính là "agent" - chỉ khi CẢ lượt chốt cũng không ra chữ mới là fallback.
       replyKind: chotText ? "agent" : "fallback_step_limit",
+      reasoningEffort: effortLuot,
     };
   }
 
@@ -852,6 +902,7 @@ export async function runAgentTurn({
       ...phiCuaLuot(),
     },
     replyKind: "agent",
+    reasoningEffort: effortLuot,
   };
 }
 

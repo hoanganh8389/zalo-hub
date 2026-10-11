@@ -24,6 +24,8 @@ export async function recordLlmUsage(i: {
   errorCode?: string;
   finishReason?: string;
   stream?: boolean;
+  /** BC-17: lượt web (TwinChat, Twin GPT) */
+  channel?: "web";
 }): Promise<void> {
   if (i.tenantId <= 0) return;
   try {
@@ -45,6 +47,7 @@ export async function recordLlmUsage(i: {
         errorCode: i.errorCode,
         finishReason: i.finishReason,
         stream: i.stream,
+        channel: i.channel,
       }),
     );
   } catch (err) {
@@ -59,7 +62,7 @@ export async function recordLlmUsage(i: {
 export async function recordSideCallUsage(i: {
   tenantId: number;
   accountId: string;
-  purpose: "summary" | "test_turn" | "scheduled" | "vision";
+  purpose: "summary" | "test_turn" | "scheduled" | "vision" | "embeddings";
   model: string;
   usage: Partial<UsageReading> | null;
   startedAt: number;

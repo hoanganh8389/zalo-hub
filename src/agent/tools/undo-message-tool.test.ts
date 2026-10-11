@@ -74,7 +74,7 @@ function fakeApi(impl?: (payload: unknown, threadId: string, type: unknown) => P
 describe("undo_message", () => {
   it("chưa cấu hình owner: bị chặn, không gọi api.undo", async () => {
     let goi = 0;
-    const ctx = { api: fakeApi(async () => (goi++, {})), account: account(""), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: fakeApi(async () => (goi++, {})) }, account: account(""), message: dmMessage() } as any;
     const ra = await chay(undoTool.createUndoMessageTool(ctx), { threadId: "nhom-vibe" });
     assert.match(loiCuaTool(ra), /chưa cấu hình/i);
     assert.equal(goi, 0);
@@ -82,25 +82,25 @@ describe("undo_message", () => {
 
   it("đang ở TRONG NHÓM dù đúng senderId chủ: bị chặn", async () => {
     const msgTrongNhom = { ...dmMessage(), isGroup: true, threadType: ThreadType.Group } as ParsedMessage;
-    const ctx = { api: fakeApi(), account: account(OWNER), message: msgTrongNhom } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: fakeApi() }, account: account(OWNER), message: msgTrongNhom } as any;
     const ra = await chay(undoTool.createUndoMessageTool(ctx), { threadId: "nhom-vibe" });
     assert.match(loiCuaTool(ra), /chat riêng/);
   });
 
   it("sai senderId (không phải chủ): bị chặn", async () => {
-    const ctx = { api: fakeApi(), account: account(OWNER), message: dmMessage("nguoi-la") } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: fakeApi() }, account: account(OWNER), message: dmMessage("nguoi-la") } as any;
     const ra = await chay(undoTool.createUndoMessageTool(ctx), { threadId: "nhom-vibe" });
     assert.match(loiCuaTool(ra), /chỉ chủ tài khoản/i);
   });
 
   it("thread chưa có tin nào của bot còn thu hồi được -> báo rõ, không phải lỗi mù", async () => {
-    const ctx = { api: fakeApi(), account: account(OWNER), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: fakeApi() }, account: account(OWNER), message: dmMessage() } as any;
     const ra = await chay(undoTool.createUndoMessageTool(ctx), { threadId: "nhom-vibe" });
     assert.match(loiCuaTool(ra), /không có tin nào/i);
   });
 
   it("messageId chỉ định nhưng không tồn tại/sai thread -> báo rõ id đó", async () => {
-    const ctx = { api: fakeApi(), account: account(OWNER), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: fakeApi() }, account: account(OWNER), message: dmMessage() } as any;
     const ra = await chay(undoTool.createUndoMessageTool(ctx), { threadId: "nhom-vibe", messageId: 999999 });
     assert.match(loiCuaTool(ra), /id=999999/);
   });
@@ -119,10 +119,10 @@ describe("undo_message", () => {
 
     const goiThat: Array<{ payload: unknown; threadId: string; type: unknown }> = [];
     const ctx = {
-      api: fakeApi(async (payload, threadId, type) => {
+      port: { surface: "zalo_personal", zalo: fakeApi(async (payload, threadId, type) => {
         goiThat.push({ payload, threadId, type });
         return { status: 0 };
-      }),
+      }) },
       account: account(OWNER),
       message: dmMessage(),
     } as any;
@@ -160,7 +160,7 @@ describe("undo_message", () => {
 
     const goiThat: unknown[] = [];
     const ctx = {
-      api: fakeApi(async (payload) => (goiThat.push(payload), { status: 0 })),
+      port: { surface: "zalo_personal", zalo: fakeApi(async (payload) => (goiThat.push(payload), { status: 0 })) },
       account: account(OWNER),
       message: dmMessage(),
     } as any;
@@ -189,9 +189,9 @@ describe("undo_message", () => {
     });
 
     const ctx = {
-      api: fakeApi(async () => {
+      port: { surface: "zalo_personal", zalo: fakeApi(async () => {
         throw new Error("Message is too old to undo");
-      }),
+      }) },
       account: account(OWNER),
       message: dmMessage(),
     } as any;
@@ -221,11 +221,11 @@ describe("undo_message", () => {
 
     let lanGoi = 0;
     const ctx = {
-      api: fakeApi(async () => {
+      port: { surface: "zalo_personal", zalo: fakeApi(async () => {
         lanGoi++;
         if (lanGoi === 2) throw new Error("phần 2 lỗi");
         return { status: 0 };
-      }),
+      }) },
       account: account(OWNER),
       message: dmMessage(),
     } as any;

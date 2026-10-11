@@ -7,14 +7,27 @@ let sidecar: typeof import("./vision-sidecar.js");
 let visionStore: typeof import("../config/runtime-vision-settings.js");
 let descriptionStore: typeof import("../conversation/image-description-store.js");
 let database: typeof import("../conversation/database.js");
+let outbox: typeof import("../hub-sink/outbox-store.js");
+let tenantRegistry: typeof import("../tenant/tenant-registry.js");
+
+const TENANT = 321;
+const ACC = "acc-vision-usage";
 
 before(async () => {
-  dataDir = setupTestEnv();
+  dataDir = setupTestEnv({ CELL_SECRET: "test-secret" });
   sidecar = await import("./vision-sidecar.js");
   visionStore = await import("../config/runtime-vision-settings.js");
   descriptionStore = await import("../conversation/image-description-store.js");
   database = await import("../conversation/database.js");
+  outbox = await import("../hub-sink/outbox-store.js");
+  tenantRegistry = await import("../tenant/tenant-registry.js");
+  tenantRegistry.setTenantOf(ACC, TENANT);
 });
+
+async function visionEvents(): Promise<Record<string, unknown>[]> {
+  const due = await outbox.listDueOutbox(new Date(Date.now() + 60_000).toISOString());
+  return due.filter((r) => r.event === "llm_usage").map((r) => r.payload as Record<string, unknown>).filter((p) => p.purpose === "vision");
+}
 
 after(async () => {
   await database.closeDatabase();
@@ -192,5 +205,76 @@ describe("vision-sidecar", () => {
       "mô tả mới",
       "mô tả còn hạn phải được GIỮ - vế này bản cũ hứa trong tên nhưng không hề kiểm",
     );
+  });
+
+  describe("ghi usage purpose=vision (Z4.7b, S85-A6)", () => {
+    it("askAboutImage có identity + usage trả về ⇒ 1 event llm_usage purpose=vision, đúng model/cost", async () => {
+      await configureSidecar();
+      const answer = await sidecar.askAboutImage(
+        IMG,
+        "đếm cá",
+        async () => ({ text: "3 con cá", truncated: false, usage: { cost_usd: 0.0021, prompt_tokens: 900, completion_tokens: 40, cached_tokens: 0, reasoning_tokens: 0 } }),
+        { tenantId: TENANT, accountId: ACC, turnId: 777 },
+      );
+      assert.equal(answer, "3 con cá");
+
+      const events = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-777-0`);
+      assert.equal(events.length, 1);
+      assert.equal(events[0]!.model, "gemini-3.5-flash-lite");
+      assert.equal(events[0]!.cost_usd, 0.0021);
+      assert.equal(events[0]!.provider, "vision_sidecar");
+      assert.equal(events[0]!.is_error, false);
+    });
+
+    it("askAboutImage lỗi + có identity ⇒ vẫn ghi 1 event, is_error=true, cost 0 - rồi ném lại lỗi gốc", async () => {
+      await configureSidecar();
+      await assert.rejects(
+        () =>
+          sidecar.askAboutImage(
+            IMG,
+            "đếm cá",
+            async () => {
+              throw new Error("429 quota exceeded");
+            },
+            { tenantId: TENANT, accountId: ACC, turnId: 778 },
+          ),
+        /429 quota exceeded/,
+      );
+      const events = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-778-0`);
+      assert.equal(events.length, 1);
+      assert.equal(events[0]!.is_error, true);
+    });
+
+    it("describeImage có identity ⇒ ghi usage; cache hit lần 2 KHÔNG ghi thêm event", async () => {
+      await configureSidecar();
+      const first = await sidecar.describeImage(
+        { ...IMG, cacheKey: "media/vision-usage/t/a-0.jpg" },
+        async () => ({ text: "mô tả A", truncated: false, usage: { cost_usd: 0.0005, prompt_tokens: 500, completion_tokens: 20, cached_tokens: 0, reasoning_tokens: 0 } }),
+        { tenantId: TENANT, accountId: ACC, turnId: 779 },
+      );
+      assert.equal(first, "mô tả A");
+      const afterFirst = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-779-0`);
+      assert.equal(afterFirst.length, 1);
+
+      // Lần 2 trúng cache - KHÔNG gọi provider, KHÔNG ghi thêm usage nào
+      await sidecar.describeImage(
+        { ...IMG, cacheKey: "media/vision-usage/t/a-0.jpg" },
+        async () => ({ text: "KHÔNG ĐƯỢC gọi lại", truncated: false }),
+        { tenantId: TENANT, accountId: ACC, turnId: 780 },
+      );
+      const afterSecond = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-780-0`);
+      assert.equal(afterSecond.length, 0, "cache hit không gọi provider nên không có usage để ghi");
+    });
+
+    it("không truyền identity (ensureDescriptionsFor ambient, chủ cell, test cũ) ⇒ không ghi event nào", async () => {
+      await configureSidecar();
+      const before = (await visionEvents()).length;
+      await sidecar.describeImage(
+        { ...IMG, cacheKey: "media/vision-usage/t/no-identity-0.jpg" },
+        async () => ({ text: "mô tả", truncated: false, usage: { cost_usd: 0.01, prompt_tokens: 1, completion_tokens: 1, cached_tokens: 0, reasoning_tokens: 0 } }),
+      );
+      const after = (await visionEvents()).length;
+      assert.equal(after, before, "không identity = không biết ghi cho ai, phải im lặng bỏ qua");
+    });
   });
 });

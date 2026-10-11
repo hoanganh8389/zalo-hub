@@ -1,0 +1,14 @@
+{
+  "contract": "twin-agent-turn@1.2.0",
+  "name": "turn.zalo",
+  "notes": "SEAM-1 zalo (internal to the cell, BC-1). resolveTurnRole cases: owner = latest.senderId === account.ownerUserId (bundle policy.owner_uid) AND 1-1 (not a group) AND bundle owner_agent.principal present. Every other case is customer; isSelf never becomes a turn. The model never sees role_evidence. No raw UID in the envelope (principal.ref is a hash).",
+  "account": { "account_id": "100001", "owner_uid": "1234567890123456789", "owner_agent_principal": true, "modes": ["notebook", "astro_self"] },
+  "cases": [
+    { "name": "owner 1-1", "sender_uid": "1234567890123456789", "is_group": false, "is_self": false, "expect": { "turn": true, "role": "owner", "role_evidence": "owner_uid_match", "blocks": ["base", "owner_agent"], "modes": ["notebook", "astro_self"] } },
+    { "name": "owner in a group", "sender_uid": "1234567890123456789", "is_group": true, "is_self": false, "expect": { "turn": true, "role": "customer", "role_evidence": "default_customer", "blocks": ["base"], "modes": [] } },
+    { "name": "other sender 1-1", "sender_uid": "8123456789", "is_group": false, "is_self": false, "expect": { "turn": true, "role": "customer", "role_evidence": "default_customer", "blocks": ["base"], "modes": [] } },
+    { "name": "message written by the number itself", "sender_uid": "1234567890123456789", "is_group": false, "is_self": true, "expect": { "turn": false } },
+    { "name": "empty owner uid", "sender_uid": "1234567890123456789", "is_group": false, "is_self": false, "account_override": { "owner_uid": "" }, "expect": { "turn": true, "role": "customer", "role_evidence": "default_customer", "blocks": ["base"], "modes": [] } },
+    { "name": "no owner_agent principal in the bundle", "sender_uid": "1234567890123456789", "is_group": false, "is_self": false, "account_override": { "owner_agent_principal": false }, "expect": { "turn": true, "role": "customer", "role_evidence": "default_customer", "blocks": ["base"], "modes": [] } }
+  ]
+}

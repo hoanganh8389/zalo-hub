@@ -1,3 +1,4 @@
+import { isOwnerSender } from "../owner-sender.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi, type KetQuaLoiTool } from "./tool-failure-result.js";
 
@@ -30,7 +31,7 @@ export function chanDocCheoThread(ctx: Pick<ToolContext, "account" | "message">)
   if (ctx.message.isGroup) {
     return ketQuaLoi("Tool này chỉ dùng được trong chat riêng với chủ tài khoản, không dùng được trong nhóm.");
   }
-  if (ctx.message.senderId !== ctx.account.ownerUserId) {
+  if (!isOwnerSender(ctx.account.ownerUserId, ctx.message.senderId)) {
     return ketQuaLoi("Chỉ chủ tài khoản mới dùng được tool này.");
   }
   return null;

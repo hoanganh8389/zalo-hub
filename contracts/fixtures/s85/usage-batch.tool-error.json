@@ -1,0 +1,66 @@
+{
+  "contract": "bizcity-provider-plane/1.1",
+  "name": "usage-batch.tool-error",
+  "notes": "C85-2. A failed provider call still records: `units:0`, `is_error:true`, `error_code` set. Also covers the two new rejection reasons `unknown_tool` and `unit_mismatch` (unit sent does not match the tool's unit in C85-3).",
+  "request": {
+    "method": "POST",
+    "path": "/zalo-hub/usage",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "bizcity-provider-plane/1.1",
+      "cell_id": "zh-test-1",
+      "events": [
+        {
+          "type": "tool_usage",
+          "request_id": "zh-123-100123-5530-1-create_video",
+          "key_id": 123,
+          "account_id": 100123,
+          "service": "zalo_hub",
+          "purpose": "tool",
+          "tool": "create_video",
+          "provider": "openrouter",
+          "model": "openrouter/video-preview",
+          "unit": "second",
+          "units": 0,
+          "provider_cost_usd": null,
+          "tokens_prompt": 0,
+          "tokens_completion": 0,
+          "latency_ms": 4300,
+          "is_error": true,
+          "error_code": "provider_timeout",
+          "ts": "2026-09-30T07:20:00Z"
+        },
+        {
+          "type": "tool_usage",
+          "request_id": "zh-123-100123-5531-1-carrier_pigeon",
+          "key_id": 123,
+          "account_id": 100123,
+          "service": "zalo_hub",
+          "purpose": "tool",
+          "tool": "carrier_pigeon",
+          "provider": "openrouter",
+          "unit": "item",
+          "units": 1,
+          "provider_cost_usd": null,
+          "tokens_prompt": 0,
+          "tokens_completion": 0,
+          "latency_ms": 500,
+          "is_error": false,
+          "error_code": "",
+          "ts": "2026-09-30T07:21:00Z"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "accepted": 1,
+      "duplicate": 0,
+      "rejected": [
+        { "request_id": "zh-123-100123-5531-1-carrier_pigeon", "reason": "unknown_tool" }
+      ]
+    }
+  }
+}

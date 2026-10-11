@@ -1,0 +1,26 @@
+{
+  "contract": "bizcity-usage-read/1.0",
+  "name": "usage-by-tool",
+  "notes": "C85-4 `GET .../usage/by-tool`, from the s85 rollup - one row per tool for the requested range.",
+  "request": {
+    "method": "GET",
+    "path": "/zalo-hub/usage/by-tool?from=2026-09-30T00:00:00%2B07:00&to=2026-09-30T23:59:59%2B07:00&tz=Asia%2FHo_Chi_Minh",
+    "headers": { "Authorization": "Bearer <1api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-usage-read/1.0",
+      "key_id": 123,
+      "tz": "Asia/Ho_Chi_Minh",
+      "period": { "from": "2026-09-30T00:00:00+07:00", "to": "2026-09-30T23:59:59+07:00" },
+      "tools": [
+        { "tool": "create_image", "unit": "image", "requests": 17, "errors": 1, "units": 17, "cost_usd": 0.6817, "error_rate": 0.0588 },
+        { "tool": "stt", "unit": "second", "requests": 40, "errors": 0, "units": 312.5, "cost_usd": 0.0313, "error_rate": 0 },
+        { "tool": "web_search", "unit": "query", "requests": 37, "errors": 0, "units": 37, "cost_usd": 0.185, "error_rate": 0 }
+      ],
+      "fresh_at": "2026-09-30T07:20:00Z",
+      "pending_from_cell": false
+    }
+  }
+}

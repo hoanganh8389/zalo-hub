@@ -1,0 +1,31 @@
+{
+  "contract": "twin-agent-turn@1.2.0",
+  "name": "turn.twinchat",
+  "notes": "SEAM-1 web (CL-6 -> Hub -> BC-8). The site's `POST bizcity-twinchat/v1/chat/{nb}/turn` authenticates the WordPress user, resolves role + modes on the server (agent-mode-access@1) and builds this envelope; the Hub relays it to the cell `POST /wp/twin-agent/turn` (Bearer cell secret + X-BizCity-Key-Id, tenant.key_id must equal that key). The cell runs the SAME runAgentTurn as Zalo with a web ChannelPort (no Zalo tools) and answers SSE frames in the order of `expect_frames`. `account_id` = the number whose agent/Guru answers (site-chosen). `principal.user_hash` = the value the Zalo bundle carries for that user, so an owner reads the same packs on web and Zalo (BC-8 parity). `history` (additive in 1.x) = recent turns of the session, oldest first: the site owns web history, the cell stores none. No owner-capture from the web.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/twin-agent/turn",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "7", "Content-Type": "application/json", "Accept": "text/event-stream" },
+    "body": {
+      "contract": "twin-agent-turn@1.2.0",
+      "axis": "twin-agent-axis@1",
+      "trace_id": "01JTAATWINCHAT000000000001",
+      "surface": "twinchat",
+      "tenant": { "key_id": 7, "blog_id": 1 },
+      "account_id": "100001",
+      "principal": { "kind": "wp_user", "ref": "5f1c3a0b9e2d4c7a", "wp_user_id": 12, "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00" },
+      "role": "owner",
+      "role_evidence": "wp_principal",
+      "modes": ["notebook", "sales"],
+      "session": { "session_id": "tc_4412", "thread_key": "twinchat:12:26" },
+      "parts": [ { "type": "text", "text": "doanh số tháng này thế nào?" } ],
+      "history": [ { "role": "user", "text": "chào em" }, { "role": "assistant", "text": "Chào anh, em giúp gì được ạ?" } ],
+      "focus": { "notebook_id": 26 },
+      "guru_ref": "guru:41",
+      "sent_at": "2026-10-01T09:00:00Z"
+    }
+  },
+  "expect_frames": ["final_started", "final_token*", "tool_done*", "final_done", "end"],
+  "final_done_keys": ["trace_id", "answer_md", "finish_reason", "tokens", "model", "packs_read"],
+  "error_frame_keys": ["trace_id", "code", "message", "hint", "help_code", "retryable"]
+}

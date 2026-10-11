@@ -6,6 +6,7 @@
 import { brainLog } from "./log.js";
 import { pullPlatformConfig } from "./platform/config-store.js";
 import { startKnowledgeSync, stopKnowledgeSync } from "./knowledge/sync.js";
+import { startPackSync, stopPackSync } from "./packs/sync.js";
 
 export { brainLog, brainLogger } from "./log.js";
 export { tenantOfTurn } from "./tenant-of-turn.js";
@@ -28,13 +29,18 @@ export { saveTurnMeta, getTurnMeta, type TurnMeta } from "./trace/turn-meta.js";
 export { retrieveKnowledge, knowledgeSection } from "./knowledge/retrieve.js";
 export { syncTenantKnowledge, scheduleKnowledgeSync } from "./knowledge/sync.js";
 export { startTurnContext, resolveTurnContext } from "./context/prefetch.js";
+export { schedulePackSync, syncAccountPacks } from "./packs/sync.js";
+export { readPack, listPacks } from "./packs/store.js";
 
 /** Khởi động phần nền của brain-core: kéo platform config (lỗi ⇒ giữ bản đã lưu) + đồng bộ notebook mỗi 10 phút. */
 export function startBrainCore(): void {
   void pullPlatformConfig().then((r) => brainLog.info({ platformConfig: r }, "brain-core khởi động"));
   startKnowledgeSync();
+  // PHASE-0.87 BC-3: gói chiếu (projection-pack@1) - reconcile 10 phút
+  startPackSync();
 }
 
 export function stopBrainCore(): void {
   stopKnowledgeSync();
+  stopPackSync();
 }

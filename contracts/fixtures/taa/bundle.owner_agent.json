@@ -1,0 +1,29 @@
+{
+  "contract": "owner-agent-block@1.2.0",
+  "name": "bundle.owner_agent",
+  "notes": "SEAM-2 bundle (CL-4 -> BC-2). One account of config_bundle.accounts[]. `policy.owner_uid` is the EXISTING Bot Studio field \"UID chủ tài khoản\" (raw UID reaches only the cell, never logged). `owner_agent` is NEW and optional: an older bundle without it keeps the number customer-only. `principal` is present only when the number has owner_user_id > 0 AND owner_uid is non-empty (CL-4 checklist); otherwise `enabled:false` and `principal:null`. `modes` = agent-mode-access@1 of owner_user_id. `user_hash` = sha256(blog_id|owner_user_id|site_salt). Deploy cell before site.",
+  "account": {
+    "account_id": "100001",
+    "policy": { "owner_uid": "1234567890123456789" },
+    "owner_agent": {
+      "enabled": true,
+      "principal": {
+        "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
+        "modes": ["notebook", "astro_self"],
+        "uid_verified_at": null
+      },
+      "capture": { "files": true, "remember": true },
+      "owner_knowledge_ref": "u:5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00"
+    }
+  },
+  "account_without_owner": {
+    "account_id": "100002",
+    "policy": { "owner_uid": "" },
+    "owner_agent": {
+      "enabled": false,
+      "principal": null,
+      "capture": { "files": false, "remember": false },
+      "owner_knowledge_ref": ""
+    }
+  }
+}

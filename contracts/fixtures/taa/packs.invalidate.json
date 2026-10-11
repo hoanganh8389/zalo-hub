@@ -1,0 +1,18 @@
+{
+  "contract": "projection-pack@1.1.0",
+  "name": "packs.invalidate",
+  "notes": "SEAM-5 (CL-2/CL-D4 -> HB-1 -> BC-3). Site -> Hub `POST <HUB>/wp-json/bizcity/v1/zalo-hub/packs/invalidate` with the site's 1API key (60 s trailing debounce on the site). Hub keeps only zalo_hub accounts of that key and relays per cell `POST /wp/packs/invalidate {account_id, kinds[]}` with Bearer cell secret + X-BizCity-Key-Id. The cell marks the kinds stale and re-pulls (no data travels in the notice).",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs/invalidate",
+    "headers": { "Authorization": "Bearer <site_api_key>", "Content-Type": "application/json" },
+    "body": { "account_ids": ["100001"], "kinds": ["owner_knowledge", "notebook_meta"], "reason": "notebook_changed" }
+  },
+  "cell_request": {
+    "method": "POST",
+    "path": "/wp/packs/invalidate",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "7", "Content-Type": "application/json" },
+    "body": { "account_id": "100001", "kinds": ["owner_knowledge", "notebook_meta"], "reason": "notebook_changed" }
+  },
+  "response": { "status": 200, "body": { "ok": true, "accounts": 1, "cells": 1 } }
+}

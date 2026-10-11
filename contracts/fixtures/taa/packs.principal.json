@@ -1,0 +1,33 @@
+{
+  "contract": "projection-pack@1.2.0",
+  "name": "packs.principal",
+  "notes": "Wave 2 W2-3/W2-7/W2-9 (doc 50 §5.3). Per-person packs (`owner_knowledge`, `notebook_meta`, `astro_self`) take `principal=<user_hash>` on list and page; the Hub forwards it unchanged; the site maps the hash to the owner or an enabled staff member of THIS number (computed on the server) and runs the exporter as that user. No `principal` ⇒ the owner (wave 1 compatible). Unknown hash ⇒ 403 not_own_notebook. Site-wide kinds (sales/orders/customers/stock) ignore `principal` but still check that person's mode. The cell stores packs keyed (tenant, account, kind, user_hash).",
+  "request_list": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs?key_id=7&account_id=100001&principal=aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11",
+    "site_path": "/wp-json/bizcity-channel/v1/zalo-bridge/packs?account_id=100001&principal=aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
+  },
+  "response_list": {
+    "status": 200,
+    "body": {
+      "contract": "projection-pack@1.2.0",
+      "account_id": "100001",
+      "owner_user_id_hash": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11",
+      "principal_role": "staff",
+      "packs": [
+        { "kind": "owner_knowledge", "audience": "owner_agent", "mode": "notebook", "version": "v-11aa22bb", "as_of": "2026-10-01T09:10:00Z", "bytes": 2048, "items": 2, "enabled": true },
+        { "kind": "notebook_meta", "audience": "owner_agent", "mode": "notebook", "version": "v-33cc44dd", "as_of": "2026-10-01T09:10:00Z", "bytes": 160, "items": 1, "enabled": true },
+        { "kind": "sales", "audience": "owner_agent", "mode": "sales", "enabled": false, "reason": "mode_not_allowed" }
+      ],
+      "etag": "\"p-5e5e5e5e\""
+    }
+  },
+  "request_page": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/packs/owner_knowledge?key_id=7&account_id=100001&principal=aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11&limit=200"
+  },
+  "response_unknown_principal": {
+    "status": 403,
+    "body": { "ok": false, "code": "not_own_notebook", "message": "Người này không thuộc danh sách dùng Agent của số.", "hint": "Đồng bộ lại cấu hình số (Bot Studio) rồi kéo lại gói.", "help_code": "S87-PACK-403" }
+  }
+}

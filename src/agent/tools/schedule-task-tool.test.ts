@@ -62,7 +62,7 @@ function msg(overrides: Partial<ParsedMessage> = {}): ParsedMessage {
 
 function makeCtx(overrides: Partial<ToolContext> = {}): ToolContext {
   return {
-    api: {} as API,
+    port: { surface: "zalo_personal", zalo: {} as API },
     account: {
       id: "acc-1",
       label: "Test",

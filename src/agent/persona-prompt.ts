@@ -5,8 +5,12 @@ import type { MemoryContext } from "../conversation/memory-store.js";
 import { currentDateLine } from "../shared/current-datetime.js";
 import { khoiDieuDaNho } from "./memory-prompt-block.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
-import { listAvailableTools, type ToolDefinition } from "./tools/tool-registry.js";
-import { toolPersonaSections } from "./persona-tool-rules.js";
+import { listAvailableTools, type ToolDefinition, turnSenderOf } from "./tools/tool-registry.js";
+import { SITE_ACTION_RULE_KEY, toolPersonaSections } from "./persona-tool-rules.js";
+import { axisPersonaSections, type PromptAxis } from "./owner-agent-prompt.js";
+import { channelFormatOf } from "./channel-format.js";
+import { notebookScopes } from "./tools/owner-tools/notebook-search-tool.js";
+import { hasActionSiteTool } from "./tools/site-tool-definitions.js";
 import {
   THE_NOI_DUNG_NGOAI,
   TIEU_DE_KHA_NANG,
@@ -104,6 +108,10 @@ export type PromptMemory = {
 export type PromptCompose = {
   /** `compose.engine_rules_text` của Guru profile 1.2 - có thì đặt ĐẦU và bỏ luật trình bày riêng của cell */
   engineRulesText?: string;
+  /** PHASE-0.87 BC-5: Guru có notebook tại cell ⇒ tool `knowledge_search` có mặt (cùng bộ lọc với schema) */
+  guruNotebooks?: boolean;
+  /** PHASE-0.88 L2-6: số có bản gói `catalog` tại cell ⇒ tool `product_lookup` (cùng bộ lọc với schema) */
+  catalog?: boolean;
 };
 
 /**
@@ -134,13 +142,19 @@ export function buildSystemPrompt(
   account?: Pick<AccountConfig, "disabledTools">,
   isolated?: boolean,
   compose?: PromptCompose,
+  /** PHASE-0.87 BC-6: vai của lượt (owner/customer + modes). Vắng = đường cũ (lượt lịch, thử bot) - không thêm khối nào */
+  axis?: PromptAxis,
 ): string {
   // Chỉ ngày + thứ, không có giờ - giờ đổi mỗi phút sẽ vỡ prompt cache mỗi phút.
   // Không có dòng này model đoán ngày từ training data và trả lời sai.
   const luatSite = compose?.engineRulesText?.trim();
-  const sections = luatSite
-    ? [luatSite, BASE_INTRO, QUY_TAC_AN_TOAN, currentDateLine(botTimeZone())]
-    : [BASE_PERSONA, currentDateLine(botTimeZone())];
+  // PHASE-0.87 BC-7: nhánh bề mặt DUY NHẤT - khối định dạng kênh. Zalo (hoặc không axis) giữ nguyên từng byte như cũ.
+  const web = channelFormatOf(axis?.surface);
+  const sections = web
+    ? [`${web.intro}\n\n${web.rules}\n\n${QUY_TAC_AN_TOAN}`, currentDateLine(botTimeZone())]
+    : luatSite
+      ? [luatSite, BASE_INTRO, QUY_TAC_AN_TOAN, currentDateLine(botTimeZone())]
+      : [BASE_PERSONA, currentDateLine(botTimeZone())];
 
   if (account) {
     // Một lần lọc dùng cho CẢ mục "Khả năng" lẫn các khối luật: hai nơi tự lọc
@@ -154,10 +168,19 @@ export function buildSystemPrompt(
     // `agent` truyền cả vào đây chứ không chỉ vào buildAgentTools: từ khi agent
     // có lớp tắt tool riêng, thiếu nó thì mục "Khả năng" kể luôn tool mà chính
     // agent này đã tắt - đúng lớp bug bất biến kia sinh ra để chặn.
-    const available = listAvailableTools({ agent, account }, { isolated });
+    const available = listAvailableTools({ agent, account }, { isolated, axis, noZalo: web !== null, guruNotebooks: compose?.guruNotebooks === true, catalog: compose?.catalog === true, sender: turnSenderOf(account as { ownerUserId?: string }, msg) });
     sections.push(toolCapabilitySection(available));
-    sections.push(...toolPersonaSections(available.map((t) => t.key)));
+    // BC-16: notebook_search có hai scope - luật theo scope dùng khoá ảo, tính bằng CÙNG notebookScopes() với schema
+    const scopeKeys = available.some((t) => t.key === "notebook_search")
+      ? notebookScopes({ axis, guruNotebooks: compose?.guruNotebooks === true, tenantId: (account as { tenantId?: number }).tenantId ?? 0 }).map((s) => `notebook_search:${s}`)
+      : [];
+    // PHASE-0.88 L1-10: lượt chủ/nhân sự có tool ghi của website ⇒ luật "xem trước → hỏi → chỉ gọi lại khi đồng ý"
+    const siteActionKeys = hasActionSiteTool(available, axis?.siteTools) ? [SITE_ACTION_RULE_KEY] : [];
+    sections.push(...toolPersonaSections([...available.map((t) => t.key), ...scopeKeys, ...siteActionKeys]));
   }
+
+  // PHASE-0.87 BC-6: khối theo VAI (không theo bề mặt) - lớp phủ chủ hoặc luật base "chỉ chủ mới lưu được"
+  if (axis) sections.push(...axisPersonaSections(axis));
 
   if (agent.persona.trim()) {
     sections.push(`Persona riêng của bạn (tên agent: ${agent.name}):\n${agent.persona.trim()}`);

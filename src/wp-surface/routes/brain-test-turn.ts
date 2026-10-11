@@ -19,6 +19,11 @@ const body = z.object({
   conversation_id: z.string().min(1).max(128).optional(),
   thread_kind: z.enum(["user", "group"]).optional(),
   sender_name: z.string().max(80).optional(),
+  // PHASE-0.87: giả lập vai (chỉ admin site - Bot Studio); cell không nới quyền: mode = giao với mode thật của chủ
+  as_role: z.enum(["owner", "staff", "customer"]).optional(),
+  // W2: nhân sự nào (user_hash trong owner_agent.staff[] của số); hash lạ ⇒ lượt khách
+  as_user_hash: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
+  as_modes: z.array(z.string().max(40)).max(10).optional(),
 });
 
 export function makeBrainTestTurnRoutes(deps: Parameters<typeof runTestTurn>[1] = {}): Hono<WpEnv> {
@@ -39,6 +44,9 @@ export function makeBrainTestTurnRoutes(deps: Parameters<typeof runTestTurn>[1] 
           threadKind: parsed.data.thread_kind,
           senderName: parsed.data.sender_name,
           accountRunning: wpRuntime().isAccountRunning(acc.id),
+          asRole: parsed.data.as_role,
+          asModes: parsed.data.as_modes,
+          asUserHash: parsed.data.as_user_hash,
         },
         deps,
       );

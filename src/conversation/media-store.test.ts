@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { cleanupTestEnv, setupTestEnv } from "../shared/test-env-setup.js";
+import { fakeAgentProfile } from "../shared/fake-agent-profile.js";
 
 // media-store đọc dataDir từ env lúc import nên phải setupTestEnv trước, import động sau
 let dataDir: string;
@@ -113,13 +114,15 @@ describe("transcribeBatchVoice", () => {
   const CFG = { sttBaseUrl: "https://router.test", sttModel: "gemini-3.5-flash", sttApiKey: "sk-stt", sttEnabled: true };
   const KHONG_CAU_HINH = { sttBaseUrl: "", sttModel: "", sttApiKey: null, sttEnabled: true };
   const DA_TAT = { ...CFG, sttEnabled: false };
+  /** PHASE-0.85 §Z1.2: `transcribeBatchVoice` nhận `ProviderScope`, không nhận agent trần - scope chủ cell (tenantId 0) cho test hành vi cũ. */
+  const scope0 = (patch: Parameters<typeof fakeAgentProfile>[0]) => ({ tenantId: 0, agent: fakeAgentProfile(patch) });
 
   it("nút gạt TẮT -> báo cho biết, KHÔNG gọi tải/phiên âm (dù đã cấu hình đủ)", async () => {
     const msg = { voiceUrl: "https://z.vn/v.m4a", text: "" };
     let taiGoi = false;
     let phienAmGoi = false;
     await store.transcribeBatchVoice(
-      DA_TAT,
+      scope0(DA_TAT),
       [msg],
       async () => {
         taiGoi = true;
@@ -140,7 +143,7 @@ describe("transcribeBatchVoice", () => {
     let taiGoi = false;
     let phienAmGoi = false;
     await store.transcribeBatchVoice(
-      KHONG_CAU_HINH,
+      scope0(KHONG_CAU_HINH),
       [msg],
       async () => {
         taiGoi = true;
@@ -158,14 +161,14 @@ describe("transcribeBatchVoice", () => {
 
   it("tải audio thất bại -> báo lỗi tải, không throw", async () => {
     const msg = { voiceUrl: "https://z.vn/v.m4a", text: "" };
-    await store.transcribeBatchVoice(CFG, [msg], async () => null, async () => "không tới đây");
+    await store.transcribeBatchVoice(scope0(CFG), [msg], async () => null, async () => "không tới đây");
     assert.equal(msg.text, "[Tin nhắn thoại - không tải được file âm thanh]");
   });
 
   it("phiên âm ném lỗi -> báo lỗi phiên âm, không văng lên caller", async () => {
     const msg = { voiceUrl: "https://z.vn/v.m4a", text: "" };
     await store.transcribeBatchVoice(
-      CFG,
+      scope0(CFG),
       [msg],
       async () => ({ data: Buffer.from([1]), mediaType: "audio/mp4", fileName: "v.m4a" }),
       async () => {
@@ -178,7 +181,7 @@ describe("transcribeBatchVoice", () => {
   it("phiên âm thành công nhưng rỗng -> báo không nghe rõ", async () => {
     const msg = { voiceUrl: "https://z.vn/v.m4a", text: "" };
     await store.transcribeBatchVoice(
-      CFG,
+      scope0(CFG),
       [msg],
       async () => ({ data: Buffer.from([1]), mediaType: "audio/mp4", fileName: "v.m4a" }),
       async () => "   ",
@@ -189,7 +192,7 @@ describe("transcribeBatchVoice", () => {
   it("phiên âm thành công có chữ -> text = transcript, không thêm tiền tố", async () => {
     const msg = { voiceUrl: "https://z.vn/v.m4a", text: "" };
     await store.transcribeBatchVoice(
-      CFG,
+      scope0(CFG),
       [msg],
       async () => ({ data: Buffer.from([1]), mediaType: "audio/mp4", fileName: "v.m4a" }),
       async () => "cho tôi hỏi giờ mở cửa",
@@ -200,7 +203,7 @@ describe("transcribeBatchVoice", () => {
   it("tin không có voiceUrl -> bỏ qua, giữ nguyên text", async () => {
     const msg = { text: "chào bot" };
     await store.transcribeBatchVoice(
-      CFG,
+      scope0(CFG),
       [msg],
       async () => {
         throw new Error("không được gọi");

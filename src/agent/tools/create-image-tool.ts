@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
 import { isImageGenConfigured } from "../../config/runtime-image-settings.js";
@@ -13,6 +14,7 @@ import { collectRecentImagePaths } from "./read-image-tool.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { guiFileKemCaption } from "./send-attachment-with-caption.js";
 import { ghiChuDaGuiAnh, ghiChuDaGuiChu } from "./sent-by-tool-note.js";
+import { meterTool } from "../../brain-core/usage/tool-usage.js";
 import type { ToolContext } from "./index.js";
 
 /**
@@ -82,7 +84,7 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
         .describe("Cần nền trong suốt (logo, sticker, icon để ghép lên nền khác)"),
       caption: z.string().optional().describe("Lời nhắn gửi kèm ảnh"),
     }),
-    execute: async ({ mode, prompt, imageIndex, transparentBackground, caption }) => {
+    execute: async ({ mode, prompt, imageIndex, transparentBackground, caption }, { toolCallId }) => {
       const threadKey = `${ctx.account.id}:${ctx.message.threadId}`;
 
       if (!isImageGenConfigured()) {
@@ -133,7 +135,7 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
 
       // Chỉ báo sau khi chắc chắn sẽ vẽ thật
       await enqueueSend(threadKey, () =>
-        ctx.api.sendMessage(
+        zaloOf(ctx).sendMessage(
           {
             // "1-3 phút" chứ không phải "1 phút": đo thật 60 giây cho ảnh
             // thường, 135 giây cho trang nhiều chữ. Hứa 1 phút là hứa hụt.
@@ -155,23 +157,31 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
         });
 
       try {
-        const image = await veVoiMotLanThuLai(
-          (p) => generate(p),
-          { prompt, refImage, transparentBackground },
+        // PHASE-0.85 §Z4.5 (S85-A6): 1 ảnh gửi được = units:1. `provider_cost_usd: null` - endpoint
+        // vẽ ảnh không trả giá thật ở đây (khác chat completions), Hub tính theo bảng giá C85-3.
+        const image = await meterTool(
+          { tenantId: ctx.account.tenantId, accountId: ctx.account.id, threadId: ctx.message.threadId, turnId: ctx.turnId, callId: toolCallId, tool: "create_image", provider: "image_gen", unit: "image" },
           async () => {
-            // KHÔNG trừ thêm suất: `checkImageRateLimit` đã chạy ở trên và lần
-            // hụt vừa rồi đã tiêu mất một suất rồi. Bắt trả giá hai suất cho
-            // một tấm ảnh là phạt người dùng vì lỗi của provider.
-            await enqueueSend(threadKey, () =>
-              ctx.api.sendMessage({ msg: TIN_THU_LAI }, ctx.message.threadId, ctx.message.threadType),
+            const value = await veVoiMotLanThuLai(
+              (p) => generate(p),
+              { prompt, refImage, transparentBackground },
+              async () => {
+                // KHÔNG trừ thêm suất: `checkImageRateLimit` đã chạy ở trên và lần
+                // hụt vừa rồi đã tiêu mất một suất rồi. Bắt trả giá hai suất cho
+                // một tấm ảnh là phạt người dùng vì lỗi của provider.
+                await enqueueSend(threadKey, () =>
+                  zaloOf(ctx).sendMessage({ msg: TIN_THU_LAI }, ctx.message.threadId, ctx.message.threadType),
+                );
+                ctx.ghiNhanDaGui?.(ghiChuDaGuiChu(TIN_THU_LAI));
+              },
             );
-            ctx.ghiNhanDaGui?.(ghiChuDaGuiChu(TIN_THU_LAI));
+            return { value, units: 1, providerCostUsd: null };
           },
         );
         const fileName = `anh-${Date.now()}.${image.ext}`;
         await withNamedTempFile(fileName, image.data, (filePath) =>
           guiFileKemCaption(
-            ctx.api,
+            zaloOf(ctx),
             threadKey,
             ctx.message.threadId,
             ctx.message.threadType,

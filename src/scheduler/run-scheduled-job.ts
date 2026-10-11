@@ -8,6 +8,7 @@
  * (luật goclaw: chỉ output THÀNH CÔNG mới deliver).
  */
 
+import { zaloChannelPort } from "../agent/channel-port.js";
 import type { API, ThreadType } from "zca-js";
 import { runAgentTurn } from "../agent/agent-loop.js";
 import type { StepTrace } from "../agent/agent-step-trace.js";
@@ -249,10 +250,11 @@ async function runAgentJobInSlot(
   await runInTurnLogContext({ accountId: job.accountId, threadId: job.threadId, turnId }, async () => {
     try {
       const result = await runAgentTurn({
-        api,
+        port: zaloChannelPort(api),
         account,
         batch: [message],
         trace,
+        turnId,
         isolated: true,
         resolveModel: options.resolveModel,
       });

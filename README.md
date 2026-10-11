@@ -1,5 +1,7 @@
 <p align="center"><strong>zalo-agent</strong></p>
 
+> **Trục chuẩn:** [R-TWIN-AGENT-AXIS](../docs/rules/PHASE-0-RULE-TWIN-AGENT-AXIS.md) — một agent (brain-core) · một luồng twin · hai vai (chủ / khách) · dữ liệu theo gói. Lane brain-core: [PHASE-0.87 · 10-LANE-BC](../core/channel-gateway/docs/PHASE-0.87-OWNER-AGENT-VERTICAL-TOOLS/10-LANE-BC-BRAIN-CORE.md).
+
 <p align="center">
 Bot AI thường trú trên Zalo <strong>tài khoản cá nhân</strong>. Nhiều account chạy chung một tiến trình,<br/>
 mỗi account một "não" riêng, 44 công cụ, dashboard web đầy đủ. Tự host, không phụ thuộc nhà cung cấp LLM nào.

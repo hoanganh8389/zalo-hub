@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
 import type { ToolContext } from "./index.js";
@@ -58,7 +59,7 @@ export function createKickMemberTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        const ketQua = await ctx.api.removeUserFromGroup(userId, gid);
+        const ketQua = await zaloOf(ctx).removeUserFromGroup(userId, gid);
         if (ketQua.errorMembers.includes(userId)) {
           return ketQuaLoi("Zalo từ chối - bot có thể không đủ quyền admin/phó nhóm, hoặc người này đã rời nhóm.");
         }
@@ -84,7 +85,7 @@ export function createTransferGroupOwnerTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        await ctx.api.changeGroupOwner(userId, gid);
+        await zaloOf(ctx).changeGroupOwner(userId, gid);
         return `Đã chuyển quyền trưởng nhóm ${gid} cho ${userId}.`;
       } catch (err) {
         return ketQuaLoi(`Chuyển quyền thất bại: ${err instanceof Error ? err.message : String(err)}`);
@@ -107,8 +108,8 @@ export function createSetGroupDeputyTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        if (isDeputy) await ctx.api.addGroupDeputy(userId, gid);
-        else await ctx.api.removeGroupDeputy(userId, gid);
+        if (isDeputy) await zaloOf(ctx).addGroupDeputy(userId, gid);
+        else await zaloOf(ctx).removeGroupDeputy(userId, gid);
         return isDeputy
           ? `Đã bổ nhiệm ${userId} làm phó nhóm ${gid}.`
           : `Đã gỡ vai trò phó nhóm của ${userId} ở nhóm ${gid}.`;
@@ -131,7 +132,7 @@ export function createListPendingGroupMembersTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        const ketQua = await ctx.api.getPendingGroupMembers(gid);
+        const ketQua = await zaloOf(ctx).getPendingGroupMembers(gid);
         if (ketQua.users.length === 0) return "Nhóm này hiện không có thành viên nào đang chờ duyệt.";
         return ketQua.users.map((u) => `${u.dpn} (uid=${u.uid})`).join("\n");
       } catch (err) {
@@ -156,7 +157,7 @@ export function createReviewPendingMemberTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        const ketQua = await ctx.api.reviewPendingMemberRequest({ members: userId, isApprove: approve }, gid);
+        const ketQua = await zaloOf(ctx).reviewPendingMemberRequest({ members: userId, isApprove: approve }, gid);
         const trangThai = ketQua[userId];
         if (trangThai !== 0) {
           return ketQuaLoi(`Zalo từ chối yêu cầu (mã trạng thái ${String(trangThai)}) - người này có thể đã rời khỏi danh sách chờ hoặc đã ở trong nhóm.`);
@@ -183,8 +184,8 @@ export function createSetGroupMemberBlockedTool(ctx: ToolContext) {
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
       try {
-        if (blocked) await ctx.api.addGroupBlockedMember(userId, gid);
-        else await ctx.api.removeGroupBlockedMember(userId, gid);
+        if (blocked) await zaloOf(ctx).addGroupBlockedMember(userId, gid);
+        else await zaloOf(ctx).removeGroupBlockedMember(userId, gid);
         return blocked ? `Đã chặn ${userId} khỏi nhóm ${gid}.` : `Đã bỏ chặn ${userId} ở nhóm ${gid}.`;
       } catch (err) {
         return ketQuaLoi(`Thao tác chặn thất bại: ${err instanceof Error ? err.message : String(err)}`);

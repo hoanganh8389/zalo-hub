@@ -98,6 +98,26 @@ export async function enqueueOutbox(tenantId: number, accountId: string, payload
   return r.lastInsertId;
 }
 
+/**
+ * PHASE-0.87 BC-9/BC-13: ghi MỘT lần theo `idempotency_key` - batch chạy lại (batch journal sau crash, retry) không nhân đôi
+ * sự kiện. Tìm trong outbox của đúng tenant+account+event (dòng `sent` giữ 3 ngày, `dead` giữ lại) - trả null khi đã có.
+ */
+export async function enqueueOutboxOnce(tenantId: number, accountId: string, payload: HubEvent & { idempotency_key: string }): Promise<number | null> {
+  const needle = JSON.stringify(payload.idempotency_key); // có ngoặc kép ⇒ không khớp tiền tố của khoá khác
+  const rows = await getDb().all<{ payload: string }>(
+    "SELECT payload FROM outbox WHERE tenant_id = ? AND account_id = ? AND event = ? AND payload LIKE ?",
+    [tenantId, accountId, payload.event, `%${needle.replace(/[%_\\]/g, "_")}%`],
+  );
+  for (const r of rows) {
+    try {
+      if ((JSON.parse(r.payload) as { idempotency_key?: string }).idempotency_key === payload.idempotency_key) return null;
+    } catch {
+      /* dòng hỏng - bỏ qua */
+    }
+  }
+  return enqueueOutbox(tenantId, accountId, payload);
+}
+
 /** Event đến hạn gửi, cũ nhất trước */
 export async function listDueOutbox(nowUtc: string, limit = 50): Promise<OutboxRow[]> {
   const rows = await getDb().all<Row>(

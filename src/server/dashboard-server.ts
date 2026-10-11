@@ -28,6 +28,7 @@ import { providerRoutes } from "./routes/provider-routes.js";
 import { scheduleRoutes } from "./routes/schedule-routes.js";
 import { threadRoutes } from "./routes/thread-routes.js";
 import { imageRoutes } from "./routes/image-routes.js";
+import { platformMediaRoutes } from "./routes/platform-media-routes.js";
 import { toolRoutes } from "./routes/tool-routes.js";
 import { traceRoutes } from "./routes/trace-routes.js";
 import { tuningRoutes } from "./routes/tuning-routes.js";
@@ -170,6 +171,8 @@ export function buildDashboardApp(): Hono {
   // PHASE-0.81 A5.3b: persona mặc định cho tenant zalo-hub chưa cấu hình (C-9)
   app.route("/api/tenant-persona", tenantPersonaRoutes);
   app.route("/api/image-gen", imageRoutes);
+  // PHASE-0.85 §Z1.7: cấu hình nhà cung cấp nền tảng cho TTS/STT/nhạc/video/Apify của tenant
+  app.route("/api/platform-media", platformMediaRoutes);
   app.route("/api/traces", traceRoutes);
   app.route("/api/logs", logRoutes);
   app.route("/api/schedule", scheduleRoutes);

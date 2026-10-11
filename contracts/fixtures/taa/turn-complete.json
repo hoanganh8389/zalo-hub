@@ -1,0 +1,35 @@
+{
+  "contract": "twin-agent-turn-complete@1.0.0",
+  "name": "turn-complete",
+  "notes": "SEAM-3 (BC-9 -> HB-3 -> CL-5). Cell outbox -> POST <HUB>/wp-json/bizcity/v1/zalo-hub/turn-complete (Bearer cell secret) -> Hub -> POST {site}/wp-json/bizcity-twin/v1/turn-complete with the per-account callback Bearer (derived from the number's /inbound callback URL). For zalo_personal the existing bot_reply keeps feeding the CRM; turn-complete adds the twin record. Site dedupes on idempotency_key and each event_uuid, persists into the twin event stream, enqueues (never inline) memory work. 4xx dead-letters, 5xx retries 48 h.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/turn-complete",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "event": "twin_agent_turn_complete",
+      "contract": "twin-agent-turn-complete@1.0.0",
+      "idempotency_key": "taa:7:zalo_personal:01JTAA0000000000000000TRN1",
+      "trace_id": "01JTAA0000000000000000TRN1",
+      "surface": "zalo_personal",
+      "account_id": "100001",
+      "wp_user_id": 0,
+      "role": "owner",
+      "modes": ["notebook", "astro_self"],
+      "blocks": ["base", "owner_agent"],
+      "answer_md": "Dạ, mình đã lưu bảng giá vào sổ ghi chú ngày 01/10.",
+      "finish_reason": "stop",
+      "model": "openai/gpt-4o-mini",
+      "tokens": { "prompt": 1234, "completion": 45 },
+      "tools": [{ "tool": "notebook_search", "ok": true, "ms": 3 }],
+      "packs_read": [{ "kind": "owner_knowledge", "version": "v-1a2b3c4d", "as_of": "2026-10-01T09:10:00Z" }],
+      "captured": 1,
+      "spans": { "t_recv": 0, "t_ctx_ready": 40, "t_first_token": 900, "t_done": 3200 },
+      "events": [
+        { "event_uuid": "2b7e1f3c-9a44-4d1e-8f62-5c0b8a1d2e3f", "event_type": "assistant_message", "payload": { "chars": 52 } }
+      ]
+    }
+  },
+  "response": { "status": 200, "body": { "ok": true, "duplicate": false, "stored": 1 } },
+  "response_duplicate": { "status": 200, "body": { "ok": true, "duplicate": true, "stored": 0 } }
+}

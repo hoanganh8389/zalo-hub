@@ -1,3 +1,4 @@
+import { zaloChannelPort } from "../agent/channel-port.js";
 import type { API } from "zca-js";
 import { runAgentTurn, type AgentTurnParams } from "../agent/agent-loop.js";
 import { maHttpCua, phanLoaiLoiProvider, tomTatLoiProvider } from "../agent/provider-error-classifier.js";
@@ -46,6 +47,12 @@ import {
   recordLlmSuccess,
 } from "../tenant/tenant-quota.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
+// PHASE-0.87 (R-TWIN-AGENT-AXIS) - adapter Zalo: vai của lượt, tự lưu file của chủ, ghi ngược turn-complete
+import { CUSTOMER_ROLE, isAgentRole, resolveTurnRole } from "../agent/turn-role.js";
+import type { TurnAxis } from "../agent/turn-axis.js";
+import { attachmentsOf, captureDayLabel, captureNoteLine, captureOwnerFiles } from "../agent/owner-capture.js";
+import { emitTurnComplete, zaloTraceId } from "../agent/turn-complete.js";
+import { botTimeZone } from "../config/runtime-tuning-settings.js";
 
 const log = createLogger("message-turn");
 const TECHNICAL_ERROR_REPLY_TIMEOUT_MS = 15_000;
@@ -159,6 +166,34 @@ async function xuLyLuot(
   const latest = batch[batch.length - 1]!;
   // PHASE-0.81 C-7: trace nguồn của lượt (agent-loop điền guru/context/knowledge/llm), lưu agent_turns.meta ở finally
   const meta: TurnMeta = {};
+  // PHASE-0.87 BC-1: vai từ dữ kiện server (UID chủ + 1-1 + bundle có principal), TRƯỚC runAgentTurn. Tin isSelf không
+  // bao giờ tới đây (router bỏ); lỡ tới thì coi như khách - không đổi hành vi cũ.
+  const vai = resolveTurnRole({ account: config, latest });
+  const role = vai.turn ? vai : CUSTOMER_ROLE;
+  const axis: TurnAxis = {
+    surface: "zalo_personal",
+    role: role.role,
+    modes: [...role.modes],
+    blocks: [...role.blocks],
+    userHash: role.userHash,
+    traceId: zaloTraceId(env.CELL_ID, turnId),
+    tenantId: tenantIdOf(config.id),
+    accountId: config.id,
+    // W2-10: công tắc lưu của ĐÚNG người của lượt (chủ: capture của số; nhân sự: capture của dòng staff đó)
+    capture: { files: isAgentRole(role.role) && role.capture.files, remember: isAgentRole(role.role) && role.capture.remember },
+    anchorMsgId: latest.msgId || `turn-${turnId}`,
+    packsRead: [],
+    captured: 0,
+    rememberCalls: 0,
+  };
+  let turnResult: Awaited<ReturnType<typeof runAgentTurn>> | undefined;
+  /** BC-13: file/ảnh/thoại của CHỦ ⇒ outbox owner-capture, mỗi tệp một item, không phụ thuộc model */
+  const luuFileCuaChu = async (msgs: ParsedMessage[]): Promise<number> => {
+    if (!isAgentRole(axis.role) || !axis.capture.files) return 0;
+    const moi = await captureOwnerFiles({ tenantId: axis.tenantId, accountId: axis.accountId, userHash: axis.userHash, traceId: axis.traceId, role: axis.role }, msgs);
+    axis.captured += moi;
+    return attachmentsOf(msgs).length;
+  };
   const goiLuc = Date.now();
   const threadKey = `${config.id}:${latest.threadId}`;
   const replyTarget: ReplyTarget = {
@@ -237,10 +272,18 @@ async function xuLyLuot(
     // AWAIT cùng lý do: transcript phải sẵn sàng TRƯỚC khi model thấy tin này -
     // tin thoại chen giữa lượt cũng phải được hiểu chứ không chỉ tin mở đầu.
     if (!agentHieuLuc) throw new Error("agent chưa được phân giải trước khi xử lý tin chen");
-    await phienAmThoai(agentHieuLuc, moi);
+    await phienAmThoai(
+      { tenantId: config.tenantId, agent: agentHieuLuc },
+      moi,
+      undefined,
+      undefined,
+      { accountId: config.id, threadId: latest.threadId, turnId },
+    );
     // AWAIT cùng lý do: nội dung file trích được phải sẵn sàng TRƯỚC khi model
     // thấy tin này.
-    await docBatch(moi);
+    await docBatch(moi, undefined, undefined, { tenantId: config.tenantId }, { accountId: config.id, turnId });
+    // PHASE-0.87 BC-13: file chủ gửi chen giữa lượt cũng được lưu (idempotency theo msg_id)
+    await luuFileCuaChu(moi);
     return moi;
   };
 
@@ -329,9 +372,18 @@ async function xuLyLuot(
       // và các lượt sau nạp lại được ảnh này từ history.
       await luuAnh(config.id, batch);
       // Phiên âm tin thoại TRƯỚC lượt agent + TRƯỚC writeBatchToHistory.
-      await phienAmThoai(agentHieuLuc, batch);
+      await phienAmThoai(
+        { tenantId: config.tenantId, agent: agentHieuLuc },
+        batch,
+        undefined,
+        undefined,
+        { accountId: config.id, threadId: latest.threadId, turnId },
+      );
       // Đọc file đính kèm cùng lý do - TRƯỚC lượt agent + TRƯỚC writeBatchToHistory.
-      await docBatch(batch);
+      await docBatch(batch, undefined, undefined, { tenantId: config.tenantId }, { accountId: config.id, turnId });
+      // PHASE-0.87 BC-13: lượt CHỦ có tệp ⇒ ghi outbox owner-capture trước khi gọi model, rồi cho model một dòng để xác nhận
+      const soTep = await luuFileCuaChu(batch);
+      if (soTep > 0) axis.captureNote = captureNoteLine(soTep, captureDayLabel(new Date(), botTimeZone()), axis.role);
 
       // Circuit breaker LLM theo tenant (1c-3): mạch mở ⇒ không gọi Hub, ném
       // ra để nhánh catch ghi trace + im lặng (không nhắn câu lỗi cho khách).
@@ -346,10 +398,11 @@ async function xuLyLuot(
       // Chạy agent TRƯỚC khi ghi history: runAgentTurn tự đọc history cũ và tự
       // ghép batch hiện tại vào input - ghi trước sẽ khiến tin mới lặp 2 lần.
       return chayAgent({
-        api,
+        port: zaloChannelPort(api),
         account: config,
         batch,
         trace,
+        turnId,
         resolveModel: options.resolveModel,
         layTinChen,
         ghiNhanDaGui,
@@ -357,12 +410,14 @@ async function xuLyLuot(
         meta,
         spans,
         streamReply: stream,
+        axis,
       });
       })(), timeoutMs);
     } catch (err) {
       if (err instanceof AgentTurnTimeoutError) abortController.abort();
       throw err;
     }
+    turnResult = result;
     await finishAgentTurn(turnId, result.usage);
     // Từ đây trở đi lượt đã CHỐT SỔ THẬT. Nhánh catch bên dưới không được chốt
     // lại nữa - xem giải thích ở đó.
@@ -531,6 +586,32 @@ async function xuLyLuot(
     stopTyping();
     spans.mark("t_done");
     meta.spans = spans.toJSON();
+    // PHASE-0.87 BC-12: bằng chứng trục (không UID, không user_hash)
+    Object.assign(meta, {
+      axis: "twin-agent-axis@1",
+      surface: axis.surface,
+      role: axis.role,
+      modes: axis.modes,
+      blocks: axis.blocks,
+      packs_read: axis.packsRead,
+      captured: axis.captured,
+      trace_id: axis.traceId,
+      // PHASE-0.88: lời gọi MCP của lượt chủ/nhân sự (tên tool chuẩn, ms, ok, degraded) - không có tham số/nội dung
+      ...(axis.mcpCalls?.length ? { mcp_calls: axis.mcpCalls } : {}),
+    } satisfies Partial<TurnMeta>);
     await saveTurnMeta(turnId, meta);
+    // PHASE-0.87 BC-9: ghi ngược turn-complete (bot_reply vẫn đi như cũ cho CRM). Lượt im lặng vì cổng quyền/mạch mở
+    // không có câu trả lời nào ⇒ không có bản ghi twin.
+    if (meta.reply_kind !== "silent") {
+      await emitTurnComplete({
+        axis,
+        answer: turnResult?.text ?? "",
+        finishReason: turnResult ? "stop" : "error",
+        model: turnResult?.usage.model ?? meta.llm?.model ?? "",
+        tokens: { prompt: turnResult?.usage.inputTokens ?? 0, completion: turnResult?.usage.outputTokens ?? 0 },
+        trace,
+        spans: meta.spans ?? {},
+      });
+    }
   }
 }

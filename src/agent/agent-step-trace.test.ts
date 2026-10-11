@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { summarizeStep, type RawStep } from "./agent-step-trace.js";
+import { BRAIN_USAGE_KEY } from "../brain-core/usage/read-usage.js";
 
 /**
  * Module thuần (không env, không DB) nên test chạy thẳng, không cần setupTestEnv.
@@ -225,5 +226,21 @@ describe("summarizeStep - cờ `hong` cho nhánh hỏng của tool", () => {
       1,
     );
     assert.equal(t.toolResults[0]!.hong, undefined);
+  });
+});
+
+describe("summarizeStep - costUsd (PHASE-0.85 §Z4.8)", () => {
+  it("providerMetadata có cost thật (OpenRouter) -> costUsd đúng giá trị", () => {
+    const t = summarizeStep(
+      { providerMetadata: { [BRAIN_USAGE_KEY]: { cost_usd: 0.0042, prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0, reasoning_tokens: 0 } } },
+      500,
+      1,
+    );
+    assert.equal(t.costUsd, 0.0042);
+  });
+
+  it("không có providerMetadata (provider khác OpenRouter) -> costUsd null, không throw", () => {
+    const t = summarizeStep({}, 500, 1);
+    assert.equal(t.costUsd, null);
   });
 });

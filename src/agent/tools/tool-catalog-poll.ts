@@ -5,6 +5,7 @@ import type { ToolDefinition } from "./tool-catalog-types.js";
 export const POLL_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     key: "create_poll",
+    platform: "zalo",
     label: "Tạo bình chọn",
     description: "Tạo một bình chọn (poll) trong nhóm",
     group: "action",
@@ -12,6 +13,7 @@ export const POLL_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     key: "lock_poll",
+    platform: "zalo",
     label: "Khóa bình chọn",
     description: "Khóa một bình chọn đang diễn ra, không cho vote thêm",
     group: "action",

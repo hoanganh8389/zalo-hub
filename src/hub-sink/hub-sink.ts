@@ -112,11 +112,13 @@ export async function drainOutbox(nowUtc = new Date().toISOString()): Promise<nu
   let sent = 0;
   try {
     const due = await listDueOutbox(nowUtc, 50);
+    // PHASE-0.81 A3.4 + PHASE-0.85 §Z4.3 (C85-2): usage (llm_usage + tool_usage) đi THEO LÔ tới route
+    // riêng của Hub, không qua `guiMot` (route `/inbound` từng dòng) như các event khác.
+    const isUsage = (event: string): boolean => event === "llm_usage" || event === "tool_usage";
     for (const row of due) {
-      if (row.event !== "llm_usage" && (await guiMot(row))) sent++;
+      if (!isUsage(row.event) && (await guiMot(row))) sent++;
     }
-    // PHASE-0.81 A3.4: usage có chi phí đi theo lô tới route riêng của Hub (C-3)
-    const usage = due.filter((r) => r.event === "llm_usage");
+    const usage = due.filter((r) => isUsage(r.event));
     if (usage.length > 0) sent += await sendUsageRows(usage, { fetch: deps.clientOptions?.fetchImpl, baseUrl: deps.clientOptions?.baseUrl, cellSecret: deps.clientOptions?.cellSecret });
   } catch (err) {
     log.error({ err }, "Quét outbox lỗi - lần sau thử lại");

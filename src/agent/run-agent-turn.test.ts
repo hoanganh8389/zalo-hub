@@ -152,7 +152,7 @@ async function chayLuot(
 
   const trace: StepTrace[] = [];
   const ket = await loop.runAgentTurn({
-    api: {} as API,
+    port: { surface: "zalo_personal", zalo: {} as API },
     account,
     batch,
     trace,
@@ -667,7 +667,7 @@ describe("runAgentTurn - lượt ném lỗi", () => {
 
     await assert.rejects(
       loop.runAgentTurn({
-        api: {} as API,
+        port: { surface: "zalo_personal", zalo: {} as API },
         account,
         batch: [tinNhan()],
         trace,

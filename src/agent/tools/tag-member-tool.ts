@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
 import { enqueueSend } from "../../middleware/rate-limiter.js";
@@ -6,7 +7,8 @@ import { ketQuaLoi } from "./tool-failure-result.js";
 import { lamSachTraLoi } from "../../zalo/sanitize-reply-text.js";
 import { ghiChuDaGuiChu } from "./sent-by-tool-note.js";
 
-export function createTagMemberTool({ api, account, message, ghiNhanDaGui }: ToolContext) {
+export function createTagMemberTool({ port, account, message, ghiNhanDaGui }: ToolContext) {
+  const api = zaloOf({ port });
   return tool({
     description:
       "Gửi tin nhắn có tag (@mention) một thành viên trong nhóm. Chỉ dùng trong group chat, cần biết đúng userId (lấy từ get_group_info nếu chưa biết).",

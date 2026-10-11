@@ -1,10 +1,12 @@
 import { z } from "zod";
 
 /**
- * C-1 `bizcity-provider-plane/1.0` - snapshot quyền thương mại theo key (Hub → cell). Hình dạng đúng 01-CONTRACTS §C-1;
- * trường lạ được giữ lại trong `body` (passthrough) để Hub thêm trường mà cell cũ không vỡ.
+ * C-1 `bizcity-provider-plane/1.0|1.1` - snapshot quyền thương mại theo key (Hub → cell). Hình dạng đúng 01-CONTRACTS §C-1
+ * + PHASE-0.85 §C85-1 (1.1 chỉ THÊM `capabilities`/`currency`/`tz`); trường lạ được giữ lại trong `body` (passthrough)
+ * để Hub thêm trường mà cell cũ không vỡ.
  */
 export const PROVIDER_PLANE_CONTRACT = "bizcity-provider-plane/1.0";
+export const PROVIDER_PLANE_CONTRACT_V11 = "bizcity-provider-plane/1.1";
 
 const isoDate = z.string().min(10).max(40).refine((s) => Number.isFinite(Date.parse(s)), "không phải thời điểm ISO-8601");
 
@@ -16,9 +18,22 @@ export const modelPolicySchema = z
   })
   .passthrough();
 
+/** PHASE-0.85 §C85-1 - quyền dùng MỘT tool theo gói. `allowed:false` luôn kèm `reason` (fail closed, đúng luật "thiếu tool ⇒ chặn"). */
+export const toolCapabilitySchema = z
+  .object({
+    allowed: z.boolean(),
+    reason: z.string().max(64).optional(),
+    per_day: z.number().nonnegative().optional(),
+    per_thread_day: z.number().nonnegative().optional(),
+    unit: z.string().max(16).optional(),
+  })
+  .passthrough();
+
+export type ToolCapability = z.infer<typeof toolCapabilitySchema>;
+
 export const tenantSnapshotSchema = z
   .object({
-    contract: z.literal(PROVIDER_PLANE_CONTRACT),
+    contract: z.union([z.literal(PROVIDER_PLANE_CONTRACT), z.literal(PROVIDER_PLANE_CONTRACT_V11)]),
     key_id: z.number().int().min(1),
     allowed: z.boolean(),
     reason: z.string().max(64).default(""),
@@ -37,6 +52,12 @@ export const tenantSnapshotSchema = z
     soft_caps: z.record(z.string(), z.unknown()).default({}),
     knowledge_max_bytes: z.number().int().min(0).nullable().default(null),
     key: z.object({ hash: z.string().max(100).default(""), domain: z.string().max(253).default("") }).passthrough(),
+    // PHASE-0.85 §C85-1 - chỉ có ở 1.1. Snapshot 1.0 (Hub cũ) không gửi field này ⇒ undefined,
+    // và `decideCapability()` (entitlement/capability.ts) coi undefined như "chưa nâng cấp", quay
+    // về `TENANT_UNAVAILABLE_TOOLS` (danh sách chặn cứng cũ) thay vì tự ý nới quyền.
+    capabilities: z.record(z.string(), toolCapabilitySchema).optional(),
+    currency: z.object({ code: z.string().max(8), display: z.string().max(8).optional(), rate: z.number().positive().optional() }).passthrough().optional(),
+    tz: z.string().max(64).optional(),
     updated_at: isoDate,
     expires_at: isoDate,
   })

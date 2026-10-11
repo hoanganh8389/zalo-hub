@@ -16,8 +16,9 @@
  * thành reasoning part nên chỗ này chỉ việc đọc `reasoningText`.
  */
 
-// Module THUẦN (0 import), không phá tính thuần của file này
+// Module THUẦN (không đụng env/DB) - cả hai import dưới đây cũng thuần cùng kiểu
 import { laKetQuaLoi } from "./tools/tool-failure-result.js";
+import { usageFromMetadata } from "../brain-core/usage/read-usage.js";
 
 /**
  * Hình dạng tối thiểu mình cần từ StepResult. Tự khai thay vì import type của
@@ -40,6 +41,8 @@ export type RawStep = {
   finishReason?: string;
   warnings?: readonly unknown[];
   usage?: { inputTokens?: number; outputTokens?: number };
+  /** Nguồn `cost_usd` thật của step (A3.1/C-3) - OpenRouter trả qua `usageMetadataExtractor` */
+  providerMetadata?: unknown;
 };
 
 export type StepTrace = {
@@ -74,6 +77,12 @@ export type StepTrace = {
   warnings: string[];
   inputTokens: number;
   outputTokens: number;
+  /**
+   * PHASE-0.85 §Z4.8: null/undefined khi provider không phải OpenRouter (không
+   * báo `cost`). TUỲ CHỌN (không phải migration) như `hong` ở `toolResults` -
+   * bản ghi cũ thiếu trường này vẫn đọc được, chỉ là không có giá thật.
+   */
+  costUsd?: number | null;
 };
 
 /**
@@ -156,5 +165,6 @@ export function summarizeStep(step: RawStep, maxChars: number, attempt = 1): Ste
     warnings: (step.warnings ?? []).map(warningThanhChuoi),
     inputTokens: step.usage?.inputTokens ?? 0,
     outputTokens: step.usage?.outputTokens ?? 0,
+    costUsd: usageFromMetadata(step.providerMetadata)?.cost_usd ?? null,
   };
 }

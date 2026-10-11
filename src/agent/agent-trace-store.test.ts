@@ -96,6 +96,15 @@ describe("agent-trace-store", () => {
     assert.deepEqual(s.warnings, ["unsupported-setting - size"]);
   });
 
+  it("PHASE-0.85 §Z4.8: costUsd biết thì lưu và đọc lại đúng; không biết thì ra null (không phải undefined)", async () => {
+    const turnId = await ghiLuot();
+    await store.saveTurnTrace(turnId, [buoc(1, { costUsd: 0.001234 }), buoc(2, { costUsd: undefined })]);
+
+    const doc = await store.getTurnTrace(turnId);
+    assert.equal(doc[0]!.costUsd, 0.001234);
+    assert.equal(doc[1]!.costUsd, null);
+  });
+
   it("lượt không có step nào thì không ghi gì, không throw", async () => {
     const turnId = await ghiLuot();
     await store.saveTurnTrace(turnId, []);

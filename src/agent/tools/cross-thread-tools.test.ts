@@ -86,13 +86,13 @@ const chay = (tool: unknown, input: unknown): Promise<unknown> => (tool as any).
 
 describe("list_threads", () => {
   it("chưa cấu hình owner: bị chặn, KHÔNG lộ danh sách thread", async () => {
-    const ctx = { api, account: account(""), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account: account(""), message: dmMessage() } as any;
     const ra = await chay(listThreadsTool.createListThreadsTool(ctx), {});
     assert.match(loiCuaTool(ra), /chưa cấu hình/i);
   });
 
   it("đúng chủ, chat riêng: liệt kê được thread thật, có tên và số tin", async () => {
-    const ctx = { api, account: account(OWNER), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account: account(OWNER), message: dmMessage() } as any;
     const ra = ketQuaThanhCong(await chay(listThreadsTool.createListThreadsTool(ctx), {}));
     assert.match(ra, /Phòng Kế Toán/);
     assert.match(ra, /nhom-ke-toan/);
@@ -101,19 +101,19 @@ describe("list_threads", () => {
 
 describe("read_thread", () => {
   it("chưa cấu hình owner: bị chặn, KHÔNG lộ nội dung", async () => {
-    const ctx = { api, account: account(""), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account: account(""), message: dmMessage() } as any;
     const ra = await chay(readThreadTool.createReadThreadTool(ctx), { threadId: "nhom-ke-toan" });
     assert.match(loiCuaTool(ra), /chưa cấu hình/i);
   });
 
   it("thread không tồn tại: báo lỗi rõ ràng, không phải chuỗi rỗng lặng lẽ", async () => {
-    const ctx = { api, account: account(OWNER), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account: account(OWNER), message: dmMessage() } as any;
     const ra = await chay(readThreadTool.createReadThreadTool(ctx), { threadId: "khong-ton-tai" });
     assert.match(loiCuaTool(ra), /Không tìm thấy/);
   });
 
   it("đọc đúng thread: có cả tóm tắt lẫn tin gần đây", async () => {
-    const ctx = { api, account: account(OWNER), message: dmMessage() } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account: account(OWNER), message: dmMessage() } as any;
     const ra = ketQuaThanhCong(
       await chay(readThreadTool.createReadThreadTool(ctx), { threadId: "nhom-ke-toan" }),
     );
@@ -124,12 +124,12 @@ describe("read_thread", () => {
   it("chỉ đọc trong phạm vi ACCOUNT của lượt đang chạy - không rò sang account khác", async () => {
     // Seed thread ở TRÊN cho account "acc-1" khác id với account đang test ở
     // đây để chắc chắn không có sự trùng lặp ngẫu nhiên
-    const ctxAccKhac = { api, account: account(OWNER), message: dmMessage() } as any;
+    const ctxAccKhac = { port: { surface: "zalo_personal", zalo: api }, account: account(OWNER), message: dmMessage() } as any;
     // "nhom-khac-account" CÓ tồn tại nhưng dưới account "acc-1" - đọc được vì
     // cùng account. Đổi accountId của account test để mô phỏng account khác
     // thật sự không thấy được thread của "acc-1".
     const ctxThatSuKhac = {
-      api,
+      port: { surface: "zalo_personal", zalo: api },
       account: { id: "acc-khong-lien-quan", ownerUserId: OWNER } as AccountConfig,
       message: { ...dmMessage(), accountId: "acc-khong-lien-quan" } as ParsedMessage,
     } as any;
@@ -147,7 +147,7 @@ describe("read_thread", () => {
 describe("gate áp dụng nhất quán cho cả hai tool", () => {
   it("đang ở TRONG NHÓM (dù đúng senderId của chủ): cả hai tool đều chặn", async () => {
     const msgTrongNhom = { ...dmMessage(), isGroup: true, threadType: ThreadType.Group } as ParsedMessage;
-    const ctx = { api, account: account(OWNER), message: msgTrongNhom } as any;
+    const ctx = { port: { surface: "zalo_personal", zalo: api }, account: account(OWNER), message: msgTrongNhom } as any;
 
     assert.match(loiCuaTool(await chay(listThreadsTool.createListThreadsTool(ctx), {})), /chat riêng/);
     assert.match(

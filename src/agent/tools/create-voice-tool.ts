@@ -1,13 +1,15 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
-import { GOOGLE_TTS_VOICES, generateSpeech, isTtsConfigured, type TtsConfig } from "../../voice/tts-client.js";
-import type { AgentProfile } from "../../config/agent-store.js";
+import { GOOGLE_TTS_VOICES, generateSpeech, type TtsConfig } from "../../voice/tts-client.js";
+import { resolveTts, type ProviderScope } from "../../brain-core/providers/registry.js";
 import { createLogger } from "../../shared/logger.js";
 import { withNamedTempFile } from "../../shared/temp-file-store.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { guiFileKemCaption } from "./send-attachment-with-caption.js";
 import { ghiChuDaGuiVoice } from "./sent-by-tool-note.js";
+import { meterTool } from "../../brain-core/usage/tool-usage.js";
 
 const log = createLogger("create-voice");
 
@@ -34,39 +36,20 @@ const MO_TA_GIONG_GOOGLE =
   "Vindemiatrix-dịu dàng, Sadachbia-sôi động, Sadaltager-am hiểu, Sulafat-ấm áp. " +
   "KHÔNG có nhãn nam/nữ chính thức - tự suy đoán giới tính hợp lý từ tên gọi khi cần.";
 
-/** Cấu hình TTS riêng của agent (Pick từ AgentProfile) */
-type TtsConfigCuaAgent = Pick<
-  AgentProfile,
-  "ttsProvider" | "ttsBaseUrl" | "ttsModel" | "ttsVoice" | "ttsFormat" | "ttsApiKey" | "ttsVbeeAppId"
->;
-
-function ttsConfigCua(agent: TtsConfigCuaAgent): TtsConfig {
-  return {
-    provider: agent.ttsProvider,
-    baseUrl: agent.ttsBaseUrl,
-    model: agent.ttsModel,
-    voice: agent.ttsVoice,
-    format: agent.ttsFormat,
-    apiKey: agent.ttsApiKey ?? "",
-    appId: agent.ttsVbeeAppId,
-  };
+/**
+ * Cấu hình TTS hiệu lực cho scope này, qua registry (PHASE-0.85 §Z1): chủ cell
+ * đọc khoá của AGENT như cũ, tenant chỉ đọc cấu hình NỀN TẢNG
+ * (`runtime-platform-media-settings.ts`) - KHÔNG BAO GIỜ đọc khoá agent
+ * (D-L12(a), R-PF-9). `undefined` = chưa cấu hình đủ (thay `agentCoTts` cũ).
+ */
+export function ttsConfigCua(scope: ProviderScope): TtsConfig | undefined {
+  const r = resolveTts(scope);
+  return r.ok ? (r.settings as TtsConfig) : undefined;
 }
 
-/** Agent này đã cấu hình TTS đủ để tool vào schema chưa - openai-compatible cần
- * base URL + model, elevenlabs cần voice_id, vbee cần voiceCode + App-Id; cả ba
- * đều cần key. Chỉ nhận field cần cho gate - khớp đúng phần scope mang theo
- * trong ToolScope. */
-export function agentCoTts(
-  agent: Pick<AgentProfile, "ttsProvider" | "ttsBaseUrl" | "ttsModel" | "ttsVoice" | "ttsApiKey" | "ttsVbeeAppId">,
-): boolean {
-  return isTtsConfigured({
-    provider: agent.ttsProvider,
-    baseUrl: agent.ttsBaseUrl,
-    model: agent.ttsModel,
-    voice: agent.ttsVoice,
-    apiKey: agent.ttsApiKey ?? "",
-    appId: agent.ttsVbeeAppId,
-  });
+/** Scope này đã cấu hình TTS đủ để tool vào schema chưa - dùng cho `available(scope)` */
+export function agentCoTts(scope: ProviderScope): boolean {
+  return resolveTts(scope).ok;
 }
 
 /**
@@ -118,25 +101,32 @@ export function createVoiceTool(ctx: ToolContext, generate = generateSpeech) {
           `Dùng khi cần tạo hội thoại/podcast ĐÚNG 2 người nói (mỗi người 1 giọng riêng) - vd 'tạo podcast 2 người bàn về X', 'làm hội thoại 1 nam 1 nữ nói về Y'. Bỏ trống cho lượt đọc 1 giọng bình thường. ${MO_TA_GIONG_GOOGLE}`,
         ),
     }),
-    execute: async ({ text, caption, voice, speakers }) => {
-      if (!agentCoTts(agent)) {
+    execute: async ({ text, caption, voice, speakers }, { toolCallId }) => {
+      const scope: ProviderScope = { tenantId: ctx.account.tenantId, agent };
+      const cfg = ttsConfigCua(scope);
+      if (!cfg) {
         return ketQuaLoi(
-          "Agent này chưa cấu hình tạo voice (thiếu base URL, model hoặc API key TTS). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập cấu hình mục Giọng nói (TTS).",
+          ctx.account.tenantId > 0
+            ? "Chưa có dịch vụ giọng nói (TTS) nền tảng cho tenant. Nói cho người dùng biết tính năng này chưa mở."
+            : "Agent này chưa cấu hình tạo voice (thiếu base URL, model hoặc API key TTS). Nói cho người dùng biết cần vào trang Agents, mở agent này, nhập cấu hình mục Giọng nói (TTS).",
         );
       }
-      if ((voice || speakers) && agent.ttsProvider !== "google-ai-studio") {
+      if ((voice || speakers) && cfg.provider !== "google-ai-studio") {
         return ketQuaLoi(
           "Đổi giọng theo lượt và hội thoại nhiều người (speakers) chỉ dùng được khi agent cấu hình nhà cung cấp TTS là Google AI Studio. Cứ đọc bằng giọng mặc định hiện tại, hoặc nói cho người dùng biết cần đổi nhà cung cấp TTS trước.",
         );
       }
 
       const threadKey = `${ctx.account.id}:${ctx.message.threadId}`;
-      const cfg = ttsConfigCua(agent);
       if (voice) cfg.voice = voice;
 
       let ket;
       try {
-        ket = await generate(text, cfg, undefined, speakers);
+        // PHASE-0.85 §Z4.5 (S85-A6): TTS đo bằng char - độ dài văn bản đưa vào, không phải độ dài audio ra.
+        ket = await meterTool(
+          { tenantId: scope.tenantId, accountId: ctx.account.id, threadId: ctx.message.threadId, turnId: ctx.turnId, callId: toolCallId, tool: "create_voice", provider: cfg.provider, model: cfg.model, unit: "char" },
+          async () => ({ value: await generate(text, cfg, undefined, speakers), units: text.length, providerCostUsd: null }),
+        );
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         return ketQuaLoi(`Tạo voice thất bại (${reason}). Nói thật với người dùng, đừng hứa gửi voice sau.`);
@@ -145,7 +135,7 @@ export function createVoiceTool(ctx: ToolContext, generate = generateSpeech) {
       try {
         const fileName = `voice-${Date.now()}.${ket.ext}`;
         await withNamedTempFile(fileName, ket.data, (filePath) =>
-          guiFileKemCaption(ctx.api, threadKey, ctx.message.threadId, ctx.message.threadType, filePath, caption),
+          guiFileKemCaption(zaloOf(ctx), threadKey, ctx.message.threadId, ctx.message.threadType, filePath, caption),
         );
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);

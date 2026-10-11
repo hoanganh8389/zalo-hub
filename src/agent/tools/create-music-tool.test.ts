@@ -71,7 +71,7 @@ const message: ParsedMessage = {
 
 function makeCtx(agent: AgentProfile): ToolContext {
   return {
-    api: {
+    port: { surface: "zalo_personal", zalo: {
       sendMessage: async (content: { msg: string; attachments?: string[] }) => {
         const attachment = content.attachments?.[0];
         if (attachment) {
@@ -86,7 +86,7 @@ function makeCtx(agent: AgentProfile): ToolContext {
         }
         return {};
       },
-    } as never,
+    } as never },
     account: { id: "acc-m", disabledTools: [] } as never,
     agent,
     message,
@@ -100,6 +100,8 @@ const MUSIC_OK = {
   musicModel: "google/lyria-3-pro-preview",
   musicApiKey: "sk-or-x",
 };
+/** PHASE-0.85 §Z1: `agentCoMusic` nhận `ProviderScope`, không nhận `AgentProfile` trần - scope chủ cell (tenantId 0) cho test hành vi cũ. */
+const scope0 = (patch: Partial<AgentProfile> = {}) => ({ tenantId: 0, agent: fakeAgentProfile(patch) });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
@@ -107,22 +109,22 @@ const chay = (agent: AgentProfile, input: unknown): Promise<unknown> =>
 
 describe("agentCoMusic - gate", () => {
   it("thiếu model hoặc key (openrouter) -> false", () => {
-    assert.equal(toolModule.agentCoMusic(fakeAgentProfile({ musicApiKey: "k" })), false);
-    assert.equal(toolModule.agentCoMusic(fakeAgentProfile({ musicModel: "google/lyria-3-pro-preview" })), false);
+    assert.equal(toolModule.agentCoMusic(scope0({ musicApiKey: "k" })), false);
+    assert.equal(toolModule.agentCoMusic(scope0({ musicModel: "google/lyria-3-pro-preview" })), false);
   });
   it("đủ model + key -> true, KHÔNG cần voice/format (có mặc định)", () => {
-    assert.equal(toolModule.agentCoMusic(fakeAgentProfile(MUSIC_OK)), true);
+    assert.equal(toolModule.agentCoMusic(scope0(MUSIC_OK)), true);
   });
 
   it("google-ai-studio: chưa có ttsApiKey -> false dù có musicApiKey riêng (không dùng cột đó nữa)", () => {
     assert.equal(
-      toolModule.agentCoMusic(fakeAgentProfile({ musicProvider: "google-ai-studio", musicApiKey: "sk-or-x" })),
+      toolModule.agentCoMusic(scope0({ musicProvider: "google-ai-studio", musicApiKey: "sk-or-x" })),
       false,
     );
   });
   it("google-ai-studio: có ttsApiKey (dùng chung với TTS) -> true, KHÔNG cần musicModel (có mặc định lyria-3.5)", () => {
     assert.equal(
-      toolModule.agentCoMusic(fakeAgentProfile({ musicProvider: "google-ai-studio", ttsApiKey: "AIzaS-key" })),
+      toolModule.agentCoMusic(scope0({ musicProvider: "google-ai-studio", ttsApiKey: "AIzaS-key" })),
       true,
     );
   });

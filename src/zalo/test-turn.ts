@@ -1,6 +1,9 @@
+import { zaloChannelPort } from "../agent/channel-port.js";
 import { ThreadType, type API } from "zca-js";
 import { runAgentTurn, type AgentTurnParams } from "../agent/agent-loop.js";
 import type { StepTrace } from "../agent/agent-step-trace.js";
+import type { TurnAxis } from "../agent/turn-axis.js";
+import type { AgentMode } from "../config/owner-agent-block.js";
 import type { AccountConfig } from "../config/account-store.js";
 import { isBotEnabled } from "../conversation/thread-store.js";
 import { shouldRespond } from "../middleware/allowlist-filter.js";
@@ -36,6 +39,15 @@ export type TestTurnInput = {
   senderId?: string;
   senderName?: string;
   accountRunning?: boolean;
+  /**
+   * PHASE-0.87 (BC §4 self-check) - giả lập VAI của người nhắn: "owner" = như chủ số nhắn riêng (principal của bundle),
+   * "customer" = khách. Vắng = đường cũ (không trục). Chỉ admin site gọi được (Bot Studio); nhóm luôn là khách (D-TAA-5).
+   */
+  asRole?: "owner" | "staff" | "customer";
+  /** W2: với asRole "staff" - user_hash của nhân sự cần giả lập (phải có trong owner_agent.staff[] của số) */
+  asUserHash?: string;
+  /** Thu hẹp mode của lượt chủ giả lập (giao với mode principal thật có - không nới quyền) */
+  asModes?: string[];
 };
 
 export type TestTurnResult = {
@@ -52,6 +64,10 @@ export type TestTurnResult = {
     steps: number;
     latency_ms: number;
     simulated_tools: { name: string; input: unknown }[];
+    /** PHASE-0.87: vai/mode/gói của lượt thử (vắng khi không giả lập vai) */
+    role?: string;
+    modes?: string[];
+    packs_read?: TurnAxis["packsRead"];
   };
 };
 
@@ -102,6 +118,37 @@ export function silenceText(reason: string): string {
   }
 }
 
+/** Vai giả lập của "Thử bot" (thuần): chủ = principal của bundle, mode = giao với mode thật; nhóm ⇒ khách */
+export function testAxisOf(input: TestTurnInput, msg: ParsedMessage): TurnAxis | undefined {
+  if (!input.asRole) return undefined;
+  const oa = input.account.ownerAgent?.enabled ? input.account.ownerAgent : null;
+  const principal = oa?.principal ?? null;
+  const narrow = (modes: readonly AgentMode[]) => modes.filter((m) => !input.asModes || input.asModes.includes(m));
+  // W2-8 trên "Thử bot": nhân sự = một entry staff[] của bundle (theo user_hash, không bao giờ là chủ), mode thu hẹp như chủ
+  const hash = (input.asUserHash ?? "").toLowerCase();
+  const staff = input.asRole === "staff" && !msg.isGroup && hash && hash !== principal?.userHash ? (oa?.staff ?? []).find((s) => s.userHash === hash) ?? null : null;
+  const owner = input.asRole === "owner" && !msg.isGroup && principal !== null;
+  const staffModes = staff ? narrow(staff.modes) : [];
+  const role = owner ? "owner" : staffModes.length > 0 ? "staff" : "customer";
+  const modes = role === "owner" ? narrow(principal!.modes) : role === "staff" ? staffModes : [];
+  return {
+    surface: "zalo_personal",
+    role,
+    modes,
+    blocks: role === "customer" ? ["base"] : ["base", "owner_agent"],
+    userHash: role === "owner" ? principal!.userHash : role === "staff" ? staff!.userHash : "",
+    traceId: `test-${input.account.id}-${Date.now()}`,
+    tenantId: input.account.tenantId ?? 0,
+    accountId: input.account.id,
+    // Không có tệp trong lượt thử; notebook_remember/request_deep_analysis là tool hành động ⇒ luôn chỉ giả lập
+    capture: { files: false, remember: role === "owner" ? oa!.capture.remember : role === "staff" ? staff!.capture.remember : false },
+    anchorMsgId: "",
+    packsRead: [],
+    captured: 0,
+    rememberCalls: 0,
+  };
+}
+
 function syntheticMessage(input: TestTurnInput, threadId: string): ParsedMessage {
   const isGroup = input.threadKind === "group";
   return {
@@ -109,7 +156,8 @@ function syntheticMessage(input: TestTurnInput, threadId: string): ParsedMessage
     threadId,
     threadType: isGroup ? ThreadType.Group : ThreadType.User,
     isGroup,
-    senderId: input.senderId || "test-sender",
+    // Giả lập chủ/nhân sự ⇒ người gửi là UID THẬT của họ, để bộ tool (cổng ownerGate) giống hệt lượt thật
+    senderId: input.senderId || simulatedSenderUid(input) || "test-sender",
     senderName: input.senderName || "Khách thử",
     text: input.text,
     images: [],
@@ -152,10 +200,11 @@ export async function runTestTurn(
   try {
     const reasons = await silenceReasons(input, msg);
     const trace: StepTrace[] = [];
+    const axis = testAxisOf(input, msg);
     const run = deps.runAgentTurn ?? runAgentTurn;
     const result = await runInTurnLogContext({ accountId: input.account.id, threadId, turnId: 0 }, () =>
       run({
-        api: NO_ZALO_API,
+        port: zaloChannelPort(NO_ZALO_API),
         account: input.account,
         batch: [msg],
         trace,
@@ -164,6 +213,7 @@ export async function runTestTurn(
         simulateTools: { record: (name, toolInput) => simulated.push({ name, input: toolInput }) },
         // PHASE-0.81 A3.5b: mục đích `test_turn` - cùng Guru/context/notebook như lượt thật, usage tách riêng
         purpose: "test_turn",
+        axis,
       }),
     );
     if (tenantId > 0) {
@@ -191,6 +241,7 @@ export async function runTestTurn(
         steps: result.usage.steps,
         latency_ms: Date.now() - started,
         simulated_tools: simulated,
+        ...(axis ? { role: axis.role, modes: [...axis.modes], packs_read: [...axis.packsRead] } : {}),
       },
     };
   } catch (err) {
@@ -203,4 +254,15 @@ export async function runTestTurn(
     release();
     busy.delete(tenantId);
   }
+}
+
+/** UID of the principal "Thử bot" simulates (owner: "UID chủ tài khoản"; staff: that staff entry's uid); "" otherwise */
+function simulatedSenderUid(input: TestTurnInput): string {
+  const oa = input.account.ownerAgent?.enabled ? input.account.ownerAgent : null;
+  if (input.asRole === "owner" && oa?.principal) return (input.account.ownerUserId ?? "").trim();
+  if (input.asRole === "staff" && input.asUserHash) {
+    const h = input.asUserHash.toLowerCase();
+    return (oa?.staff ?? []).find((s) => s.userHash === h)?.uid ?? "";
+  }
+  return "";
 }

@@ -1,3 +1,4 @@
+import { zaloOf } from "../channel-port.js";
 import { tool } from "ai";
 import { z } from "zod";
 import { enqueueSend } from "../../middleware/rate-limiter.js";
@@ -15,7 +16,8 @@ import { ketQuaLoi } from "./tool-failure-result.js";
  * cùng tinh thần "cứ làm" với create_image (không bắt người dùng chọn giữa
  * nhiều ảnh sinh ra).
  */
-export function createSendStickerTool({ api, account, message, ghiNhanDaGui }: ToolContext) {
+export function createSendStickerTool({ port, account, message, ghiNhanDaGui }: ToolContext) {
+  const api = zaloOf({ port });
   return tool({
     description:
       "Tìm và gửi 1 nhãn dán (sticker) Zalo theo từ khóa mô tả cảm xúc/ý nghĩa, ví dụ 'haha', 'buồn', 'chúc mừng', 'ok'.",

@@ -5,6 +5,7 @@ import { TOOL_DEFINITIONS } from "../../agent/tools/tool-catalog.js";
 import { listAvailableTools } from "../../agent/tools/tool-registry.js";
 import { MAX_NAME_CHARS, MAX_PAYLOAD_CHARS, scheduleInputSchema } from "../../agent/tools/schedule-task-tool-schema.js";
 import { listAccountsOfTenant } from "../../config/account-store.js";
+import { staffCounts } from "../../config/owner-agent-block.js";
 import { getAgentForAccount } from "../../config/agent-store.js";
 import { env } from "../../config/env.js";
 import { botTimeZone, getTuning, getTuningForAccount } from "../../config/runtime-tuning-settings.js";
@@ -34,13 +35,14 @@ import { checkThreadJobCap } from "../../scheduler/scheduled-job-thread-cap.js";
 import { getAccountStats } from "../../server/overview-stats.js";
 import { startOfDayUtc } from "../../shared/zone-time.js";
 import { audit } from "../../tenant/audit-log.js";
-import { TENANT_UNAVAILABLE_TOOLS } from "../config-bundle.js";
+import { toolDecisionForTenant } from "../../agent/tools/tenant-tool-policy.js";
 import { fail } from "../errors.js";
 import { accountOfTenant, notFoundAccount, type WpEnv } from "../middleware.js";
 import { wpRuntime } from "../runtime.js";
 import { getSnapshot } from "../../brain-core/entitlement/store.js";
 import { platformConfigVersion } from "../../brain-core/platform/config-store.js";
-import { getTurnMeta } from "../../brain-core/trace/turn-meta.js";
+import { axisOfMeta, getTurnMeta } from "../../brain-core/trace/turn-meta.js";
+import { listPacks } from "../../brain-core/packs/store.js";
 import { getTenant } from "../../tenant/tenant-store.js";
 
 /**
@@ -177,7 +179,10 @@ export const brainRoutes = new Hono<WpEnv>()
     const limit = Math.min(50, Number(c.req.query("limit")) || 50);
     const turns = await getRecentTurnsAllThreads(limit + 1, before, accs.map((a) => a.id));
     const has_more = turns.length > limit;
-    return c.json({ ok: true, turns: turns.slice(0, limit), has_more, next_cursor: has_more ? (turns[limit - 1]?.id ?? null) : null });
+    // PHASE-0.87 BC-12 (R-TAA-11): bằng chứng trục của từng lượt - role/modes/blocks/packs_read/captured, không có nội dung
+    const items = [];
+    for (const t of turns.slice(0, limit)) items.push({ ...t, ...axisOfMeta(await getTurnMeta(t.id)) });
+    return c.json({ ok: true, turns: items, has_more, next_cursor: has_more ? (turns[limit - 1]?.id ?? null) : null });
   })
 
   .get("/brain/traces/:turn", async (c) => {
@@ -266,6 +271,16 @@ export const brainRoutes = new Hono<WpEnv>()
         status: a.status,
         ai_enabled: a.aiEnabled,
         mode: a.mode,
+        // PHASE-0.87 BC-12 / SEAM-2: có khối Owner Agent + mode nào (không lộ UID/user_hash)
+        owner_agent: {
+          enabled: Boolean(a.ownerAgent?.enabled && a.ownerAgent.principal),
+          modes: a.ownerAgent?.principal?.modes ?? [],
+          uid_verified: Boolean(a.ownerAgent?.principal?.uidVerifiedAt),
+          owner_uid_set: a.ownerUserId.trim() !== "",
+          // W2-8: chỉ số đếm nhân sự (tổng / có ít nhất một mode) - không UID, không user_hash
+          staff_total: staffCounts(a.ownerAgent).total,
+          staff_with_modes: staffCounts(a.ownerAgent).withModes,
+        },
         stats: await getAccountStats(a.id, startOfToday),
         usage_7d: await getDailyUsage(a.id, since, tz),
       });
@@ -283,23 +298,42 @@ export const brainRoutes = new Hono<WpEnv>()
     });
   })
 
+  // PHASE-0.87 BC-12: gói chiếu đang lưu tại cell theo số - chỉ metadata, không nội dung, không user_hash
+  .get("/brain/packs", async (c) => {
+    const accs = await accountsInScope(c, queryAccount(c));
+    if (!accs) return notFoundAccount(c);
+    const keyId = c.get("tenant").keyId;
+    const items = [];
+    for (const a of accs) {
+      for (const p of await listPacks(keyId, a.id)) {
+        // W2-9: whose copy (site / owner / staff) - the role, never the hash
+        const principal = p.userHash === "" ? "site" : p.userHash === a.ownerAgent?.principal?.userHash ? "owner" : (a.ownerAgent?.staff ?? []).some((s) => s.userHash === p.userHash) ? "staff" : "unknown";
+        items.push({ account_id: a.id, kind: p.kind, principal, version: p.version, as_of: p.asOf, bytes: p.bytes, items: p.itemCount, stale: p.stale, synced_at: p.syncedAt });
+      }
+    }
+    return c.json({ ok: true, contract: "projection-pack@1.2.0", items });
+  })
+
   .get("/brain/tools", async (c) => {
     const acc = await accountOfTenant(c, queryAccount(c) ?? "");
     if (!acc) return notFoundAccount(c);
     const agent = await getAgentForAccount(acc.agentId);
     const available = new Set(listAvailableTools({ agent, account: acc }).map((t) => t.key));
     const items = TOOL_DEFINITIONS.map((t) => {
-      const hubBlocked = (TENANT_UNAVAILABLE_TOOLS as readonly string[]).includes(t.key);
+      // PHASE-0.85 §Z2 (S85-A2): mã `unavailable_reason` giờ là `CapReason` của cổng capability
+      // (snapshot_missing/snapshot_expired/plan_excludes_tool/provider_not_configured/budget_exhausted),
+      // thay `hub_not_ready` cũ. Chủ cell (tenantId 0) luôn `ok` ở đây.
+      const decision = toolDecisionForTenant(t.key, acc.tenantId, agent);
       return {
         key: t.key,
         label: t.label,
         description: t.description,
         group: t.group,
-        enabled: available.has(t.key) && !hubBlocked,
+        enabled: available.has(t.key),
         disabled_by_agent: agent.disabledTools.includes(t.key),
         disabled_by_account: acc.disabledTools.includes(t.key),
-        available: !hubBlocked && (t.available ? t.available({ agent, account: acc }) : true),
-        unavailable_reason: hubBlocked ? "hub_not_ready" : undefined,
+        available: decision.ok && (t.available ? t.available({ agent, account: acc }) : true),
+        unavailable_reason: decision.ok ? undefined : decision.reason,
       };
     });
     return c.json({ ok: true, items });

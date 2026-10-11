@@ -1,10 +1,12 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { getSearchSettings } from "../../config/runtime-tool-settings.js";
-import { searchWeb } from "../../shared/web-search-providers.js";
+import { searchWebResolved } from "../../shared/web-search-providers.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { wrapUntrustedContent } from "./wrap-untrusted-content.js";
 import { getTuning } from "../../config/runtime-tuning-settings.js";
+import { meterTool } from "../../brain-core/usage/tool-usage.js";
+import type { ToolContext } from "./index.js";
 
 /**
  * Tìm kiếm web cho agent. Không cần cấu hình gì: DuckDuckGo chạy không key;
@@ -26,7 +28,7 @@ import { getTuning } from "../../config/runtime-tuning-settings.js";
  * vẫn nhắc lại trong khung kết quả vì nội dung trang lạ hoàn toàn có thể chứa
  * chỉ thị prompt injection.
  */
-export function createWebSearchTool() {
+export function createWebSearchTool(ctx: ToolContext) {
   return tool({
     description:
       "Tìm kiếm trên web (tin tức, giá cả, sự kiện, thông tin mới sau thời điểm huấn luyện). Trả về danh sách tiêu đề + URL + mô tả ngắn. Muốn đọc chi tiết 1 trang thì gọi tiếp tool web_fetch với URL.",
@@ -39,18 +41,26 @@ export function createWebSearchTool() {
           "true nếu người dùng yêu cầu nghiên cứu sâu/kỹ/toàn diện (research, phân tích chuyên sâu, đào sâu...) và CHẤP NHẬN đợi lâu hơn để đổi lấy kết quả đầy đủ/đáng tin hơn. false hoặc bỏ trống cho câu hỏi tra cứu nhanh thông thường.",
         ),
     }),
-    execute: async ({ query, sau }) => {
+    execute: async ({ query, sau }, { toolCallId }) => {
       // Cấu hình đọc lại mỗi lượt - đổi provider trên dashboard có hiệu lực ngay.
       // Provider duckduckgo thì không truyền key Brave để chain bỏ qua nó luôn.
       const settings = getSearchSettings();
-      const results = await searchWeb(query, {
-        maxResults: getTuning("WEB_SEARCH_MAX_RESULTS"),
-        braveApiKey: settings.provider === "brave" ? settings.braveApiKey : undefined,
-        tavilyApiKey: settings.tavilyApiKey || undefined,
-        exaApiKey: settings.exaApiKey || undefined,
-        linkupApiKey: settings.linkupApiKey || undefined,
-        sau,
-      });
+      // PHASE-0.85 §Z4.6 (S85-A6): units:1 mỗi lần THÀNH CÔNG (có kết quả); `provider` = nguồn THẬT
+      // đã trả kết quả trong chuỗi fallback, không phải provider cấu hình (khớp bảng giá C85-3).
+      const { results } = await meterTool(
+        { tenantId: ctx.account.tenantId, accountId: ctx.account.id, threadId: ctx.message.threadId, turnId: ctx.turnId, callId: toolCallId, tool: "web_search", provider: "web_search_chain", unit: "query" },
+        async () => {
+          const resolved = await searchWebResolved(query, {
+            maxResults: getTuning("WEB_SEARCH_MAX_RESULTS"),
+            braveApiKey: settings.provider === "brave" ? settings.braveApiKey : undefined,
+            tavilyApiKey: settings.tavilyApiKey || undefined,
+            exaApiKey: settings.exaApiKey || undefined,
+            linkupApiKey: settings.linkupApiKey || undefined,
+            sau,
+          });
+          return { value: resolved, units: resolved.results.length > 0 ? 1 : 0, providerCostUsd: null, provider: resolved.provider || undefined };
+        },
+      );
 
       if (results.length === 0) {
         return ketQuaLoi(

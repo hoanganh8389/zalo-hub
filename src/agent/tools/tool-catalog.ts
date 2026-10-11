@@ -2,6 +2,7 @@ import { ACTION_TOOL_DEFINITIONS } from "./tool-catalog-action.js";
 import { READ_TOOL_DEFINITIONS } from "./tool-catalog-read.js";
 import { GROUP_ADMIN_TOOL_DEFINITIONS } from "./tool-catalog-group-admin.js";
 import { POLL_TOOL_DEFINITIONS } from "./tool-catalog-poll.js";
+import { OWNER_TOOL_DEFINITIONS } from "./tool-catalog-owner.js";
 import type { ToolDefinition } from "./tool-catalog-types.js";
 
 /**
@@ -21,6 +22,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   ...ACTION_TOOL_DEFINITIONS,
   ...GROUP_ADMIN_TOOL_DEFINITIONS,
   ...POLL_TOOL_DEFINITIONS,
+  // PHASE-0.87: khối Owner Agent - chỉ vào schema khi lượt chủ + đúng mode (tool-registry.ts)
+  ...OWNER_TOOL_DEFINITIONS,
 ];
 
 export const TOOL_KEYS = TOOL_DEFINITIONS.map((t) => t.key);

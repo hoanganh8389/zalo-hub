@@ -1,0 +1,22 @@
+{
+  "contract": "phase-0.85/s85",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "alerts.json": "d7e181989d67e813eb7f31f83f85096c78c6a7205972bcb5dc75f49aee40ff92",
+    "brain-uptime.json": "15747052cefde50acb7136876744c20fedb67aadf419181fb51eb5b3a16b0c0b",
+    "brain-usage.json": "512c118ab2b3c31be3375e66b91cd30b0c478334200b5d4e545afd1044e886cc",
+    "crm-ai-usage.overview.json": "02e427de7dafb2f63d1456a52dbcb975549e7918fb2731bdcae7d7e4278ac462",
+    "tenant-snapshot.v11.json": "567976df789320da8178696ccc9c3a1d6cfa3ae90d7b4ed5d6997f0bc7df1022",
+    "tenant-snapshot.v11.no-image.json": "a247c9c3bf6948f4a7afc1fdda205ed52e624ce0f4e7542d0caeed4764b9300d",
+    "unit-prices.json": "feec186603590d785dba0864eb62f65d1e02d43ef3b609366fe8f6c2921debd1",
+    "usage-batch.mixed.json": "c64dcd52c391c5d5581c0cb8c93d91c2cb1aa6b654bcc9b29f3100cc25eb58f8",
+    "usage-batch.tool-error.json": "65fb9c5fd71c3c84134072482b6670c49ce9ce4373e73639e686abd9281157e8",
+    "usage-budget.json": "ca7f447cbeeaa67e1451b94fee03913598866a077acd8f080bc1926f56a42033",
+    "usage-by-account.json": "13f2900ade0b57be12dd2bf02b804363c70ed4195b8d57c4ec7f747b2d8a07bf",
+    "usage-by-day.json": "66225bac6b59a5067b261760b4666b83eae7fd2c080c648c73cb8c59b46d3e27",
+    "usage-by-request.json": "7647b5422b558b81460b5a9507836136904429e8fa144de97f37068170af0fb2",
+    "usage-by-tool.json": "9a63aced9aee6a46a17c40f024c9fd10740697a15e48a65f9a07a85004265931",
+    "usage-summary.json": "c8599257024e9d8d8340c5010e9bf8eb181011611c24defdd2585d8f8ddf559c"
+  }
+}
