@@ -151,7 +151,8 @@ export function turnSenderOf(
 }
 
 import { capKeys, flowOfTurn, roleDomains, scopeVerdict, toolScopeOn } from "./tool-scope.js";
-import { CORE_MERGED, CORE_NEW_HOSTS, coreToolsetOn } from "./core-toolset.js"; // [2026-11-13 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 (D001-3)
+import { CORE_MERGED, CORE_NEW_HOSTS, coreToolsetOn } from "./core-toolset.js";
+import { contextOfTurn, ctxEntry } from "./tool-context.js"; // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B2 // [2026-11-13 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 (D001-3)
 import { siteToolDomain } from "./tool-scope-site.js"; // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B10 // [2026-10-26 11:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B8
 
 const log = createLogger("tool-registry");
@@ -178,12 +179,15 @@ export function listAvailableTools(
   const routeDenied = new Set(routeDeniedTools(context.axis?.route));
   // [2026-10-26 11:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B8 (D141-2/5) — cổng `scope`: luồng của lượt (adapter/trục quyết) × bề mặt × vai Guru ⇒ lĩnh vực. Không axis (trang Tools, test cũ) ⇒ không áp.
   const scopeFlow = context.axis && toolScopeOn() ? flowOfTurn({ role: context.axis.role, surface: context.axis.surface, isGroup: context.sender?.isGroup === true, jobDue: !!context.axis.jobDue, quest: !!context.axis.quest }) : null;
+  // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B2 — ngữ cảnh lượt (Zalo chủ · Zalo khách · Zalo nhóm · kênh khác khách) cho mục tắt có tiền tố; tính cả khi TOOL_SCOPE=off
+  const turnCtx = context.axis ? contextOfTurn({ surface: context.axis.surface, flow: flowOfTurn({ role: context.axis.role, surface: context.axis.surface, isGroup: context.sender?.isGroup === true, jobDue: !!context.axis.jobDue, quest: !!context.axis.quest }) }) : null;
   const scopeDomains = scopeFlow === "owner_chat" ? roleDomains(context.axis?.guruDomains ?? context.axis?.policy?.guruDomains, null) : null;
   // [2026-11-13 08:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 7 — tool gộp tên mới chỉ có khi ≥ 1 tool cũ của nó qua ĐỦ cổng (quyền chỉ bớt); tính một lần mỗi lượt
   const coreOn = coreToolsetOn() && !context.axis?.quest;
   let mergedOk: Set<string> = new Set();
   const whyDropped = (def: ToolDefinition, skipCore = false): ToolDropGate | null => {
     if (disabled.has(def.key)) return "deny";
+    if (turnCtx && disabled.has(ctxEntry(turnCtx, def.key))) return "deny_ctx"; // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B2 — tắt riêng ở ngữ cảnh này (trang Tools theo phạm vi)
     if (CORE_NEW_HOSTS.has(def.key) && (!coreOn || ![...CORE_MERGED].some(([cu, host]) => host === def.key && mergedOk.has(cu)))) return "core";
     // [2026-11-13 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 (D001-3) — tool đã gộp (vd search_* ⇒ web_search(source)) vắng khỏi schema + persona; bước việc nền giữ lát tool riêng
     if (!skipCore && coreOn && CORE_MERGED.has(def.key)) return "core";
@@ -264,7 +268,7 @@ export function listAvailableTools(
 
 // [2026-10-21 09:09 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B3 (G127-12) — vì sao một tool vắng khỏi lượt: MỘT mã cổng cho mỗi lần loại (13 cổng của listAvailableTools).
 // Người gọi muốn biết thì đưa mảng `drops`; `summarizeToolDrops` gộp theo cổng cho `agent_turns.meta.tool_drops` (không liệt kê tool MCP ẩn của site).
-export const TOOL_DROP_GATES = ["deny", "allow_vertical", "route", "person_off", "job_due", "quest_allow", "no_zalo", "owner_gate", "turn", "mode", "plan", "mcp_site", "isolated", "available", "scope", "cap", "core"] as const; // [2026-11-13 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 (D001-3) — "core": gộp vào tool lõi (CORE_TOOLSET=on)
+export const TOOL_DROP_GATES = ["deny", "allow_vertical", "route", "person_off", "job_due", "quest_allow", "no_zalo", "owner_gate", "turn", "mode", "plan", "mcp_site", "isolated", "available", "scope", "cap", "core", "deny_ctx"] as const; // [2026-11-13 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 (D001-3) — "core": gộp vào tool lõi (CORE_TOOLSET=on)
 export type ToolDropGate = (typeof TOOL_DROP_GATES)[number];
 export type ToolDrop = { key: string; gate: ToolDropGate; native: boolean };
 

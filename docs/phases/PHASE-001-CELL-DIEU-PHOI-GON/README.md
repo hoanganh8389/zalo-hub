@@ -13,6 +13,7 @@
 | [10-AS-IS-AUDIT](10-AS-IS-AUDIT.md) | §A vì sao bot xin `userId`; §B kiểm kê 117 tool builtin kèm đề xuất từng tool; §C các lớp làm cell vấp (số dòng, chỗ móc trong `agent-loop.ts`) |
 | [20-KIEN-TRUC](20-KIEN-TRUC.md) | kiến trúc đích: bộ tool lõi 19 + 10 cho chủ, tool "nhóm hành động", hợp đồng handoff sang MCP, thứ được gỡ |
 | [40-MASTER-CHECKLIST](40-MASTER-CHECKLIST.md) | việc con `S001-*`, nhật ký |
+| [30-UI-TOOLS-SCOPE](30-UI-TOOLS-SCOPE.md) | trang Tools: tab Zalo / Kênh khác, ma trận Chủ · Khách · Nhóm, Quản lý nhóm + Trợ lý nhóm tách riêng — mockup chờ duyệt <!-- [2026-11-13 10:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 --> |
 | [70-TEST-PLAN](70-TEST-PLAN.md) | ca kiểm trước–sau: tag không hỏi uid, số tool trong schema, token đầu vào, độ trễ, tỉ lệ model tự gọi tool |
 
 ## Trả lời ngắn

@@ -44,6 +44,22 @@ const fetchUpdateSchema = z.object({
  * chép lại. Trạng thái bật/tắt tool per account nằm trong GET /api/accounts.
  */
 import { scopeFrameView, scopeViewOf } from "../../agent/tools/tool-scope-view.js";
+import { TOOL_CONTEXTS, contextCell } from "../../agent/tools/tool-context.js"; // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B4
+import { loadExecutorRegistry } from "../../executors/executor-registry.js";
+
+// [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B4 — bậc cao nhất của các executor có tool này (đọc hợp đồng một lần); không executor ⇒ null
+const RISK_RANK = { R0: 0, R1: 1, R2: 2, R3: 3 } as const;
+let riskCache: Map<string, keyof typeof RISK_RANK> | null = null;
+function riskOfTool(key: string): keyof typeof RISK_RANK | null {
+  if (!riskCache) {
+    riskCache = new Map();
+    for (const e of loadExecutorRegistry().executors) for (const t of e.cell_tools) {
+      const cur = riskCache.get(t);
+      if (!cur || RISK_RANK[e.risk] > RISK_RANK[cur]) riskCache.set(t, e.risk);
+    }
+  }
+  return riskCache.get(key) ?? null;
+}
 
 export const toolRoutes = new Hono()
 
@@ -66,6 +82,9 @@ export const toolRoutes = new Hono()
           // [2026-10-26 11:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1 — tool-scope@1 view + journalRole + risk for the domain × flow page
           ...(t.journalRole ? { journalRole: t.journalRole } : {}),
           scope: scopeViewOf(t.key),
+          // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B4 — ô của từng ngữ cảnh (ok · na · owner_only) + bậc, cho trang Tools theo phạm vi
+          contexts: Object.fromEntries(TOOL_CONTEXTS.map((c) => [c, contextCell(t, c)])),
+          risk: riskOfTool(t.key),
           available,
           unavailableHint: available ? undefined : t.unavailableHint,
         };

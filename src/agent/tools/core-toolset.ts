@@ -1,4 +1,6 @@
 // [2026-11-13 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9/10 (D001-3) — bộ tool lõi: tool đã gộp vào một tool có tham số rời khỏi schema lượt chat khi CORE_TOOLSET=on
+import { contextOfTurn, ctxEntry } from "./tool-context.js"; // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B2
+import { flowOfTurn } from "./tool-scope.js";
 /**
  * `CORE_TOOLSET` (env): `off` (mặc định) = schema như cũ · `on` = tool trong `CORE_MERGED` vắng khỏi schema
  * VÀ persona (cổng `core` trong `listAvailableTools`), việc của chúng đi qua tool gộp. Danh sách đầy đủ:
@@ -69,13 +71,19 @@ export function hasOrMerged(available: ReadonlySet<string>, key: string): boolea
 type TatCtx = {
   agent?: { disabledTools?: readonly string[] };
   account?: { disabledTools?: readonly string[] };
-  axis?: { policy?: { guruToolsOff?: readonly string[] }; personToolsOff?: readonly string[]; toolsOff?: readonly string[] };
+  axis?: { policy?: { guruToolsOff?: readonly string[] }; personToolsOff?: readonly string[]; toolsOff?: readonly string[]; surface?: string; role?: string; jobDue?: unknown; quest?: unknown };
+  message?: { isGroup?: boolean };
 };
 
 // [2026-11-13 06:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — tool cũ bị TẮT (số / agent / Guru / người) thì nhánh gộp của nó cũng tắt: gộp không được mở lại thứ người dùng đã tắt
 export function mergedToolOff(ctx: TatCtx, key: string): boolean {
   const lists = [ctx.agent?.disabledTools, ctx.account?.disabledTools, ctx.axis?.policy?.guruToolsOff, ctx.axis?.personToolsOff, ctx.axis?.toolsOff];
-  return lists.some((l) => l?.includes(key) === true);
+  if (lists.some((l) => l?.includes(key) === true)) return true;
+  // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B2 — mục tắt có tiền tố ngữ cảnh (vd zalo.customer:search_github) cũng tắt nhánh gộp ở đúng ngữ cảnh đó
+  const ax = ctx.axis;
+  if (!ax) return false;
+  const turnCtx = contextOfTurn({ surface: ax.surface, flow: flowOfTurn({ role: ax.role, surface: ax.surface, isGroup: ctx.message?.isGroup === true, jobDue: !!ax.jobDue, quest: !!ax.quest }) });
+  return turnCtx !== null && [ctx.agent?.disabledTools, ctx.account?.disabledTools].some((l) => l?.includes(ctxEntry(turnCtx, key)) === true);
 }
 
 // [2026-11-13 07:08 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 4 — tên tool gửi NHIỀU tài liệu đang có thật trong schema: câu dặn model (thẻ hỏi, luật persona) phải nêu đúng tên này

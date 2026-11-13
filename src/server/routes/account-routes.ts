@@ -19,6 +19,7 @@ import { isAccountRunning, startAccount, stopAccount } from "../../zalo/account-
 import { getQrLoginStatus, startQrLogin } from "../../zalo/qr-login-manager.js";
 import { REACTION_ICON_KEYS, REACTION_ICONS } from "../../zalo/reaction-icons.js";
 import { hasCredentials } from "../../zalo/zalo-credential-store.js";
+import { parseCtxEntry } from "../../agent/tools/tool-context.js"; // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B3
 
 const log = createLogger("account-routes");
 
@@ -45,7 +46,8 @@ const patchSchema = z.object({
   autoReactIcon: z.enum(REACTION_ICON_KEYS as [string, ...string[]]).optional(),
   typingIndicatorEnabled: z.boolean().optional(),
   // Chặn key tool lạ ngay ở API - key sai âm thầm nằm trong DB sẽ không tắt gì cả
-  disabledTools: z.array(z.enum(TOOL_KEYS as [string, ...string[]])).optional(),
+  // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B3 — + mục theo ngữ cảnh `zalo.owner|zalo.customer|zalo.group|channel.customer:<key>` (key vẫn phải có thật)
+  disabledTools: z.array(z.string().max(80).refine((v) => (TOOL_KEYS as readonly string[]).includes(v) || (TOOL_KEYS as readonly string[]).includes(parseCtxEntry(v)?.key ?? ""), { message: "tool không có thật hoặc ngữ cảnh lạ" })).max(1000).optional(),
   // UID Zalo của chủ tài khoản - gate cho list_threads/read_thread. Chuỗi rỗng
   // hợp lệ (gỡ cấu hình, quay về fail-closed), không cần .min(1).
   ownerUserId: z.string().optional(),

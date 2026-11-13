@@ -671,6 +671,9 @@ export type ToolCatalogItem = {
   journalRole?: "find" | "get" | "record" | "link";
   // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1 — tool-scope@1 view (null = tool chưa có phạm vi)
   scope?: { domain: string; domainLabel: string; flows: string[]; surfaces: string[]; skills: string[] } | null;
+  /** [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B4 — ô của từng ngữ cảnh (ok · na = không áp dụng · owner_only = khoá chỉ chủ) + bậc R0–R3 */
+  contexts?: Partial<Record<"zalo.owner" | "zalo.customer" | "zalo.group" | "channel.customer", "ok" | "na" | "owner_only">>;
+  risk?: "R0" | "R1" | "R2" | "R3" | null;
   /** Có nút Settings mở modal chuỗi nguồn không */
   hasSettings: boolean;
   /** Hạ tầng đã sẵn sàng chưa (khác bật/tắt per account) - false = model không nhận được tool */

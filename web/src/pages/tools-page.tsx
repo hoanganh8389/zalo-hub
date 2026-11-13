@@ -19,7 +19,7 @@ import {
   IconSliders,
 } from "../shared/dashboard-icons";
 import { SelectMenu } from "../shared/select-menu";
-import { Badge, ToggleKnob } from "../shared/ui-bits";
+import { Badge } from "../shared/ui-bits";
 import { DocumentTuningModal } from "./document-tuning-modal";
 import { ImageSettingsModal } from "./image-settings-modal";
 import { GatewayStatusPanel } from "./gateway-status-panel"; // S107-C11
@@ -27,7 +27,7 @@ import { PlatformMediaSettingsModal } from "./platform-media-settings-modal";
 import { HarnessCard } from "./harness-card";
 import { JournalToolSheet } from "./journal-tool-sheet"; // [2026-10-24 01:37 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-C3
 import { ToolsCapabilityView } from "./tools-capability-view"; // PHASE-0.130 W2-4
-import { FLOW_CHIPS, filterByFlow, flowCapNote, groupByDomain, normalizeFlow, skillChips, surfaceNote, type ScopeFrame } from "./tools-scope-model"; // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1
+import { skillChips, surfaceNote, type ScopeFrame } from "./tools-scope-model"; // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1
 import {
   platformApifyLabel,
   PlatformApifySettingsModal,
@@ -40,7 +40,8 @@ import {
 } from "./platform-tool-settings-modal";
 import { ToolChainSettingsModal } from "./tool-chain-settings-modal";
 import { VisionSettingsModal } from "./vision-settings-modal";
-import { webSearchBadgeLabel } from "./web-search-badge"; // [2026-10-13 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+import { webSearchBadgeLabel } from "./web-search-badge";
+import { ToolsScopeMatrix } from "./tools-scope-matrix"; // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 // [2026-10-13 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
 
 /**
  * Trang Tools theo mẫu Built-in Tools của GoClaw: tool nhóm theo mức rủi ro,
@@ -133,14 +134,6 @@ export function ToolsPage() {
   // PHASE-0.130 W2-4: ?view=domains|skills — the two capability views (default = the switch list)
   const toolsView: "list" | "domains" | "skills" = searchParams.get("view") === "domains" ? "domains" : searchParams.get("view") === "skills" ? "skills" : "list";
   const daMoTuLink = useRef(false);
-  // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1 — ?flow=owner_chat|care|group lives in the URL (R-ROUTE: F5 keeps it)
-  const flow = normalizeFlow(searchParams.get("flow"));
-  const setFlow = (id: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (id) next.set("flow", id);
-    else next.delete("flow");
-    setSearchParams(next, { replace: true });
-  };
   const [frame, setFrame] = useState<ScopeFrame | null>(null);
   const [settingsFor, setSettingsFor] = useState<ToolCatalogItem | null>(null);
   /** STT không phải tool (phiên âm tin thoại ĐẾN) nên có modal riêng, không đi qua settingsFor */
@@ -173,7 +166,6 @@ export function ToolsPage() {
   useEffect(() => {
     loadDoor(false);
   }, [accountId]);
-  const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
   /** Z8-7: đè nhóm "documents" riêng cho account đang chọn - chỉ để hiện badge trên dòng */
   const [docTuningItems, setDocTuningItems] = useState<AccountTuningItem[] | null>(null);
@@ -263,30 +255,6 @@ export function ToolsPage() {
     [agents, account],
   );
 
-  async function toggleTool(toolKey: string) {
-    if (!account || saving) return;
-    const disabled = new Set(account.disabledTools);
-    if (disabled.has(toolKey)) disabled.delete(toolKey);
-    else disabled.add(toolKey);
-    // Lọc theo catalog vừa tải - cùng lý do với `agent-tools-section.tsx`: key
-    // tool lạ còn sót trong DB làm mọi lần lưu trả 400 và trang kẹt cứng.
-    const hopLe = new Set(tools.map((t) => t.key));
-    const disabledTools = [...disabled].filter((k) => hopLe.has(k));
-
-    setSaving(toolKey);
-    setError("");
-    try {
-      const res = await api.accountsAdmin.update(account.id, { disabledTools });
-      setAccounts((prev) => prev.map((a) => (a.id === account.id ? res.account : a)));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSaving(null);
-    }
-  }
-
-  // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1 — group by scope.domain (second-brain order), filtered by the chosen flow; scope=null → "Khác"
-  const domainGroups = groupByDomain(filterByFlow(tools, flow), frame);
   const hasJournal = tools.some((t) => t.group === "journal");
   const DOOR_BADGE: Record<string, { tone: "green" | "red" | "amber" | "gray"; text: string }> = {
     ready: { tone: "green", text: "journal: ready" },
@@ -451,26 +419,6 @@ export function ToolsPage() {
       {/* [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B7 — thẻ Harness: một chỗ cấu hình/giám sát nghiên cứu sâu */}
       {toolsView === "list" && <HarnessCard accountId={accountId} />}
 
-      {toolsView === "list" && accounts.length > 0 && (
-        <div className="mb-4" data-testid="flow-filter">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-soft">Luồng</span>
-            {FLOW_CHIPS.map((c) => (
-              <button
-                key={c.id || "all"}
-                type="button"
-                aria-pressed={flow === c.id}
-                onClick={() => setFlow(c.id)}
-                className={`rounded-full border px-3 py-1 text-[13px] ${flow === c.id ? "border-ink bg-ink font-semibold text-white" : "border-line text-ink-soft hover:bg-tile"}`}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-          {flowCapNote(frame, flow) && <p className="mt-1.5 text-[12px] text-ink-soft">{flowCapNote(frame, flow)}</p>}
-        </div>
-      )}
-
       {toolsView === "list" && accounts.length > 0 && hasJournal && (
         <section className="mb-6">
           <div className="mb-2 text-[15px] font-semibold text-ink">Cửa Sổ ghi chép (Journal)</div>
@@ -521,134 +469,85 @@ export function ToolsPage() {
           Chưa có account nào - tạo account ở trang Accounts trước.
         </div>
       ) : (
-        domainGroups.map(({ id: group, label, items }) => (
-          <section key={group} className="mb-6" data-domain={group}>
-            {/* Mobile: hint xuống dòng riêng - đứng cạnh sẽ bóp tiêu đề wrap giữa chữ */}
-            <div className="mb-2 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2.5">
-              <h2 className="text-[15px] font-semibold text-ink">{label}</h2>
-              <span className="text-[12px] text-ink-soft">{items.length} công cụ</span>
-            </div>
-
-            <div className="gc-card divide-y divide-line">
-              {items.map((tool) => {
-                const enabled = !account?.disabledTools.includes(tool.key);
-                // Công tắc ở đây chỉ là lớp ACCOUNT. Agent tắt thì model cũng
-                // không nhận được tool, dù công tắc này đang bật - phải nói ra,
-                // không thì trang này báo ngược với thực tế.
-                const agentTat = Boolean(agent?.disabledTools.includes(tool.key));
-                return (
-                  // Không lồng button trong button (HTML không hợp lệ) nên hàng
-                  // là div, Settings và toggle là 2 nút riêng - đúng bố cục GoClaw
-                  <div key={tool.key}>
-                  <div className="flex w-full items-center justify-between gap-4 px-5 py-3.5">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {tool.group === "journal" && accountId ? (
-                          // [2026-10-24 01:37 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-C3 — tên tool trong nhóm Sổ ghi chép mở sheet chi tiết (lớp 1, chỉ xem)
-                          <button
-                            type="button"
-                            onClick={() => setJournalSheetFor(tool)}
-                            className="text-left text-[14px] font-medium text-ink underline decoration-dotted underline-offset-4 hover:text-brand-600"
-                            data-testid={`journal-tool-${tool.key}`}
-                          >
-                            {tool.label}
-                          </button>
-                        ) : (
-                          <span className="text-[14px] font-medium text-ink">{tool.label}</span>
-                        )}
-                        <code className="rounded bg-tile px-1.5 py-0.5 text-[11px] text-ink-soft">
-                          {tool.key}
-                        </code>
-                        {tool.key === "web_search" && search && (
-                          <Badge tone="blue" dot={false}>
-                            {webSearchBadgeLabel(search)}
-                          </Badge>
-                        )}
-                        {tool.key === "read_image" && vision && (
-                          <Badge tone={IMAGE_MODE_BADGE[vision.imageMode].tone}>
-                            {IMAGE_MODE_BADGE[vision.imageMode].text}
-                          </Badge>
-                        )}
-                        {tool.key === "create_image" && imageGen?.configured && (
-                          <Badge tone="blue" dot={false}>
-                            {imageGen.model}
-                          </Badge>
-                        )}
-                        {/* D85-10: nhạc/video/giọng/Apify của tenant đọc cấu hình NỀN
-                            TẢNG - hiện model/nhà cung cấp như chip của Vẽ ảnh AI, hoặc
-                            nói thẳng là chưa có */}
-                        <PlatformRowBadge toolKey={tool.key} pm={platformMedia} />
-                        {/* Apify RIÊNG của agent chỉ có nghĩa với agent của cell
-                            (tenant 0) - agent tenant đọc nền tảng (badge ngay trên) */}
-                        {tool.key === "scrape_social_data" && agent && (agent.tenantId ?? 0) === 0 &&
-                          (agent.hasApifyToken ? (
-                            <Badge tone="gray" dot={false}>
-                              Agent: {[
-                                agent.apifyActorFacebook && "FB",
-                                agent.apifyActorTiktok && "TikTok",
-                                agent.apifyActorYoutube && "YouTube",
-                                agent.apifyActorShopee && "Shopee",
-                              ]
-                                .filter(Boolean)
-                                .join(", ") || "Chưa có actor nào"}
-                            </Badge>
-                          ) : (
-                            <Badge tone="gray">Agent chưa cấu hình Apify</Badge>
-                          ))}
-                        {/* Bật mà thiếu hạ tầng thì model KHÔNG nhận được tool -
-                            phải nói thẳng, không để người dùng tưởng bot có khả năng đó */}
-                        {!tool.available && <Badge tone="amber">Chưa dùng được</Badge>}
-                        {agentTat && <Badge tone="amber">Agent đang tắt</Badge>}
-                      </div>
-                      <p className="mt-0.5 text-[12px] leading-[1.6] text-ink-soft">{tool.description}</p>
-                      {/* [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1 — chips: journal role · surface limit · built-in skills that use the tool */}
-                      <ScopeChips tool={tool} />
-                      {!tool.available && tool.unavailableHint && (
-                        <p className="mt-1 text-[12px] leading-[1.6] text-amber-700">{tool.unavailableHint}</p>
-                      )}
-                      {/* Bật công tắc này mà agent vẫn tắt thì model KHÔNG nhận
-                          được tool - nói rõ và chỉ đường sửa, đừng để người dùng
-                          gạt qua gạt lại ở đây mà không hiểu vì sao bot vẫn không làm được */}
-                      {agentTat && enabled && (
-                        <p className="mt-1 text-[12px] leading-[1.6] text-amber-700">
-                          Công tắc này đang bật nhưng agent "{agent?.name}" đã tắt công cụ, nên model vẫn
-                          không nhận được. Bật lại ở trang Agents.
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2.5">
-                      {tool.hasSettings && (
-                        <button
-                          type="button"
-                          onClick={() => setSettingsFor(tool)}
-                          className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] text-ink-soft transition-colors hover:bg-tile hover:text-ink"
-                        >
-                          <IconSliders size={15} />
-                          Settings
-                        </button>
-                      )}
-                      {/* Vẫn bấm được khi chưa dùng được (đặt sẵn cho account là
-                          hợp lệ) nhưng làm mờ để báo "cài đặt này chưa có hiệu lực" */}
-                      <button
-                        type="button"
-                        disabled={saving !== null}
-                        onClick={() => toggleTool(tool.key)}
-                        aria-label={`Bật tắt ${tool.label}`}
-                        title={tool.available ? undefined : tool.unavailableHint}
-                        className={`disabled:cursor-wait ${tool.available ? "" : "opacity-50"}`}
-                      >
-                        <ToggleKnob on={enabled} />
-                      </button>
-                    </div>
-                  </div>
-                  </div>
-                );
-              })}
-
-            </div>
-          </section>
-        ))
+        <>
+        {/* [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 — danh sách công tắc ⇒ ma trận theo phạm vi (tab Zalo / Kênh khác, cột Chủ · Khách · Nhóm) */}
+        <ToolsScopeMatrix
+          tools={tools}
+          disabledTools={account?.disabledTools ?? []}
+          frame={frame}
+          accountLabel={account?.label ?? ""}
+          agentOff={new Set(agent?.disabledTools ?? [])}
+          onSave={async (disabledTools) => {
+            if (!account) return;
+            const res = await api.accountsAdmin.update(account.id, { disabledTools });
+            setAccounts((prev) => prev.map((a) => (a.id === account.id ? res.account : a)));
+          }}
+          renderRow={(tool) => ({
+            title:
+              tool.group === "journal" && accountId ? (
+                <button
+                  type="button"
+                  onClick={() => setJournalSheetFor(tool)}
+                  className="text-left text-[13px] font-medium text-ink underline decoration-dotted underline-offset-4 hover:text-brand-600"
+                  data-testid={`journal-tool-${tool.key}`}
+                >
+                  {tool.label}
+                </button>
+              ) : undefined,
+            badges: (
+              <>
+                {tool.key === "web_search" && search && (
+                  <Badge tone="blue" dot={false}>
+                    {webSearchBadgeLabel(search)}
+                  </Badge>
+                )}
+                {tool.key === "read_image" && vision && (
+                  <Badge tone={IMAGE_MODE_BADGE[vision.imageMode].tone}>
+                    {IMAGE_MODE_BADGE[vision.imageMode].text}
+                  </Badge>
+                )}
+                {tool.key === "create_image" && imageGen?.configured && (
+                  <Badge tone="blue" dot={false}>
+                    {imageGen.model}
+                  </Badge>
+                )}
+                {/* D85-10: nhạc/video/giọng/Apify của tenant đọc cấu hình NỀN
+                    TẢNG - hiện model/nhà cung cấp như chip của Vẽ ảnh AI, hoặc
+                    nói thẳng là chưa có */}
+                <PlatformRowBadge toolKey={tool.key} pm={platformMedia} />
+                {/* Apify RIÊNG của agent chỉ có nghĩa với agent của cell
+                    (tenant 0) - agent tenant đọc nền tảng (badge ngay trên) */}
+                {tool.key === "scrape_social_data" && agent && (agent.tenantId ?? 0) === 0 &&
+                  (agent.hasApifyToken ? (
+                    <Badge tone="gray" dot={false}>
+                      Agent: {[
+                        agent.apifyActorFacebook && "FB",
+                        agent.apifyActorTiktok && "TikTok",
+                        agent.apifyActorYoutube && "YouTube",
+                        agent.apifyActorShopee && "Shopee",
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "Chưa có actor nào"}
+                    </Badge>
+                  ) : (
+                    <Badge tone="gray">Agent chưa cấu hình Apify</Badge>
+                  ))}
+              </>
+            ),
+            below: <ScopeChips tool={tool} />,
+            actions: tool.hasSettings ? (
+              <button
+                type="button"
+                onClick={() => setSettingsFor(tool)}
+                className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[12px] text-ink-soft transition-colors hover:bg-tile hover:text-ink"
+              >
+                <IconSliders size={13} />
+                Settings
+              </button>
+            ) : null,
+          })}
+        />
+        </>
       )}
 
       {platformMediaOpen && platformMedia && (

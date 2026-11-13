@@ -54,16 +54,8 @@
 
     const flowParam = new URLSearchParams(location.search).get("flow");
     if (location.pathname !== SURFACE) add("ui", "Đang ở trang /tools", null, `đang ở ${location.pathname} - mở /tools?flow=care rồi chạy lại để kiểm UI`);
-    else {
-      add("ui", "Có hàng chip lọc luồng", !!document.querySelector('[data-testid="flow-filter"]'), flowParam ? `flow=${flowParam}` : "không lọc");
-      const sections = [...document.querySelectorAll("section[data-domain]")];
-      add("ui", "Có nhóm theo lĩnh vực (data-domain)", sections.length > 0, `${sections.length} nhóm`);
-      if (flowParam) {
-        const shown = sections.flatMap((s) => [...s.querySelectorAll("code")].map((c) => c.textContent));
-        const wrong = shown.filter((k) => { const t = items.find((x) => x.key === k); return !t || !t.scope || !t.scope.flows.includes(flowParam); });
-        add("ui", `Lọc flow=${flowParam}: chỉ hiện tool thuộc luồng`, wrong.length === 0, `${shown.length} hiện${wrong.length ? ", sai: " + wrong.join(",") : ""}`);
-      }
-    }
+    // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 — giao diện /tools đổi sang ma trận theo phạm vi: phần UI của tệp này thay bằng PHASE-001-tools-scope-selfcheck.js
+    else add("ui", "Giao diện /tools (chip luồng + nhóm lĩnh vực)", null, "đã thay bằng ma trận — chạy zalo-hub/docs/tools/PHASE-001-tools-scope-selfcheck.js");
 
     add("secret", "Không lộ token / khoá / số điện thoại", !SECRET.test(JSON.stringify(tl.json || {}) + JSON.stringify(frame)), "");
   }
