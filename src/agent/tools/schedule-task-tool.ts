@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { createLogger } from "../../shared/logger.js";
-import { doCancel, doCreate, doList, doUpdate } from "./schedule-task-actions.js";
+import { doCancel, doCreate, doCreateMany, doList, doSetEnabled, doUpdate } from "./schedule-task-actions.js";
 import { SCHEDULE_TASK_DESCRIPTION } from "./schedule-task-tool-description.js";
 import { scheduleTaskInputSchema } from "./schedule-task-tool-schema.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
@@ -23,23 +23,35 @@ import type { ToolContext } from "./index.js";
  */
 const log = createLogger("schedule-task");
 
+/** a direct code call of the cell flow (toolCallId "cell-flow-…", set only by agent-loop flow deps; never a model call: the schema strips the key) that already holds the owner's explicit order */
+const systemConfirmed = (input: unknown, opts: unknown): boolean =>
+  !!input && typeof input === "object" && (input as { system_confirmed?: unknown }).system_confirmed === true && String((opts as { toolCallId?: unknown } | undefined)?.toolCallId ?? "").startsWith("cell-flow-");
+
 export function createScheduleTaskTool(ctx: ToolContext) {
   return tool({
     description: SCHEDULE_TASK_DESCRIPTION,
     inputSchema: scheduleTaskInputSchema,
-    execute: async (input) => {
+    execute: async (input, opts) => {
       try {
         switch (input.action) {
           // `await` bắt buộc: các action giờ chạy async trên cổng DB, không
           // await thì lỗi SQL bay qua try/catch này thành unhandled rejection
           case "create":
             return await doCreate(ctx, input);
+          case "create_many":
+            return await doCreateMany(ctx, input.items, input.invalid); // [2026-10-26 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B14
           case "list":
-            return await doList(ctx);
+            return await doList(ctx, input.scope ?? "thread"); // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B10
+          // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B9 — cancel / update show a confirm card first (D145-10). `system_confirmed` is
+          // NOT in the schema: a model call is parsed by inputSchema (unknown keys stripped), so only a direct code call (outreach-flow "huỷ nhắc", which
+          // already has the owner's explicit order) can carry it and skip the card.
           case "cancel":
-            return await doCancel(ctx, input.id);
+            return await doCancel(ctx, input.id, { confirmToken: input.confirm_token, system: systemConfirmed(input, opts) });
           case "update":
-            return await doUpdate(ctx, input);
+            return await doUpdate(ctx, input, { system: systemConfirmed(input, opts) });
+          case "pause":
+          case "resume":
+            return await doSetEnabled(ctx, input.id, input.action === "resume");
         }
       } catch (err) {
         // Trả thông báo cho model diễn giải, không throw ra agent loop - cùng

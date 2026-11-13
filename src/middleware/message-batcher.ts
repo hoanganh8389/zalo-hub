@@ -96,6 +96,15 @@ export function thoiGianCho(now: number, firstAt: number, debounceMs: number, ma
 const pending = new Map<string, PendingBatch>();
 
 /**
+ * [2026-10-27 09:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B6 — how many messages the cap (`TRAN_TIN_DON`) dropped from THIS batch, keyed by the very
+ * array handed to the handler (no handler signature change: owner-capture reads it for the batch event's `overflow`). 0 when unknown.
+ */
+const tinBoQuaCuaBatch = new WeakMap<readonly ParsedMessage[], number>();
+export function batchOverflowOf(batch: readonly ParsedMessage[]): number {
+  return tinBoQuaCuaBatch.get(batch) ?? 0;
+}
+
+/**
  * Nhận 1 tin vào hàng gộp.
  *
  * Trả `false` khi tin BỊ BỎ vì chạm trần. Caller PHẢI xử lý giá trị này: tin bị
@@ -185,6 +194,7 @@ function flush(threadKey: string): void {
       "Chốt batch chạm trần - số tin bị bỏ khỏi lượt này (vẫn được ghi vào history)",
     );
   }
+  if (batch.soTinBoQua > 0) tinBoQuaCuaBatch.set(batch.messages, batch.soTinBoQua); // PHASE-0.145 S145-B6
   void runOnThreadChain(threadKey, async () => {
     try {
       await batch.handler(batch.messages);

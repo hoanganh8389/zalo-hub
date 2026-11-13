@@ -32,7 +32,7 @@ function DanhSachKeyDaLuu({
           type="button"
           onClick={onXoaHetKey}
           disabled={dangXoa}
-          className="shrink-0 text-[12px] font-medium text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+          className="shrink-0 text-[12px] font-medium text-red-600 hover:underline disabled:opacity-50"
         >
           {dangXoa ? "Đang xóa..." : "Xóa toàn bộ"}
         </button>
@@ -236,7 +236,7 @@ export function ToolChainSettingsModal({
                 href="https://tavily.com"
                 target="_blank"
                 rel="noreferrer"
-                className="text-zalo-600 hover:underline"
+                className="text-brand-600 hover:underline"
               >
                 tavily.com
               </a>
@@ -276,7 +276,7 @@ export function ToolChainSettingsModal({
                 href="https://exa.ai"
                 target="_blank"
                 rel="noreferrer"
-                className="text-zalo-600 hover:underline"
+                className="text-brand-600 hover:underline"
               >
                 exa.ai
               </a>
@@ -316,7 +316,7 @@ export function ToolChainSettingsModal({
                 href="https://linkup.so"
                 target="_blank"
                 rel="noreferrer"
-                className="text-zalo-600 hover:underline"
+                className="text-brand-600 hover:underline"
               >
                 linkup.so
               </a>
@@ -350,7 +350,7 @@ export function ToolChainSettingsModal({
                 href="https://brave.com/search/api/"
                 target="_blank"
                 rel="noreferrer"
-                className="text-zalo-600 hover:underline"
+                className="text-brand-600 hover:underline"
               >
                 brave.com/search/api
               </a>
@@ -367,7 +367,7 @@ export function ToolChainSettingsModal({
           />
 
           {blocked && (
-            <div className="rounded-xl border border-amber-100 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-[13px] text-amber-800 dark:text-amber-200">
+            <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800">
               Nhập API key Brave trước rồi mới bật được bậc này.
             </div>
           )}
@@ -392,7 +392,7 @@ export function ToolChainSettingsModal({
       )}
 
       {error && (
-        <div className="rounded-xl border border-red-100 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-[13px] text-red-700 dark:text-red-300">
+        <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">
           {error}
         </div>
       )}

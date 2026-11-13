@@ -1,0 +1,45 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.landing.draft",
+  "connector": "self_wp",
+  "label": "Dựng landing page (bản nháp)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "nội dung website - lịch sử bản sửa ở WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.landing.draft"
+  },
+  "cell_tools": [
+    "create_landing_page"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-B1/B2: cell gửi page-spec@1, site dịch sang Flatsome / Gutenberg và tạo trang NHÁP + link xem trước. Có mã + unit phía cell; chưa ca thật. Chưa có nhãn điểm: 'landing' chưa vào bảng job-points (S118-B3) nên chưa khai meter Nhãn điểm \"landing\" (3 điểm, Q118-6).",
+  "scope": "site",
+  "meter": {
+    "label": "landing"
+  },
+  "intents": {
+    "examples": [
+      "dựng landing page bán khoá học",
+      "làm trang giới thiệu sản phẩm mới"
+    ],
+    "keywords": [
+      "landing page",
+      "dựng trang bán hàng",
+      "làm trang giới thiệu"
+    ]
+  }
+}

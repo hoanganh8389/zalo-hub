@@ -1,0 +1,51 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.comment.reply",
+  "connector": "fb_composio",
+  "label": "Trả lời bình luận Fanpage",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R2",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "reconcile": {
+    "via": "fb.comment.list",
+    "match": [
+      "object_id",
+      "text"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_CREATE_COMMENT",
+    "op": "facebook.reply_comment"
+  },
+  "status": "coded",
+  "standing": "page_mode_auto",
+  "note": "Bình luận mặc định TẮT (COMPOSIO_COMMENTS=off); T114-8/9 chưa chạy",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "intents": {
+    "examples": [
+      "trả lời bình luận của chị Hoa trên fanpage",
+      "rep comment hỏi giá dưới bài mới"
+    ],
+    "keywords": [
+      "trả lời bình luận",
+      "rep comment",
+      "trả lời comment"
+    ]
+  }
+}

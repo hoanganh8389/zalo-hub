@@ -23,12 +23,24 @@ const hasAll = (obj: unknown, keys: string[], where: string) => {
 };
 
 const EXPECTED = [
-  "bundle.owner_agent", "deep-analysis-job", "owner-capture.file", "owner-capture.remember", "packs.business.pages", "packs.invalidate", "packs.list",
+  "bundle.owner_agent", "deep-analysis-job", "owner-capture.card", "owner-capture.file", "owner-capture.remember", "packs.business.pages", "packs.invalidate", "packs.list",
   "packs.notebook_meta.page", "packs.owner_knowledge.page", "turn-complete", "turn.gpt", "turn.twinchat", "turn.zalo",
   // PHASE-0.87 wave 2 W2-11 (staff principals, doc 50)
   "bundle.owner_agent.staff", "owner-capture.staff", "packs.principal", "turn-complete.staff", "turn.zalo.staff",
   // PHASE-0.87 quyết định 2026-10-01: D-TAA-7 (BC-15 / CL-15), D-TAA-6 (BC-11 / CL-14)
   "packs.customers.person", "uid-verify.send", "turn.twinchat.staff", "turn.twinchat.effort",
+  // PHASE-0.90 S90-Z3 (R-CONTACT-ID): owner-agent-block@1.4.0 person_id + bindings
+  "bundle.owner_agent.person", "turn.twinchat.contact",
+  // [2026-10-12 11:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.105 S105-B10: cell-chat@1 (Cell Chat mirrors the owner Zalo 1-1 turn)
+  "turn.twinchat.cellchat",
+  // PHASE-0.89 S89-S1: twin-stream@1 (live twin_event + keepalive)
+  "turn.twinchat.stream",
+  // PHASE-0.89 S89-Q2 (doc 44): final_done.suggestions ("tra sâu" buttons)
+  "turn.suggestions",
+  // [2026-10-07 01:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-SC-23 — owner-uid-claim@1 (mã BIZ ###### ⇒ UID chủ/nhân sự)
+  "owner-uid-claim",
+  // [2026-10-14 09:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B1: cell-output-ready@1 (tệp cell làm ngoài lượt chat → site media library → R2)
+  "cell-output-ready",
 ];
 
 describe("taa fixtures (BC-0)", () => {
@@ -38,7 +50,7 @@ describe("taa fixtures (BC-0)", () => {
     for (const f of files) {
       const j = load(f);
       assert.equal(j.name, f, `${f}: name`);
-      assert.match(String(j.contract), /^(twin-agent-turn@1\.[23]\.0|twin-agent-turn-complete@1\.[01]\.0|projection-pack@1\.[12]\.0|owner-agent-block@1\.[23]\.0|owner-capture@1\.[01]\.0|deep-analysis-job@1\.1\.0|uid-verify@1\.0\.0)$/, `${f}: contract`);
+      assert.match(String(j.contract), /^(twin-agent-turn@1\.[2345]\.0|twin-stream@1\.0\.0|twin-agent-turn-complete@1\.[012]\.0|projection-pack@1\.[12]\.0|owner-agent-block@1\.[234]\.0|owner-capture@1.[012].0|deep-analysis-job@1\.1\.0|uid-verify@1\.0\.0|owner-uid-claim@1\.[01]\.0|cell-output-ready@1\.0\.0)$/, `${f}: contract`); // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.97 S97-B5 — owner-uid-claim 1.1.0 (greeting)
       assert.ok(String(j.notes ?? "").length > 40, `${f}: notes`);
     }
     const manifest = readChecksumManifest(taaDir());
@@ -101,7 +113,9 @@ describe("taa fixtures · wave 2 business packs (BC-0/BC-4)", () => {
   it("packs.business.pages: mỗi kind nghiệp vụ một trang, parser đọc được, cleaner của cell giữ nguyên từng dòng", () => {
     const pages = at(load("packs.business.pages"), "pages") as Record<string, unknown>;
     // PHASE-0.88 L2-6: `catalog` (audience base) is not a wave-2 business pack - it has its own page shape
-    const business = OWNER_PACK_KINDS.filter((k) => PACK_KIND_MODE[k] !== "notebook" && !isBaseAudiencePackKind(k));
+    // [2026-10-06 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-BC-5 — `automation` cũng không phải gói nghiệp vụ wave 2: fixture riêng
+    // contracts/fixtures/automation/scenario.pack.json, kiểm ở brain-core/packs/pack-items.test.ts
+    const business = OWNER_PACK_KINDS.filter((k) => PACK_KIND_MODE[k] !== "notebook" && !isBaseAudiencePackKind(k) && k !== "automation");
     assert.deepEqual(Object.keys(pages).sort(), [...business].sort());
     for (const kind of business) {
       const page = parsePackPage(pages[kind]);

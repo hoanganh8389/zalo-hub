@@ -110,6 +110,55 @@ export function cachedSupportsReasoning(modelId: string): boolean | null {
   return m ? m.supports_reasoning : null;
 }
 
+/**
+ * [2026-10-13 01:24 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B6 — giá vốn từ bảng giá OpenRouter của cell khi provider không báo `usage.cost`
+ * (`cost_source = price_table`). Chỉ đọc bộ nhớ đệm (gọi trong luồng ghi sổ, không chờ mạng); null = model chưa có trong đệm ⇒ người gọi
+ * ghi 0 kèm `cost_source = none` và hâm đệm cho lần sau (`warmModelsCatalog`).
+ */
+export function priceFromCatalog(modelId: string, promptTokens: number, completionTokens: number): number | null {
+  const m = cache?.models.find((x) => x.id === modelId);
+  if (!m || m.prompt_usd_per_mtok === null || m.completion_usd_per_mtok === null) return null;
+  return (Math.max(0, promptTokens) * m.prompt_usd_per_mtok + Math.max(0, completionTokens) * m.completion_usd_per_mtok) / 1e6;
+}
+
+// [2026-10-13 07:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B35 (G6) — đệm nguội thì `priceFromCatalog` luôn null ⇒ giá 0 âm thầm. `ensureModelsCatalog` CHỜ (có trần) đệm ấm TRƯỚC khi định giá; lần kéo
+// hỏng thì nghỉ 30 giây rồi mới thử lại (không chặn mọi lượt ghi sổ khi OpenRouter / mạng chết).
+const WARM_WAIT_MS = 3_000;
+const WARM_RETRY_MS = 30_000;
+let warmFailedAt = 0;
+let warmInflight: Promise<void> | null = null;
+
+export function isModelsCatalogWarm(now: number = Date.now()): boolean {
+  return !!cache && now - cache.at < MODELS_CACHE_MS;
+}
+
+/** Chờ đệm danh mục ấm (tối đa `maxWaitMs`); không ném. true = đệm có dữ liệu sau khi chờ (kể cả đệm cũ). */
+export async function ensureModelsCatalog(maxWaitMs: number = WARM_WAIT_MS): Promise<boolean> {
+  if (isModelsCatalogWarm()) return true;
+  if (cache && Date.now() - warmFailedAt < WARM_RETRY_MS) return true; // đệm cũ còn dùng được, vừa thử hỏng
+  if (!cache && Date.now() - warmFailedAt < WARM_RETRY_MS) return false;
+  if (!warmInflight) {
+    warmInflight = modelsCatalog()
+      .then((r) => {
+        if (!r.ok || r.stale) warmFailedAt = Date.now();
+      })
+      .catch(() => {
+        warmFailedAt = Date.now();
+      })
+      .finally(() => {
+        warmInflight = null;
+      });
+  }
+  await Promise.race([warmInflight, new Promise<void>((resolve) => setTimeout(resolve, maxWaitMs).unref?.())]);
+  return !!cache;
+}
+
+/** Hâm đệm danh mục (nền, không ném) - bảng giá cho lần ghi sổ sau */
+export function warmModelsCatalog(): void {
+  if (cache && Date.now() - cache.at < MODELS_CACHE_MS) return;
+  void modelsCatalog().catch(() => undefined);
+}
+
 /** Chỉ cho test */
 export function setModelsCatalogForTest(models: CatalogModel[]): void {
   cache = { at: Date.now(), models };
@@ -118,4 +167,6 @@ export function setModelsCatalogForTest(models: CatalogModel[]): void {
 /** Chỉ cho test */
 export function resetModelsCatalog(): void {
   cache = null;
+  warmFailedAt = 0;
+  warmInflight = null;
 }

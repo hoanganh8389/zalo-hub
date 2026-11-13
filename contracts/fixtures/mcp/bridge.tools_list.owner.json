@@ -1,7 +1,7 @@
 {
   "contract": "bizcity-mcp-bridge@1.0.0",
   "name": "bridge.tools_list.owner",
-  "notes": "PHASE-0.88 L3-2 + L1-1. The cell asks the site's ONE MCP server (core/mcp) for the tools an owner/staff principal may use. Hop 1 cell -> Hub: CELL_SECRET + C-4 gate (key_id + account_id must be an active zalo_hub number of that key on that cell). Hop 2 Hub -> site: the number's callback token (same channel as packs / owner-capture / turn-complete, Q88-4). The Hub is a pipe: it forwards the JSON-RPC body and the X-BizCity-Principal / X-BizCity-Turn-Id headers unchanged, never stores or logs the body, and returns status + body unchanged. The site maps the principal with BizCity_Zalo_Agent_Principals::by_hash() (active owner or staff of THAT number only), runs as that WordPress user, and lists only tools whose _meta.bizcity.mode is one of the principal's modes (Q88-6; the admin external-client allowlist does not apply to delegated calls). No MCP session (stateless POST). Customers never reach this route: the cell sends no principal for a customer turn.",
+  "notes": "PHASE-0.88 L3-2 + L1-1. [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.95 S95-F19: order.create gains customer{name,phone,address,email} (no CRM lookup before an order; staff match the profile later). [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101 S101-L7: sales.summary gains compare_to (previous_period|previous_year) and the data keys compare/delta. The cell asks the site's ONE MCP server (core/mcp) for the tools an owner/staff principal may use. Hop 1 cell -> Hub: CELL_SECRET + C-4 gate (key_id + account_id must be an active zalo_hub number of that key on that cell). Hop 2 Hub -> site: the number's callback token (same channel as packs / owner-capture / turn-complete, Q88-4). The Hub is a pipe: it forwards the JSON-RPC body and the X-BizCity-Principal / X-BizCity-Turn-Id headers unchanged, never stores or logs the body, and returns status + body unchanged. The site maps the principal with BizCity_Zalo_Agent_Principals::by_hash() (active owner or staff of THAT number only), runs as that WordPress user, and lists only tools whose _meta.bizcity.mode is one of the principal's modes (Q88-6; the admin external-client allowlist does not apply to delegated calls). No MCP session (stateless POST). Customers never reach this route: the cell sends no principal for a customer turn.",
   "cell_request": {
     "method": "POST",
     "path": "/wp-json/bizcity/v1/zalo-hub/mcp?key_id=7&account_id=100001",
@@ -12,7 +12,12 @@
       "X-BizCity-Timeout-Ms": "5000",
       "Content-Type": "application/json"
     },
-    "body": { "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list",
+      "params": {}
+    }
   },
   "site_request": {
     "method": "POST",
@@ -23,9 +28,22 @@
       "X-BizCity-Turn-Id": "zh-7-100001-t9f3a2",
       "X-BizCity-Managed-Bridge": "1"
     },
-    "body": { "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} }
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list",
+      "params": {}
+    }
   },
-  "principal": { "role": "owner", "modes": ["sales", "orders", "customers", "notebook"] },
+  "principal": {
+    "role": "owner",
+    "modes": [
+      "sales",
+      "orders",
+      "customers",
+      "notebook"
+    ]
+  },
   "response": {
     "status": 200,
     "body": {
@@ -36,36 +54,330 @@
           {
             "name": "sales.summary",
             "title": "Tổng kết doanh số",
-            "description": "Doanh thu, số đơn, hoàn tiền và giá trị đơn trung bình trong một khoảng ngày (mặc định 30 ngày gần nhất; from=to=hôm nay cho 'hôm nay').",
-            "inputSchema": { "type": "object", "properties": { "from": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, "to": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } } },
-            "outputSchema": { "type": "object", "required": ["success", "data"], "properties": { "success": { "type": "boolean" }, "data": { "type": "object", "required": ["as_of"], "properties": { "as_of": { "type": "string" }, "from": { "type": "string" }, "to": { "type": "string" }, "summary": { "type": "object" } } } } },
-            "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "_meta": { "bizcity": { "contract": "bizcity-mcp-tool@1.0.0", "mode": "sales", "scopes": ["business.read"], "confirm": "never", "llm_alias": "biz_sales", "fallback_pack": "sales", "deprecated_alias": null, "since": "0.88.1" } }
+            "description": "Doanh thu, số đơn, hoàn tiền và giá trị đơn trung bình trong một khoảng ngày (mặc định 30 ngày gần nhất; from=to=hôm nay cho 'hôm nay'). compare_to=previous_period để so với kỳ trước.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "compare_to": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "previous_period",
+                    "previous_year"
+                  ],
+                  "description": "So với kỳ kề trước cùng độ dài, hoặc cùng kỳ năm trước"
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object",
+              "required": [
+                "success",
+                "data"
+              ],
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "data": {
+                  "type": "object",
+                  "required": [
+                    "as_of"
+                  ],
+                  "properties": {
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "compare": {
+                      "type": "object"
+                    },
+                    "delta": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "annotations": {
+              "readOnlyHint": true,
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false
+            },
+            "_meta": {
+              "bizcity": {
+                "contract": "bizcity-mcp-tool@1.0.0",
+                "mode": "sales",
+                "scopes": [
+                  "business.read"
+                ],
+                "confirm": "never",
+                "llm_alias": "biz_sales",
+                "fallback_pack": "sales",
+                "deprecated_alias": null,
+                "since": "0.88.1"
+              }
+            }
           },
           {
             "name": "crm.customer.update",
             "title": "Cập nhật khách hàng",
             "description": "Ghi chú, nhãn, ngày sinh hoặc giai đoạn của một khách CRM. Lead/agent chỉ sửa được khách được giao cho mình.",
-            "inputSchema": { "type": "object", "required": ["contact_ref"], "properties": { "contact_ref": { "type": "string" }, "note": { "type": "string" }, "tags_add": { "type": "array", "items": { "type": "string" } }, "birthday": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, "stage": { "type": "string" } } },
-            "outputSchema": { "type": "object", "required": ["success", "data"], "properties": { "success": { "type": "boolean" }, "data": { "type": "object", "required": ["as_of", "contact_ref", "changed"], "properties": { "as_of": { "type": "string" }, "contact_ref": { "type": "string" }, "changed": { "type": "array", "items": { "type": "string" } } } } } },
-            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "_meta": { "bizcity": { "contract": "bizcity-mcp-tool@1.0.0", "mode": "customers", "scopes": ["crm.write"], "confirm": "never", "llm_alias": "crm_customer_update", "fallback_pack": null, "deprecated_alias": null, "since": "0.88.3" } }
+            "inputSchema": {
+              "type": "object",
+              "required": [
+                "contact_ref"
+              ],
+              "properties": {
+                "contact_ref": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "tags_add": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "birthday": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "stage": {
+                  "type": "string"
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object",
+              "required": [
+                "success",
+                "data"
+              ],
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "data": {
+                  "type": "object",
+                  "required": [
+                    "as_of",
+                    "contact_ref",
+                    "changed"
+                  ],
+                  "properties": {
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "contact_ref": {
+                      "type": "string"
+                    },
+                    "changed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "annotations": {
+              "readOnlyHint": false,
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false
+            },
+            "_meta": {
+              "bizcity": {
+                "contract": "bizcity-mcp-tool@1.0.0",
+                "mode": "customers",
+                "scopes": [
+                  "crm.write"
+                ],
+                "confirm": "never",
+                "llm_alias": "crm_customer_update",
+                "fallback_pack": null,
+                "deprecated_alias": null,
+                "since": "0.88.3",
+                "required_cap": "bizcity_crm_handle_inbox"
+              }
+            }
           },
           {
             "name": "order.create",
             "title": "Tạo đơn nháp (giữ hàng)",
-            "description": "Tạo đơn WooCommerce trạng thái chờ (pending) và giữ hàng trong hold_minutes. Lần gọi đầu chỉ trả bản xem trước + confirm_token; gọi lại cùng tham số kèm confirm_token sau khi người dùng đồng ý.",
-            "inputSchema": { "type": "object", "required": ["items"], "properties": { "contact_ref": { "type": "string" }, "items": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["product_id", "qty"], "properties": { "product_id": { "type": "integer", "minimum": 1 }, "qty": { "type": "integer", "minimum": 1 } } } }, "hold_minutes": { "type": "integer", "minimum": 5, "maximum": 1440 }, "note": { "type": "string" }, "confirm_token": { "type": "string" } } },
-            "outputSchema": { "type": "object", "required": ["success", "data"], "properties": { "success": { "type": "boolean" }, "data": { "type": "object", "required": ["as_of"], "properties": { "as_of": { "type": "string" }, "status": { "type": "string", "enum": ["needs_confirmation", "done"] }, "preview": { "type": "object" }, "confirm_token": { "type": "string" }, "expires_at": { "type": "string" }, "order_id": { "type": "integer" }, "reserved": { "type": "array" }, "hold_expires_at": { "type": "string" } } } } },
-            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
-            "_meta": { "bizcity": { "contract": "bizcity-mcp-tool@1.0.0", "mode": "orders", "scopes": ["order.write"], "confirm": "always", "llm_alias": "order_create", "fallback_pack": null, "deprecated_alias": null, "since": "0.88.3" } }
+            "description": "Tạo đơn WooCommerce trạng thái chờ (pending) và giữ hàng trong hold_minutes. Không cần hồ sơ CRM hay mã khách: ghi tên, số điện thoại, địa chỉ giao khách đã nói vào customer (không tra CRM trước khi tạo đơn); nhân viên ghép hồ sơ sau. contact_ref chỉ dùng khi đã có sẵn. Lần gọi đầu chỉ trả bản xem trước + confirm_token; gọi lại cùng tham số kèm confirm_token sau khi người dùng đồng ý.",
+            "inputSchema": {
+              "type": "object",
+              "required": [
+                "items"
+              ],
+              "properties": {
+                "contact_ref": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "product_id",
+                      "qty"
+                    ],
+                    "properties": {
+                      "product_id": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "qty": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                },
+                "hold_minutes": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440
+                },
+                "note": {
+                  "type": "string"
+                },
+                "customer": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "phone": {
+                      "type": "string",
+                      "maxLength": 20
+                    },
+                    "address": {
+                      "type": "string",
+                      "maxLength": 255
+                    },
+                    "email": {
+                      "type": "string",
+                      "maxLength": 120
+                    }
+                  }
+                },
+                "confirm_token": {
+                  "type": "string"
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object",
+              "required": [
+                "success",
+                "data"
+              ],
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "data": {
+                  "type": "object",
+                  "required": [
+                    "as_of"
+                  ],
+                  "properties": {
+                    "as_of": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "needs_confirmation",
+                        "done"
+                      ]
+                    },
+                    "preview": {
+                      "type": "object"
+                    },
+                    "confirm_token": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "order_id": {
+                      "type": "integer"
+                    },
+                    "reserved": {
+                      "type": "array"
+                    },
+                    "hold_expires_at": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "annotations": {
+              "readOnlyHint": false,
+              "destructiveHint": false,
+              "idempotentHint": false,
+              "openWorldHint": false
+            },
+            "_meta": {
+              "bizcity": {
+                "contract": "bizcity-mcp-tool@1.0.0",
+                "mode": "orders",
+                "scopes": [
+                  "order.write"
+                ],
+                "confirm": "always",
+                "llm_alias": "order_create",
+                "fallback_pack": null,
+                "deprecated_alias": null,
+                "since": "0.88.3",
+                "required_cap": "edit_shop_orders"
+              }
+            }
           }
         ]
       }
     }
   },
   "expect": {
-    "every_tool_has": ["name", "title", "description", "inputSchema", "outputSchema", "annotations", "_meta.bizcity.mode", "_meta.bizcity.scopes", "_meta.bizcity.confirm", "_meta.bizcity.llm_alias"],
+    "every_tool_has": [
+      "name",
+      "title",
+      "description",
+      "inputSchema",
+      "outputSchema",
+      "annotations",
+      "_meta.bizcity.mode",
+      "_meta.bizcity.scopes",
+      "_meta.bizcity.confirm",
+      "_meta.bizcity.llm_alias"
+    ],
     "no_tool_outside_principal_modes": true,
     "no_document_page_content_tools_for_delegated": true
   }

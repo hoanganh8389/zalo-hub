@@ -1,0 +1,126 @@
+{
+  "contract": "ops-day@1.0.0",
+  "notes": "PHASE-0.127 S127-B4 (2026-10-21) — admin copy (cell dashboard only, has tokens) and owner copy (counts only — no token / money / level key; cell → Hub → site BrainLedger). Same builder (src/ops/ops-day.ts).",
+  "valid": [
+    {
+      "contract": "ops-day@1.0.0",
+      "audience": "admin",
+      "date": "2026-10-21",
+      "scope": {
+        "tenant": 4560,
+        "account": "100001"
+      },
+      "metrics": {
+        "turns_total": 2,
+        "turns_fallback_error": 0,
+        "prompts": 2,
+        "prompts_by_kind": null,
+        "jobs_opened": 1,
+        "jobs_by_source": {
+          "intent": 1
+        },
+        "jobs_outcome": {
+          "completed_verified": 1
+        },
+        "jobs_no_rescue_rate": 0,
+        "steps_avg": 2,
+        "steps_p95": 2,
+        "handoffs": 1,
+        "gate_first_pass_rate": 1,
+        "gate_fail_codes": {},
+        "context_c_avg": 3.5,
+        "context_c_min": 3,
+        "review_rounds_avg": 1,
+        "review_verdicts": {
+          "fix": 1
+        },
+        "review_unsure_rate": 0,
+        "replans": 0,
+        "owner_asked_rate": 1,
+        "owner_timeout_default_rate": 0,
+        "tokens_per_job_p50": 25400,
+        "tokens_per_job_p95": 25400,
+        "llm_calls_per_job_avg": 6,
+        "orchestration_token_share": null,
+        "parallel_waves": 0,
+        "parallel_max_width": 0,
+        "mcp_steps_receipt_rate": null,
+        "duration_p50_min": 1,
+        "duration_p95_min": 1,
+        "feedback_count": null,
+        "feedback_score": null,
+        "lessons_day": null,
+        "measured": {
+          "turns": true,
+          "jobs": true,
+          "traces": true,
+          "request_kind": false,
+          "feedback": false
+        }
+      },
+      "jobs": [
+        {
+          "job_id": "job_mvgwa9k5e700ec87d0a1",
+          "tenant_id": 4560,
+          "account_id": "100001",
+          "at": "2026-10-21T06:05:00.000Z",
+          "goal": "Tổng hợp nghiên cứu dinh dưỡng gan thành Word",
+          "source": "intent",
+          "steps": "2/2",
+          "status": "completed_verified",
+          "minutes": 1,
+          "tokens": 25400,
+          "reviews": 1,
+          "asked": true
+        }
+      ]
+    },
+    {
+      "contract": "ops-day@1.0.0",
+      "audience": "owner",
+      "date": "2026-10-21",
+      "scope": {
+        "tenant": 4560,
+        "account": "100001"
+      },
+      "counts": {
+        "prompts": 2,
+        "jobs_opened": 1,
+        "jobs_outcome": {
+          "completed_verified": 1
+        },
+        "steps_avg": 2,
+        "owner_asked": 1,
+        "duration_p50_min": 1,
+        "feedback_up": null,
+        "feedback_down": null
+      },
+      "measured": {
+        "turns": true,
+        "jobs": true,
+        "traces": true,
+        "request_kind": false,
+        "feedback": false
+      },
+      "jobs": [
+        {
+          "job_id": "job_mvgwa9k5e700ec87d0a1",
+          "goal": "Tổng hợp nghiên cứu dinh dưỡng gan thành Word",
+          "status": "completed_verified",
+          "steps": "2/2",
+          "minutes": 1
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "why": "bản chủ số có khoá token",
+      "base": 1,
+      "patch": {
+        "counts.tokens_total": 1
+      },
+      "code": "owner_forbidden_key"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "contract": "phase-0.108/s108",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "brain-standing.v1.json": "03e7cf1c319456ec3173aad690e6e290ea91a09c80236dd8e42ca2ac1b0ac4bc",
+    "brain-standing.v2.json": "2f3d9b2e623bd86f335f28ff3bf65286c65051fad14aa15687eb7baed6237cfb",
+    "plan-floor.v1.json": "e080b6613b348d13517641179b972f760892cfd52979f783a5e96d18bf7ff409",
+    "standing-rules.cases.json": "03ce07ae7901630128bc9676ed9e953d272f68d2ab8de453f989a37a179385a0"
+  }
+}

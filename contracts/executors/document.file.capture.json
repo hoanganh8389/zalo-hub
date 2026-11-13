@@ -1,0 +1,27 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.file.capture",
+  "connector": "cell",
+  "label": "Lưu bản gốc tài liệu chủ gửi",
+  "group": "document",
+  "domain": "document",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "common.document",
+    "title_from": "file_name"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.121 S121-B1: không phải tool - cell đẩy file chủ/nhân sự gửi 1-1 lên site (owner-capture@1); site giữ bản gốc riêng tư (sha256, chống trùng) + biên nhận job_result. Một lượt có file mới = một hàng sổ. Có mã + unit; chưa ca thật"
+}

@@ -1,0 +1,39 @@
+{
+  "contract": "channel-inbound@1.2.0",
+  "name": "channel-inbound.job-upsert.cancel",
+  "notes": [
+    "PHASE-0.92 S92-SC-C (2026-10-06, doc 71 §3). `op: cancel` of a site event that was handed to the cell (deleted or cancelled in the site calendar). Only op, site_event_id, rev are needed in `job`. The cell disables the job (no message is sent afterwards) and answers the ack; unknown site_event_id -> accepted with job_id null (nothing to cancel)."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.2.0",
+    "kind": "job_upsert",
+    "trace_id": "schj.1.4464.2",
+    "idem": "schj_1_4464_2",
+    "thread_key": "sch:4464",
+    "tenant": {
+      "key_id": 7
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
+    },
+    "job": {
+      "op": "cancel",
+      "site_event_id": 4464,
+      "rev": 2
+    }
+  },
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_upsert",
+      "status": "accepted",
+      "job_id": "<string|null>"
+    }
+  }
+}

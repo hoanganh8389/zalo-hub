@@ -130,7 +130,7 @@ function ManTao({ banNhap, onXong }: { banNhap: BanNhapAgent; onXong: () => void
               type="button"
               onClick={tao}
               disabled={chuaDuDe}
-              className="rounded-lg bg-zalo-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-zalo-600 disabled:opacity-50"
+              className="rounded-lg bg-brand-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
             >
               {busy ? "Đang tạo..." : "Tạo agent"}
             </button>
@@ -138,7 +138,7 @@ function ManTao({ banNhap, onXong }: { banNhap: BanNhapAgent; onXong: () => void
         }
       />
 
-      {loi && <p className="mb-4 text-[13px] text-red-600 dark:text-red-400">{loi}</p>}
+      {loi && <p className="mb-4 text-[13px] text-red-600">{loi}</p>}
 
       <AgentFormLayout
         form={form}

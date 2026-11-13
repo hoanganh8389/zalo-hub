@@ -77,6 +77,19 @@ describe("prefetch (A7.1)", () => {
     assert.equal(r.value.section, "");
   });
 
+  // [2026-10-28 08:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G — turn 14884 (vaultFolders 1) → 14885 (vaultFolders 0) on the same thread: the warm fallback lost the Kho folders
+  it("quá 1,2 s với profile cache ⇒ vẫn giữ thư mục Kho + vai của Guru (không rơi về 0 thư mục)", async () => {
+    scope = { knowledge: "base", contact_block: "on", vault_folders: ["50", "60", "65"], role: "care" };
+    await g.getGuruProfile(123, "100123", "guru:2");
+    contextDelayMs = 3_000;
+    pf.startTurnContext("100123:t5", p("t5"));
+    const r = await pf.resolveTurnContext("100123:t5", p("t5"), { waitMs: 300 });
+    assert.equal(r.fetched, "none");
+    assert.equal(r.value.source, "profile");
+    assert.deepEqual(r.value.vaultFolders, ["50", "60", "65"]);
+    assert.equal(r.value.guruRole, "care");
+  });
+
   it("agent không phải Guru ⇒ không gọi gì (none)", async () => {
     const r = await pf.resolveTurnContext("100123:t4", { ...p("t4"), agent: { agentRef: "default", tenantId: 123 } });
     assert.equal(r.fetched, "none");

@@ -131,7 +131,8 @@ describe("list_pending_group_members", () => {
     assert.match(ra, /không có thành viên nào/i);
   });
 
-  it("có danh sách: liệt kê tên + uid", async () => {
+  // [2026-11-13 08:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — chỉ tên, uid không vào prompt
+  it("có danh sách: liệt kê tên, KHÔNG lộ uid", async () => {
     const ctx = ctxOf({
       getPendingGroupMembers: async () => ({
         time: 0,
@@ -140,7 +141,7 @@ describe("list_pending_group_members", () => {
     });
     const ra = ketQuaThanhCong(await chay(createListPendingGroupMembersTool(ctx), { groupId: "g1" }));
     assert.match(ra, /Hải/);
-    assert.match(ra, /u1/);
+    assert.doesNotMatch(ra, /u1/);
   });
 
   it("không phải chủ: bị chặn (đọc danh sách chờ cũng lộ quyền riêng tư)", async () => {

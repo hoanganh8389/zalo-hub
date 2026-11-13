@@ -1,0 +1,59 @@
+{
+  "contract": "executor-registry@1",
+  "id": "order.place",
+  "connector": "site",
+  "label": "Tạo đơn hàng (xem trước → xác nhận)",
+  "group": "commerce",
+  "domain": "commerce",
+  "risk": "R3",
+  "confirm": "always",
+  "two_step": true,
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "money",
+  "journal": {
+    "when": "by_site",
+    "kind": "biz.order"
+  },
+  "reconcile": {
+    "via": "order.status",
+    "match": [
+      "idempotency_key"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "order.place"
+  },
+  "meter": {
+    "label": "đơn hàng"
+  },
+  "status": "verified",
+  "evidence": "PHASE-0.115: đơn thật #6622 và #6624 trên Messenger (xem trước → khách đồng ý → đơn + giữ hàng)",
+  "note": "Cell: place_order. Khách chỉ đặt qua hai bước; trần chưa thanh toán và price_override do site giữ (S116-L1)",
+  "cell_tools": [
+    "place_order"
+  ],
+  "scope": "site",
+  "intents": {
+    "examples": [
+      "em đặt 2 hộp nhé",
+      "chốt đơn cho em",
+      "em lấy gói này",
+      "đặt mua khoá học"
+    ],
+    "keywords": [
+      "đặt hàng",
+      "chốt đơn",
+      "đặt mua",
+      "em lấy",
+      "lên đơn",
+      "em đặt"
+    ]
+  }
+}

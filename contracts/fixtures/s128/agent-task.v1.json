@@ -1,0 +1,44 @@
+{
+  "contract": "agent-task@1.0.0",
+  "notes": "PHASE-0.128 W2 S128-B12 (D128-5) — the step-input@1 Vietnamese envelope is the body; five tags are rendered by code from this zod object: <dinh_danh job=\"job_mvj6kyr82529e1fa0658\" step=\"ghi_so\" attempt=\"1\"/> <giao_viec worker=\"ledger-writer\" executor=\"journal.entry.record\"/> <cong_cu_duoc_phep> <hop_dong_dau_ra schema_id=\"ledger.write.v1\" required=\"ngay,loai,so_tien,doi_tuong\"/> <gioi_han max_tool_calls=\"8\" timeout_s=\"180\"/> … The model repeats <dinh_danh>; the code never trusts it back.",
+  "valid": [
+    {
+      "job": "job_mvj6kyr82529e1fa0658",
+      "step": "ghi_so",
+      "attempt": 1,
+      "worker": "ledger-writer",
+      "executor": "journal.entry.record",
+      "skill": null,
+      "tools": [
+        "book_record"
+      ],
+      "schema_id": "ledger.write.v1",
+      "required": [
+        "ngay",
+        "loai",
+        "so_tien",
+        "doi_tuong"
+      ],
+      "max_tool_calls": 8,
+      "timeout_s": 180
+    }
+  ],
+  "invalid": [
+    {
+      "why": "a step always has a tool-call ceiling",
+      "base": 0,
+      "patch": {
+        "max_tool_calls": 0
+      },
+      "code": "too_small"
+    },
+    {
+      "why": "no tenant / free field from the model side",
+      "base": 0,
+      "patch": {
+        "tenant": 4560
+      },
+      "code": "unrecognized_keys"
+    }
+  ]
+}

@@ -282,3 +282,21 @@ export const IconTrash = (p: IconProps) => (
     <path d="M6.5 7l.8 11.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7" />
   </svg>
 );
+
+// [2026-10-08 11:40 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-C9 — icon "Client & MCP" (phích cắm: client cắm gì vào cell)
+export const IconPlug = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M9 3.5v4.5M15 3.5v4.5" />
+    <path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0Z" />
+    <path d="M12 16.5v4" />
+  </svg>
+);
+
+// [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G7 — icon trang "Tư vấn" (ống nghe: luật bác sĩ R-BCB-9)
+export const IconStethoscope = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M6 3.5v5a4 4 0 0 0 8 0v-5" />
+    <path d="M10 12.5v2.5a4.5 4.5 0 0 0 9 0v-2" />
+    <circle cx="19" cy="11" r="2" />
+  </svg>
+);

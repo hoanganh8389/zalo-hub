@@ -1,0 +1,36 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.thread.read",
+  "connector": "zalo_personal",
+  "label": "Đọc danh sách và nội dung hội thoại (chat riêng với chủ)",
+  "group": "contacts",
+  "domain": "contacts",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "list_threads",
+    "read_thread"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "đọc tin nhóm kho hôm nay",
+      "nhóm khách sỉ nói gì sáng nay"
+    ],
+    "keywords": [
+      "đọc tin nhóm khác",
+      "đọc hội thoại",
+      "danh sách cuộc trò chuyện",
+      "nhóm khác nói gì"
+    ]
+  }
+}

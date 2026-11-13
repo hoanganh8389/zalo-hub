@@ -1,0 +1,79 @@
+{
+  "contract": "automation-scenario@1.5.0",
+  "name": "scenario.run.contact",
+  "status": "frozen — PHASE-0.95 S95-A1/A3/A5: the cell sends `contact` at the TOP level (never inside input); the site resolves it",
+  "notes": [
+    "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-A1 — contact required on a guest (customer) turn, optional on owner/staff; platform lowercase canonical (R-CID-5b); platform_uid never echoed back; preview carries contact_known masked."
+  ],
+  "request": {
+    "scenario": "woo_order_close",
+    "prompt": "lên đơn 2 hộp #412",
+    "input": {
+      "items": "[{\"product_id\":412,\"qty\":2}]",
+      "shipping_phone": "0912345678",
+      "payment_method": "cod"
+    },
+    "contact": {
+      "platform": "zalo",
+      "channel_ref": "100001",
+      "platform_uid": "8401234567890",
+      "display_name": "Lan"
+    }
+  },
+  "preview_expect": {
+    "status": "needs_confirmation",
+    "has_confirm_token": true,
+    "contact_known": {
+      "name": "Lan",
+      "phone_masked": "…678",
+      "address_masked": "",
+      "has_email": false,
+      "has_birthday": false
+    }
+  },
+  "refusals": [
+    {
+      "name": "khách không có contact",
+      "role": "customer",
+      "contact": null,
+      "expect": {
+        "code": "scenario_contact_missing",
+        "status": 422
+      }
+    },
+    {
+      "name": "chủ không có contact ⇒ vẫn chạy",
+      "role": "owner",
+      "contact": null,
+      "expect": {
+        "status": "needs_confirmation"
+      }
+    },
+    {
+      "name": "contact thiếu platform_uid",
+      "role": "customer",
+      "contact": {
+        "platform": "zalo",
+        "channel_ref": "100001",
+        "platform_uid": ""
+      },
+      "expect": {
+        "code": "scenario_contact_missing",
+        "status": 422
+      }
+    }
+  ],
+  "canon_platform": {
+    "zalo": "zalo",
+    "ZALO": "zalo",
+    "ZALO_PERSONAL": "zalo",
+    "zalo_personal": "zalo",
+    "ZALO_OA": "zalo_oa",
+    "FACEBOOK": "fb",
+    "fb": "fb",
+    "MESSENGER": "messenger",
+    "WEBCHAT": "web_guest",
+    "TELEGRAM": "telegram",
+    "wp": "wp"
+  }
+}

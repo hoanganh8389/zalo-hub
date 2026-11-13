@@ -1,0 +1,32 @@
+{
+  "contract": "handoff@1.0.0",
+  "notes": "PHASE-0.127 S127-B15 / B8 — ONE hand-over per finished background job, kept in the assemble checkpoint (output.data.handoff). Products / evidence are references and names, never full text; usage is calls / tokens / minutes, never money. A hand-over that fails the schema is not stored (storeHandoff).",
+  "valid": [
+    {
+      "contract": "handoff@1.0.0",
+      "job_id": "job_mvi8i501f90458d7b07f",
+      "outcome": "completed_verified",
+      "at": "2026-10-21T15:03:12.000Z",
+      "products": ["File Word «dinh-duong-gan v2.docx» (bản v2)", "6 nguồn nghiên cứu 2023–2026"],
+      "evidence": ["fv:fv_00000000000a:v2", "journal:9101", "rvw:rvw_a1b2c3d4e5f6", "sources:9f2c"],
+      "limits": [],
+      "usage": { "llm_calls": 5, "tokens": 48210, "minutes": 3.4 }
+    },
+    {
+      "contract": "handoff@1.0.0",
+      "job_id": "job_mvi7wwb2d168585484f0",
+      "outcome": "completed_partial",
+      "at": "2026-10-21T14:44:02.000Z",
+      "products": ["Bài viết Fanpage (bản nháp, chưa đăng)"],
+      "evidence": ["journal:9131"],
+      "limits": ["Chưa soát được bước 2 (lỗi máy soát) — anh xem lại giúp em.", "⏭ Bỏ theo ý anh/chị: bước 3 — Đăng Fanpage"],
+      "usage": { "llm_calls": 3, "tokens": 0, "minutes": null }
+    }
+  ],
+  "invalid": [
+    { "why": "việc đang chạy không có bàn giao", "base": 0, "patch": { "outcome": "running" } },
+    { "why": "quá 8 sản phẩm", "base": 0, "patch": { "products": ["1", "2", "3", "4", "5", "6", "7", "8", "9"] } },
+    { "why": "chi phí là tiền thì không được (chỉ lượt gọi / token / phút)", "base": 0, "patch": { "usage": { "llm_calls": 5, "tokens": 48210, "minutes": 3.4, "cost_usd": 0.12 } } },
+    { "why": "thời điểm không phải ISO UTC", "base": 0, "patch": { "at": "21/10/2026 15:03" } }
+  ]
+}

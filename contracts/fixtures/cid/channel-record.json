@@ -1,0 +1,47 @@
+{
+  "contract": "channel-record@1.0.0",
+  "name": "channel-record",
+  "notes": "PHASE-0.109 S109-B12 (doc 60 §3, D109-R2-4). The webhook no longer touches PHP, so the cell tells the SITE (through the Hub outbox -> POST {hub}/zalo-hub/channel-record -> the site's callback_url) every customer message in, every answer out, and every message it did NOT answer (`handoff`), so CRM `contact_inboxes` and the person-in-charge task list stay complete. The site is the keeper of raw customer data (D-OB-8b); the Hub only relays. Idempotent by `idempotency_key` (`cr:<direction>:<platform>:<channel_ref>:<mid>`): a replay must not create a second CRM row. `handoff.reason`: window_closed (outside Messenger's 24 h) · token_invalid (Meta refused the page token) · no_token · bot_error (the turn could not answer) · bot_off (a person took the thread over) · send_failed. Wire body keeps `event`. NOT a billing line: usage goes on the usual llm_usage batch.",
+  "required": ["event", "contract", "idempotency_key", "direction", "platform", "channel_ref", "platform_uid", "text", "mid", "trace_id", "at"],
+  "in": {
+    "event": "channel_record",
+    "contract": "channel-record@1.0.0",
+    "idempotency_key": "cr:in:messenger:109638961896174:m_AbCd1234",
+    "direction": "in",
+    "platform": "messenger",
+    "channel_ref": "109638961896174",
+    "platform_uid": "24681357",
+    "text": "Shop còn hộp 500g không?",
+    "mid": "m_AbCd1234",
+    "trace_id": "CHTRACE1A146A11843ACE18",
+    "at": "2026-10-03T04:00:00Z"
+  },
+  "out": {
+    "event": "channel_record",
+    "contract": "channel-record@1.0.0",
+    "idempotency_key": "cr:out:messenger:109638961896174:m_out_1",
+    "direction": "out",
+    "platform": "messenger",
+    "channel_ref": "109638961896174",
+    "platform_uid": "24681357",
+    "text": "Dạ shop còn hộp 500g ạ, bạn lấy mấy hộp để mình tư vấn?",
+    "mid": "m_out_1",
+    "trace_id": "CHTRACE1A146A11843ACE18",
+    "at": "2026-10-03T04:00:07.000Z"
+  },
+  "handoff": {
+    "event": "channel_record",
+    "contract": "channel-record@1.0.0",
+    "idempotency_key": "cr:handoff:messenger:109638961896174:m_AbCd1234",
+    "direction": "handoff",
+    "platform": "messenger",
+    "channel_ref": "109638961896174",
+    "platform_uid": "24681357",
+    "text": "",
+    "mid": "",
+    "trace_id": "CHTRACE1A146A11843ACE18",
+    "at": "2026-10-03T04:00:07.000Z",
+    "reason": "token_invalid"
+  },
+  "reasons": ["window_closed", "token_invalid", "no_token", "bot_error", "bot_off", "send_failed"]
+}

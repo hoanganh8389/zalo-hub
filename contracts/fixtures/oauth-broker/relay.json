@@ -1,0 +1,19 @@
+{
+  "contract": "relay@2",
+  "route": "POST {site}/wp-json/bizcity-channel/v1/connect/{facebook|zalo_oa}/relay",
+  "headers": {
+    "X-BizCity-Relay-Timestamp": "<unix seconds>",
+    "X-BizCity-Relay-Signature": "sha256=hmac_sha256(\"<timestamp>.<raw body>\", sha256(site 1API key))"
+  },
+  "site_rules": {
+    "max_skew_seconds": 300,
+    "relay_v1_tolerated_until": "option bizcity_connect_relay_v1 = off",
+    "v1_signature": "sha256=hmac_sha256(<raw body>, sha256(site key)) with no timestamp header"
+  },
+  "hub_rules": {
+    "wait_seconds": 4,
+    "success": "HTTP 2xx from the site",
+    "on_failure": "the provider webhook answers 503 so Meta / Zalo retry; the site de-duplicates by message id",
+    "target_host": "public DNS name the key proved (no IP, localhost, .local/.internal)"
+  }
+}

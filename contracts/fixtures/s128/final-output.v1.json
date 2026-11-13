@@ -1,0 +1,23 @@
+{
+  "contract": "final-output@1.0.0",
+  "notes": "PHASE-0.128 W2 S128-B13 (D128-10) — the hand-over (handoff@1) + ONE <ket_qua_cuoi schema_id job> built by code from plan@2 final_output; kept in the assemble checkpoint (output.data.final_output). The owner reads the chat; Điều phối reads this.",
+  "valid": [
+    {
+      "contract": "final-output@1.0.0",
+      "job_id": "job_mvj6kyr82529e1fa0658",
+      "schema_id": "document.file.v1",
+      "xml": "<ket_qua_cuoi schema_id=\"document.file.v1\" job=\"job_mvj6kyr82529e1fa0658\">\n  <du_lieu>{\"ghi_so\":{\"row\":\"22/10 · thu · 2.000.000\",\"journal_id\":9812,\"missing\":[\"ghi chú\"]},\"lam_file\":{\"row\":\"22/10 · thu · 2.000.000\",\"journal_id\":9812,\"missing\":[\"ghi chú\"]}}</du_lieu>\n  <san_pham/>\n  <bang_chung>journal:9812</bang_chung>\n  <gioi_han>chưa có ghi chú</gioi_han>\n  <buoc>doc_thu ACCEPTED (G1✓ G2✓ G3· G4✓ G5✓) · tra_khach ACCEPTED (G1✓ G2✓ G3· G4✓ G5✓) · ghi_so ACCEPTED (G1✓ G2✓ G3· G4✓ G5✓) · lam_file ACCEPTED (G1✓ G2✓ G3· G4✓ G5✓)</buoc>\n</ket_qua_cuoi>",
+      "at": "2026-10-22T06:50:00.000Z"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "an empty final output is not stored",
+      "base": 0,
+      "patch": {
+        "xml": ""
+      },
+      "code": "too_small"
+    }
+  ]
+}

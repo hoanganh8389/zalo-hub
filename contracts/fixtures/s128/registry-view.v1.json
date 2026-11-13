@@ -1,0 +1,26 @@
+{
+  "contract": "registry-view@1.0.0",
+  "notes": "PHASE-0.128 S128-B14 (D128-3, mockup ①) — GET /api/ops/registry: who can do work for a tenant — builtin executors (cell), the site MCP tools the owner last listed (cache only), client skills with delegation, and the two code layers (Gate Engine, reviewer). work_kind is derived by code (src/ops/ops-registry.ts workKindOf) or overridden by `work_kind` in the executor JSON. A row out of the job planner always says why (why_not).",
+  "valid": [
+    {
+      "contract": "registry-view@1.0.0",
+      "tenant_id": 4560,
+      "sources": { "builtin": 3, "mcp": 1, "skill": 1, "mcp_cache": "listed" },
+      "counts": { "executor": 2, "subagent": 1, "hermes": 1, "workflow": 1, "gate": 1, "evaluation": 1 },
+      "rows": [
+        { "id": "journal.entry.record", "label": "Ghi sổ (journal)", "source": "builtin", "group": "ledger", "risk": "R1", "work_kind": "executor", "schema_id": "ledger.write.v1", "side_effect": "draft", "evidence": ["journal_row"], "in_quest": true, "why_not": null, "status": "verified" },
+        { "id": "document.ocr.read", "label": "Đọc chữ trong ảnh / tài liệu", "source": "builtin", "group": "document", "risk": "R0", "work_kind": "subagent", "schema_id": "document.file.v1", "side_effect": "read", "evidence": ["tool_receipt"], "in_quest": true, "why_not": null, "status": "coded" },
+        { "id": "research.paper.search", "label": "Tìm nghiên cứu", "source": "builtin", "group": "research", "risk": "R0", "work_kind": "hermes", "schema_id": "research.sources.v1", "side_effect": "read", "evidence": ["sources"], "in_quest": true, "why_not": null, "status": "verified" },
+        { "id": "twinsheet_append", "label": "Ghi một dòng Sổ thu chi", "source": "mcp", "group": "action", "risk": "R1", "work_kind": "executor", "schema_id": null, "side_effect": "write", "evidence": ["tool_receipt"], "in_quest": false, "why_not": "mcp_only", "status": null },
+        { "id": "skill:ghi-so-thu-chi@v2", "label": "3 mảnh uỷ quyền (delegation)", "source": "skill", "group": null, "risk": null, "work_kind": "workflow", "schema_id": null, "side_effect": null, "evidence": ["journal_row"], "in_quest": true, "why_not": null, "status": "ready" },
+        { "id": "gate.engine", "label": "G1 schema · G2 quyền · G3 bằng chứng · G4 nghiệp vụ · G5 duyệt — mã, không model", "source": "cell_code", "group": null, "risk": null, "work_kind": "gate", "schema_id": "gate-report@1", "side_effect": null, "evidence": [], "in_quest": true, "why_not": null, "status": "coded" },
+        { "id": "review.rubric", "label": "Người soát theo rubric cố định", "source": "cell_code", "group": null, "risk": null, "work_kind": "evaluation", "schema_id": "review@1.1", "side_effect": null, "evidence": ["review_pass"], "in_quest": true, "why_not": null, "status": "coded" }
+      ]
+    }
+  ],
+  "invalid": [
+    { "why": "đếm không khớp số dòng", "base": 0, "patch": { "counts.executor": 5 }, "code": "count_executor_mismatch" },
+    { "why": "dòng không vào việc nền mà không nói vì sao", "base": 0, "patch": { "rows.3.why_not": null }, "code": "twinsheet_append:why_not_missing" },
+    { "why": "dòng vào việc nền mà vẫn có lý do loại", "base": 0, "patch": { "rows.0.why_not": "excluded" }, "code": "journal.entry.record:why_not_on_quest_row" }
+  ]
+}

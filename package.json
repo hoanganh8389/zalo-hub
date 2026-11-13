@@ -50,9 +50,10 @@
     "migrate-account": "tsx scripts/migrate-account-data.ts",
     "migrate:mysql": "tsx scripts/migrate-sqlite-to-mysql.ts",
     "audit:cell": "tsx scripts/audit-cell-db.ts",
+    "ledger:verify": "tsx scripts/ledger-verify.ts",
     "bench": "tsx scripts/bench-load.ts",
     "rotate-keys": "tsx scripts/rotate-keys.ts",
-    "test": "node --import tsx --import ./scripts/test-preload.mjs --test --test-concurrency=4 \"src/**/*.test.ts\" \"web/src/**/*.test.ts\" \"evals/**/*.test.ts\"",
+    "test": "node --import tsx --import ./scripts/test-preload.mjs --test --test-concurrency=4 \"src/**/*.test.ts\" \"web/src/**/*.test.ts\" \"evals/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "build": "tsc -p tsconfig.build.json",
     "build:web": "vite build web",
@@ -61,7 +62,12 @@
     "mock:cell": "tsx scripts/mock-cell.ts",
     "mock:wp": "tsx scripts/mock-wp.ts",
     "contracts:checksum": "tsx scripts/contracts-checksum.ts",
-    "contracts:check": "tsx scripts/contracts-checksum.ts --check"
+    "contracts:check": "tsx scripts/contracts-checksum.ts --check",
+    "doc-gold": "node --import tsx --import ./scripts/test-preload.mjs scripts/doc-gold.ts",
+    "contracts:selfcheck": "tsx scripts/contracts-selfcheck.ts",
+    "brain:scoreboard": "tsx scripts/brain-scoreboard.ts",
+    "deploy:manifest:write": "tsx scripts/deploy-sync-manifest.ts --write",
+    "deploy:manifest:check": "tsx scripts/deploy-sync-manifest.ts --check"
   },
   "packageManager": "pnpm@11.17.0+sha512.cca3cea332ad254bb84145f966d19f4879615210346fc92c79a047f23a0d7b3cca3c3792f0076ba1f1831d277efbcf0a9119b31a9a60eca7fb3d6231f331ef72",
   "dependencies": {

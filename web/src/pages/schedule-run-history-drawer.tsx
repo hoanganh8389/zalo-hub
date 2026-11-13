@@ -66,7 +66,7 @@ export function ScheduleRunHistoryDrawer({
                 {job.kind === "agent" && run.turnId && (
                   <Link
                     to={`/trace?turnId=${run.turnId}`}
-                    className="text-[12px] font-medium text-zalo-600 hover:underline"
+                    className="text-[12px] font-medium text-brand-600 hover:underline"
                   >
                     Xem trace
                   </Link>

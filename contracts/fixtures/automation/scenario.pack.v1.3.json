@@ -1,0 +1,95 @@
+{
+  "contract": "automation-scenario@1.3.0",
+  "name": "scenario.pack.v1.3",
+  "status": "frozen — PHASE-0.94 S94-B7; the site exporter (bizcity-automation Cell_Pack_Exporter, S94-CL-1) must produce exactly this shape",
+  "notes": [
+    "[2026-10-07 11:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B1 (doc 10 D94-10/11/21, doc 60 §0). Minor bump 1.2.0 → 1.3.0: every new key is optional; a 1.2 cell ignores them.",
+    "`status` usable|not_configured — a not_configured card IS exported now (1.2 dropped it) with `missing[]` {key,label,who_fixes}; the cell tells the truth and never calls it (S94-B6).",
+    "`item_rev` = first 8 hex of sha256(canonical item without item_rev) computed by the site; site and cell compare per scenario.",
+    "`inputs[]` may carry label (≤60) · type (text|long_text|image|audio|url|number|date|choice) · source (ask_user | site_default | cell_tool:<name>) · ask (≤160) — the cell reads `source` to know whether to make the material itself or ask the person (no HIL at the site).",
+    "`target` {kind: web|facebook|zalo_oa|other, label} on cards whose effects include publish_shop — derived by the site from the publish block (D94-21: a publish request must resolve to a channel; unclear ⇒ the cell asks).",
+    "Still never carries graph, prompt, trigger_config, standing_auth, workflow_id or fix_url (R-MEMORY-5-95). Guest cards carry role `customer` in roles[] (GUEST_ROLE of the site)."
+  ],
+  "pack": {
+    "kind": "automation",
+    "mode": "automation",
+    "audience": "owner_agent",
+    "version": "v-7c1e09a2",
+    "items": [
+      {
+        "slug": "web_post",
+        "name": "Trợ lý · Đăng bài lên website",
+        "one_line": "Đăng một bài viết lên website của cửa hàng (trợ lý viết sẵn nội dung).",
+        "keywords": ["dang bai len web", "dang web", "dang blog", "post web"],
+        "inputs": [
+          { "name": "topic", "required": true, "label": "Chủ đề", "type": "text", "source": "ask_user", "ask": "Anh/chị muốn viết về chủ đề gì?" },
+          { "name": "title", "required": true, "label": "Tiêu đề", "type": "text", "source": "cell_tool:compose" },
+          { "name": "content", "required": true, "label": "Nội dung bài", "type": "long_text", "source": "cell_tool:compose" },
+          { "name": "image_url", "required": false, "label": "Ảnh minh hoạ", "type": "image", "source": "cell_tool:create_image", "ask": "Anh/chị muốn dùng ảnh có sẵn hay để mình tạo ảnh?" }
+        ],
+        "roles": ["owner", "staff"],
+        "audience": "owner_agent",
+        "effects": ["generate", "publish_shop"],
+        "reply": "verbatim",
+        "eta_seconds": 60,
+        "status": "not_configured",
+        "missing": [{ "key": "wp_category", "label": "Chưa chọn chuyên mục bài viết.", "who_fixes": "owner" }],
+        "item_rev": "7c1e09a2",
+        "target": { "kind": "web", "label": "Website example.test" }
+      },
+      {
+        "slug": "fb_post",
+        "name": "Trợ lý · Đăng bài lên Facebook",
+        "one_line": "Đăng một bài lên Fanpage đã chọn của cửa hàng.",
+        "keywords": ["dang fb", "dang facebook", "dang fanpage", "post facebook"],
+        "inputs": [
+          { "name": "topic", "required": true, "label": "Chủ đề", "type": "text", "source": "ask_user", "ask": "Anh/chị muốn đăng về chủ đề gì?" },
+          { "name": "content", "required": true, "label": "Nội dung", "type": "long_text", "source": "cell_tool:compose" },
+          { "name": "image_url", "required": false, "label": "Ảnh", "type": "image", "source": "cell_tool:create_image" }
+        ],
+        "roles": ["owner", "staff"],
+        "audience": "owner_agent",
+        "effects": ["generate", "publish_shop"],
+        "reply": "verbatim",
+        "eta_seconds": 60,
+        "status": "usable",
+        "item_rev": "51ab9e30",
+        "target": { "kind": "facebook", "label": "Facebook · Trang Thử" }
+      },
+      {
+        "slug": "tra_don",
+        "name": "Tra cứu đơn hàng",
+        "one_line": "Khách hỏi tình trạng đơn hàng theo mã đơn.",
+        "keywords": ["tra don", "kiem tra don", "don cua toi"],
+        "inputs": [{ "name": "order_code", "required": true, "label": "Mã đơn", "type": "text", "source": "ask_user", "ask": "Anh/chị cho mình xin mã đơn (dạng DH1234) nhé?" }],
+        "roles": ["owner", "staff", "customer"],
+        "audience": "guest",
+        "effects": ["read"],
+        "reply": "verbatim",
+        "eta_seconds": 10,
+        "status": "usable",
+        "item_rev": "0d93ff12"
+      },
+      {
+        "slug": "astro_van_han",
+        "name": "Vận hạn chiêm tinh",
+        "one_line": "Xem vận hạn theo ngày sinh.",
+        "keywords": ["van han", "xem van"],
+        "inputs": [{ "name": "birth_date", "required": true, "label": "Ngày sinh", "type": "date", "source": "ask_user", "ask": "Anh/chị sinh ngày nào ạ?" }],
+        "roles": ["owner", "staff", "customer"],
+        "audience": "guest",
+        "effects": ["read"],
+        "reply": "compose",
+        "eta_seconds": 20,
+        "status": "usable",
+        "item_rev": "c40e1b77"
+      }
+    ],
+    "stats": { "count": 4, "truncated": false }
+  },
+  "forbidden_in_item": ["graph", "graph_json", "prompt", "trigger_config", "standing_auth", "workflow_id", "fix_url"],
+  "cell_keeps": ["slug", "name", "one_line", "keywords", "inputs", "roles", "audience", "effects", "required_caps", "reply", "eta_seconds", "status", "missing", "item_rev", "target"],
+  "input_types": ["text", "long_text", "image", "audio", "url", "number", "date", "choice"],
+  "input_sources": ["ask_user", "site_default", "cell_tool:<name>"],
+  "target_kinds": ["web", "facebook", "zalo_oa", "other"]
+}

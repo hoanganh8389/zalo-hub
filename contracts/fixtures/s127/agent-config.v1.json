@@ -1,0 +1,35 @@
+{
+  "contract": "agent-config@1.0.0",
+  "notes": "PHASE-0.127 S127-B18 / B19 / B26 / B8 — what ONE number's agent runs with, three layers (cell → tenant plan, narrowing only → number), each value with its origin; locks say why a value cannot be changed. Ranges = AGENT_LIMITS in src/config/agent-config.ts; review_rounds 2 and plan_max_steps 8 are fixed by rule.",
+  "valid": [
+    {
+      "contract": "agent-config@1.0.0",
+      "tenant_id": 0,
+      "account_id": null,
+      "purposes": { "plan": { "model": "a/planner-old", "origin": "alias", "locked": null }, "review": { "model": "", "origin": "default", "locked": null } },
+      "tools": { "off": [] },
+      "memory": { "history": 20, "compact_after_messages": 30, "session_idle_hours": 6 },
+      "limits": { "deadline_s": 900, "parallel": 1, "owner_wait_min": 15, "review_rounds": 2, "plan_max_steps": 8, "staff_quest": false },
+      "origin": { "limits.parallel": "default", "limits.deadline_s": "default", "limits.owner_wait_min": "default", "memory.session_idle_hours": "default", "limits.staff_quest": "default", "limits.review_rounds": "default", "limits.plan_max_steps": "default" },
+      "locks": { "limits.review_rounds": "R-PROMPT-CHAIN: tối đa 2 vòng soát", "limits.plan_max_steps": "plan@1: tối đa 8 bước" }
+    },
+    {
+      "contract": "agent-config@1.0.0",
+      "tenant_id": 4560,
+      "account_id": "100015",
+      "purposes": { "plan": { "model": "a/plan", "origin": "cell", "locked": null }, "review": { "model": "x/blocked", "origin": "tenant", "locked": "gói của tenant không cho model này" } },
+      "tools": { "off": ["create_image", "web_search"] },
+      "memory": { "history": 20, "compact_after_messages": 30, "session_idle_hours": 12 },
+      "limits": { "deadline_s": 900, "parallel": 3, "owner_wait_min": 30, "review_rounds": 2, "plan_max_steps": 8, "staff_quest": true },
+      "origin": { "limits.parallel": "identity", "limits.owner_wait_min": "identity", "memory.session_idle_hours": "identity", "limits.staff_quest": "cell", "limits.deadline_s": "default" },
+      "locks": { "purposes.review": "gói của tenant không cho model này", "limits.review_rounds": "R-PROMPT-CHAIN: tối đa 2 vòng soát", "limits.plan_max_steps": "plan@1: tối đa 8 bước" }
+    }
+  ],
+  "invalid": [
+    { "why": "song song quá trần 5", "base": 1, "patch": { "limits.parallel": 6 } },
+    { "why": "vòng soát không đổi được", "base": 0, "patch": { "limits.review_rounds": 3 } },
+    { "why": "nguồn giá trị lạ", "base": 1, "patch": { "origin": { "limits.parallel": "site" } } },
+    { "why": "phiên mới quá 48 giờ", "base": 0, "patch": { "memory.session_idle_hours": 72 } },
+    { "why": "khoá không có lý do", "base": 1, "patch": { "locks": { "purposes.review": "" } } }
+  ]
+}

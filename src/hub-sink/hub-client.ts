@@ -52,6 +52,9 @@ export function eventUrl(event: HubEvent["event"], baseUrl = env.HUB_BASE_URL): 
   if (event === "twin_agent_turn_complete") return `${root}/zalo-hub/turn-complete`;
   if (event === "owner_capture") return `${root}/zalo-hub/owner-capture`;
   if (event === "deep_analysis_job") return `${root}/zalo-hub/deep-analysis`;
+  if (event === "channel_record") return `${root}/zalo-hub/channel-record`; // [2026-10-14 07:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.109 S109-B12
+  if (event === "cell_output_ready") return `${root}/zalo-hub/cell-output-ready`;
+  if (event === "job_event") return `${root}/zalo-hub/job-event`; // [2026-10-17 02:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.117 S117-J3 // [2026-10-14 09:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B8
   const base = inboundUrl(baseUrl);
   return event === "supersede_notify" ? base.replace(/\/inbound$/, "/superseded") : base;
 }
@@ -114,7 +117,9 @@ export async function postHubEvent(
     body = null;
   }
   if (res.status >= 500 || res.status === 429 || res.status === 408) {
-    throw new HubClientError(`hub ${res.status}`, res.status, true);
+    // [2026-10-09 04:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-OUTBOX-503 — kèm `code` của Hub khi có (trước đây chỉ "hub 500": không biết lỗi từ relay hay hạ tầng); body không được log
+    const code5 = body && typeof body === "object" ? String((body as { code?: unknown }).code ?? "") : "";
+    throw new HubClientError(`hub ${res.status} ${code5}`.trim(), res.status, true);
   }
   if (res.status >= 400) {
     // Không log body (có thể chứa nội dung); mã lỗi là đủ để chẩn đoán

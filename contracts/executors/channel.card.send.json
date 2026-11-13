@@ -1,0 +1,41 @@
+{
+  "contract": "executor-registry@1",
+  "id": "channel.card.send",
+  "connector": "cell",
+  "label": "Gửi thẻ vào kênh khách (Messenger…)",
+  "group": "zalo_chat",
+  "domain": "commerce",
+  "risk": "R2",
+  "scope": "thread",
+  "confirm": "never",
+  "standing": "in_thread_reply",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "send_channel_card"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "gửi thẻ sản phẩm cho khách bên messenger",
+      "gửi thẻ vào kênh chat của khách"
+    ],
+    "keywords": [
+      "gửi thẻ cho khách messenger",
+      "thẻ sản phẩm kênh khách"
+    ]
+  }
+}

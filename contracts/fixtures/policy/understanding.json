@@ -1,0 +1,62 @@
+{
+  "contract": "brain-policy@1.0.0",
+  "name": "understanding",
+  "notes": "PHASE-0.100 S100-B1 (doc 20 §2-§3 U3). Độ hiểu = tổng trọng số trường đã biết (need của model ⇒ basis need; known từ contact/memory/schedule), làm tròn nửa lên; avoidKeys không cộng điểm; missing theo trọng số giảm (bằng nhau ⇒ thứ tự khai); ask_points ≤ maxPoints (mặc định 3). Tổng trọng số ≠ 100 ⇒ throw. Cell chấm (src/agent/policy/understanding-score.ts); không có bản PHP.",
+  "cases": [
+    {
+      "name": "thuong-mai-biet-for_whom-goal-60",
+      "input": { "need": { "for_whom": "em gái 20 tuổi", "goals": ["son lì"] }, "weights": { "for_whom": 35, "goal": 25, "facet": 15, "budget": 10, "constraints": 15 } },
+      "expect": { "score": 60, "missing": ["facet", "constraints", "budget"], "ask_points": ["facet", "constraints", "budget"], "basis": { "for_whom": "need", "goal": "need" } }
+    },
+    {
+      "name": "du-het-100",
+      "input": { "need": { "product_id": 12, "qty": 2, "receiver": "Chị Hoa", "address": "12 Lê Lợi" }, "weights": { "product": 40, "qty": 15, "receiver": 20, "address": 25 } },
+      "expect": { "score": 100, "missing": [], "ask_points": [], "basis": { "product": "need", "qty": "need", "receiver": "need", "address": "need" } }
+    },
+    {
+      "name": "thieu-het-0-hoi-3-y-trong-so-cao",
+      "input": { "need": {}, "weights": { "age": 35, "level": 25, "goal": 20, "time_per_day": 20 } },
+      "expect": { "score": 0, "missing": ["age", "level", "goal", "time_per_day"], "ask_points": ["age", "level", "goal"], "basis": {} }
+    },
+    {
+      "name": "khong-ro-va-rong-la-chua-biet",
+      "input": { "need": { "age": "không rõ", "level": "", "goal": [], "time_per_day": null }, "weights": { "age": 35, "level": 25, "goal": 20, "time_per_day": 20 } },
+      "expect": { "score": 0, "missing": ["age", "level", "goal", "time_per_day"], "ask_points": ["age", "level", "goal"], "basis": {} }
+    },
+    {
+      "name": "known-tu-contact-cong-diem",
+      "input": { "need": { "product_id": 7, "qty": 2 }, "known": { "receiver": "contact", "address": "contact" }, "weights": { "product": 40, "qty": 15, "receiver": 20, "address": 25 } },
+      "expect": { "score": 100, "missing": [], "ask_points": [], "basis": { "product": "need", "qty": "need", "receiver": "contact", "address": "contact" } }
+    },
+    {
+      "name": "crm-thieu-dia-chi-75",
+      "input": { "need": { "product_id": 7, "qty": 2 }, "known": { "receiver": "contact" }, "weights": { "product": 40, "qty": 15, "receiver": 20, "address": 25 } },
+      "expect": { "score": 75, "missing": ["address"], "ask_points": ["address"], "basis": { "product": "need", "qty": "need", "receiver": "contact" } }
+    },
+    {
+      "name": "chong-chi-dinh-khong-nang-diem-khong-hoi-lai",
+      "input": { "need": { "for_whom": "mẹ", "goals": ["bổ xương"], "constraints": ["không sỏi thận"] }, "avoidKeys": ["constraints"], "weights": { "for_whom": 35, "goal": 25, "facet": 15, "budget": 10, "constraints": 15 } },
+      "expect": { "score": 60, "missing": ["facet", "budget"], "ask_points": ["facet", "budget"], "basis": { "for_whom": "need", "goal": "need", "constraints": "avoid" } }
+    },
+    {
+      "name": "need-thang-known-khi-ca-hai",
+      "input": { "need": { "time": "20h thứ 2" }, "known": { "time": "schedule", "contact": "memory" }, "weights": { "service": 40, "time": 40, "contact": 20 } },
+      "expect": { "score": 60, "missing": ["service"], "ask_points": ["service"], "basis": { "time": "need", "contact": "memory" } }
+    },
+    {
+      "name": "trong-so-le-lam-tron-nua-len",
+      "input": { "need": { "a": 1 }, "weights": { "a": 33.5, "b": 33.25, "c": 33.25 } },
+      "expect": { "score": 34, "missing": ["b", "c"], "ask_points": ["b", "c"], "basis": { "a": "need" } }
+    },
+    {
+      "name": "bang-trong-so-giu-thu-tu-khai-max-points-2",
+      "input": { "need": {}, "maxPoints": 2, "weights": { "recipient": 50, "content": 50 } },
+      "expect": { "score": 0, "missing": ["recipient", "content"], "ask_points": ["recipient", "content"], "basis": {} }
+    },
+    {
+      "name": "trong-so-lech-tong-throw",
+      "input": { "need": { "a": 1 }, "weights": { "a": 40, "b": 40 } },
+      "expect": { "throws": "understanding_weights_sum" }
+    }
+  ]
+}

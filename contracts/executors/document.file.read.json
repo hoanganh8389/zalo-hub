@@ -1,0 +1,38 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.file.read",
+  "connector": "cell",
+  "label": "Đọc lại file đã gửi trong cuộc trò chuyện",
+  "group": "document",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "read_file"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.119: đọc bản gốc file đã lưu của CHÍNH thread (docx/xlsx/pptx/pdf/csv/chữ), phân trang; mọi vai nhưng không đọc chéo thread; không gọi provider. Có mã + unit; chưa ca thật",
+  "scope": "thread",
+  "intents": {
+    "examples": [
+      "đọc lại file excel anh vừa gửi",
+      "file word hôm qua nói gì"
+    ],
+    "keywords": [
+      "đọc lại file",
+      "file vừa gửi",
+      "file excel đã gửi",
+      "file word đã gửi"
+    ]
+  }
+}

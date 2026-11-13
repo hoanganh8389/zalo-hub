@@ -1,0 +1,34 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.chat.stream",
+  "notes": "PHASE-0.107 vòng 6 (74). Same route as cell-llm.chat.json with body.stream = true. Response 200 `text/event-stream`, OpenAI chunk format (`data: {chat.completion.chunk}\\n\\n` …). Order of the LAST frames is part of the contract: (1) the provider's final usage chunk (choices: [], usage = REAL tokens), (2) ONE cell frame `data: {\"x_bizcity\": {...}}` with the same x_bizcity object as the non-stream answer (request_id, ledger_seq, billed_usage, served_model, lane), (3) `data: [DONE]`. The ledger row is written when the usage chunk arrives (or in `finally` with the tokens seen so far if the stream is cut - a cut stream that already burned tokens is still a ledger row, flagged is_error), BEFORE the x_bizcity frame is emitted, so a client that disconnects after the content still leaves a row. Errors BEFORE the first content byte are plain JSON with the error status (see cell-llm.chat.json errors); an error AFTER content started is a final frame `data: {\"error\": {...}}` then `data: [DONE]`. The Hub relay: streams frames through (header order first, flush after each frame - lesson S105-H4), REWRITES the usage chunk to billed_usage, DROPS the x_bizcity frame, and never buffers the whole body. Heartbeat: the cell sends an SSE comment `: keep-alive` every 15 s while waiting for the provider.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/chat/completions",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123", "X-BizCity-Caller": "twinchat_stream", "Accept": "text/event-stream" },
+    "body": { "model": "", "purpose": "chat", "messages": [ { "role": "user", "content": "Xin chào" } ], "stream": true }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" },
+    "frames": [
+      "data: {\"id\":\"gen-or-1\",\"object\":\"chat.completion.chunk\",\"model\":\"openai/gpt-6-luna\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Xin \"},\"finish_reason\":null}]}",
+      "data: {\"id\":\"gen-or-1\",\"object\":\"chat.completion.chunk\",\"model\":\"openai/gpt-6-luna\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"chào!\"},\"finish_reason\":\"stop\"}]}",
+      ": keep-alive",
+      "data: {\"id\":\"gen-or-1\",\"object\":\"chat.completion.chunk\",\"model\":\"openai/gpt-6-luna\",\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":4,\"total_tokens\":14}}",
+      "data: {\"x_bizcity\":{\"contract\":\"cell-llm@1\",\"request_id\":\"gw-123-0b1c2d3e\",\"ledger_seq\":18404,\"billed_usage\":{\"prompt_tokens\":13,\"completion_tokens\":6,\"total_tokens\":19},\"served_model\":\"openai/gpt-6-luna\",\"lane\":\"cell\"}}",
+      "data: [DONE]"
+    ]
+  },
+  "client_view": {
+    "note": "after the Hub relay: same content frames; the usage chunk carries billed numbers; no x_bizcity frame",
+    "usage_chunk": { "prompt_tokens": 13, "completion_tokens": 6, "total_tokens": 19 }
+  },
+  "error_after_content": {
+    "frames": [
+      "data: {\"error\":{\"code\":\"provider_error\",\"message\":\"openrouter: stream reset\"}}",
+      "data: [DONE]"
+    ],
+    "ledger": "a row with is_error = 1 holding the tokens seen so far (0 when no usage chunk arrived and the provider reported nothing)"
+  }
+}

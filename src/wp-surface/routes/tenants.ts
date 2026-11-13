@@ -39,6 +39,9 @@ const TENANT_TABLES = [
   "image_descriptions",
   "outbound_idempotency",
   "batch_journal",
+  "harness_jobs", // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B6 — việc harness của tenant đi cùng export/xoá (harness_events không có tenant_id: xoá theo job_id bên dưới)
+  "skill_plans", // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B9 — kế hoạch skill đã dịch (bộ đệm) đi cùng export/xoá tenant
+  "deep_analysis_jobs", // [2026-10-12 12:25 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P27 — sổ việc MPR của tenant đi cùng export/xoá
   "account_settings",
 ] as const;
 
@@ -117,6 +120,11 @@ export const tenantRoutes = new Hono<WpEnv>()
     // 3. xoá dữ liệu
     const db = getDb();
     const deleted: Record<string, number> = {};
+    // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B6 — sự kiện harness chỉ có job_id: xoá theo việc của tenant TRƯỚC khi xoá harness_jobs
+    const jobIds = await db.all<{ job_id: string }>("SELECT job_id FROM harness_jobs WHERE tenant_id = ?", [t.keyId]);
+    let ev = 0;
+    for (const j of jobIds) ev += (await db.run("DELETE FROM harness_events WHERE job_id = ?", [j.job_id])).changes;
+    deleted.harness_events = ev;
     for (const table of TENANT_TABLES) {
       deleted[table] = (await db.run(`DELETE FROM ${table} WHERE tenant_id = ?`, [t.keyId])).changes;
     }

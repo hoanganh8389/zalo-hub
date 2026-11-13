@@ -4,7 +4,7 @@ import { getAccount, type AccountConfig } from "../config/account-store.js";
 import { env } from "../config/env.js";
 import { createLogger } from "../shared/logger.js";
 import { accountBelongsToTenant } from "../tenant/tenant-registry.js";
-import { touchTenant, type TenantRow } from "../tenant/tenant-store.js";
+import { touchTenantPinned, type TenantRow } from "../tenant/tenant-store.js";
 import { fail } from "./errors.js";
 
 const log = createLogger("wp-surface");
@@ -15,7 +15,7 @@ const log = createLogger("wp-surface");
  *   1. `requireService` - Bearer = cell secret, so timing-safe. Secret rỗng ⇒
  *      bề mặt TẮT (401 mọi request, parity zca `wpRoutes.ts:241`).
  *   2. `requireTenant` - `X-BizCity-Key-Id` (bắt buộc, số nguyên dương),
- *      `X-BizCity-Client-Instance`, `X-BizCity-Request-Id`. Thiếu ⇒ `401
+ *      `X-BizCity-Client-Instance`, `X-BizCity-Request-Id`, `X-BizCity-Client-Site` (host, tuỳ chọn). Thiếu ⇒ `401
  *      tenant_missing`. Tenant đã xoá ⇒ 404. Ghi/cập nhật dòng `tenants`.
  *
  * `accountOfTenant()` là hàm kiểm DUY NHẤT `account ∈ tenant` (T-1′): sai ⇒
@@ -50,6 +50,17 @@ export function makeRequireService(secretProvider: () => string = () => env.CELL
   };
 }
 
+// [2026-10-16 01:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-I2 — một dòng log mỗi (khoá, domain lạ) mỗi 10 phút (không ngập log khi site lạ gọi liên tục)
+const mismatchLogged = new Map<string, number>();
+function logDomainMismatch(keyId: number, pinned: string, seen: string): void {
+  const k = `${keyId}|${seen}`;
+  const now = Date.now();
+  if (now - (mismatchLogged.get(k) ?? 0) < 600_000) return;
+  if (mismatchLogged.size > 500) mismatchLogged.clear();
+  mismatchLogged.set(k, now);
+  log.warn({ keyId, pinned, seen, mode: env.TENANT_DOMAIN_PIN }, "Một khoá một domain: Hub báo domain khác domain đã ghim của khoá");
+}
+
 export const requireTenant: MiddlewareHandler<WpEnv> = async (c, next) => {
   const rawKey = (c.req.header("x-bizcity-key-id") ?? "").trim();
   if (!/^[1-9]\d{0,17}$/.test(rawKey)) {
@@ -58,9 +69,18 @@ export const requireTenant: MiddlewareHandler<WpEnv> = async (c, next) => {
   const keyId = Number(rawKey);
   const clientInstanceId = (c.req.header("x-bizcity-client-instance") ?? "").trim().slice(0, 191);
   const requestId = ((c.req.header("x-bizcity-request-id") ?? "").trim() || randomBytes(8).toString("hex")).slice(0, 128);
-  const tenant = await touchTenant(keyId, clientInstanceId);
+  // [2026-10-07 01:38 PM Johnny Chu - Chu Hoàng Anh] CELL-CLIENT-DOMAIN — the Hub names the site (host only); touchTenant validates it and never blanks a stored one
+  const touch = await touchTenantPinned(keyId, clientInstanceId, c.req.header("x-bizcity-client-site") ?? "");
+  const tenant = touch.tenant;
   if (!tenant) {
     return fail(c, 404, "tenant_not_found", "Tenant không tồn tại");
+  }
+  // [2026-10-16 01:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-I2 — một khoá một domain: domain lạ không ghi đè; `enforce` thì từ chối để sổ không lẫn site
+  if (touch.pin === "mismatch") {
+    logDomainMismatch(keyId, touch.pinnedHost, touch.seenHost);
+    if (env.TENANT_DOMAIN_PIN === "enforce") {
+      return fail(c, 409, "domain_mismatch", "Khoá này đã gắn với một website khác.", "Một khoá chỉ dùng cho một domain. Site đổi domain thật thì người vận hành cell xoá ghim domain của khoá.");
+    }
   }
   c.set("tenant", { keyId, clientInstanceId, requestId, tenant });
   c.header("X-BizCity-Request-Id", requestId);

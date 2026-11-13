@@ -79,6 +79,10 @@ export async function transcribeAudio(
   // khi thấy FormData - set tay dễ thiếu boundary và hỏng request.
   form.append("file", new Blob([new Uint8Array(audio)]), filename);
   form.append("model", cfg.model);
+  // Gợi ý ngôn ngữ: voice ngắn (vài giây) mà để Whisper tự đoán thì hay đoán sai và "bịa" câu kiểu
+  // "hãy đăng ký kênh…". Mặc định tiếng Việt; đường quay lại: STT_LANGUAGE=auto (hoặc mã ngôn ngữ khác, ví dụ en).
+  const language = (process.env.STT_LANGUAGE ?? "vi").trim().toLowerCase();
+  if (language && language !== "auto") form.append("language", language);
 
   return timeoutHoa(async () => {
     const response = await fetchImpl(url, {
@@ -87,7 +91,12 @@ export async function transcribeAudio(
       body: form,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error(await readErrorMessage(response));
+    if (!response.ok) {
+      // Luôn kèm mã HTTP: câu lỗi JSON của nhà cung cấp không tự nói là 400 hay 5xx,
+      // mà nhìn log terminal cần phân biệt "file sai định dạng" với "router sập".
+      const message = await readErrorMessage(response);
+      throw new Error(message.startsWith("HTTP ") ? message : `HTTP ${response.status}: ${message}`);
+    }
     const parsed = (await response.json().catch(() => null)) as { text?: string } | null;
     return parsed?.text ?? "";
   });

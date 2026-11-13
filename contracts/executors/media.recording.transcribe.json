@@ -1,0 +1,43 @@
+{
+  "contract": "executor-registry@1",
+  "id": "media.recording.transcribe",
+  "connector": "cell",
+  "label": "Chuyển chữ tệp ghi âm",
+  "group": "meeting",
+  "domain": "meeting",
+  "risk": "R1",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "account",
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "common.note",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "transcribe_recording"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.121 S121-M1 (Q121-31): tệp ghi âm ≤ 5 phút chuyển chữ ngay lúc nhận; dài hơn ⇒ hỏi chủ rồi gọi tool; > 60 phút cần confirm_long. ffmpeg cắt đoạn 10 phút, STT từng đoạn, tool_usage stt theo giây. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "chuyển chữ file ghi âm cuộc họp",
+      "gỡ băng file ghi âm vừa gửi"
+    ],
+    "keywords": [
+      "chuyển chữ ghi âm",
+      "gỡ băng",
+      "chép lời ghi âm",
+      "file ghi âm"
+    ]
+  }
+}

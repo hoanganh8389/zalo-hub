@@ -1,0 +1,30 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.user.create",
+  "connector": "self_wp",
+  "label": "Tạo tài khoản website (R3: xem trước → xác nhận từng lần)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R3",
+  "confirm": "always",
+  "mode": "site_admin",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "account_access",
+  "journal": {
+    "when": "never",
+    "reason": "tài khoản website - nhật ký WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.user.create"
+  },
+  "cell_tools": [
+    "create_website_account"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L9: chỉ chủ; vai trò ∈ {subscriber, customer, contributor, author, editor}; không đặt/trả mật khẩu, WordPress gửi email đặt mật khẩu; email che. Có mã + unit, chưa ca thật. Cửa của cell: create_website_account (hai bước)",
+  "scope": "site"
+}

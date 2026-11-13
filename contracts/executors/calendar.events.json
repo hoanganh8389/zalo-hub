@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "calendar.events",
+  "connector": "googlecalendar",
+  "label": "Lịch Google sắp tới",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLECALENDAR_EVENTS_LIST",
+    "op": "calendar.events"
+  },
+  "status": "coded",
+  "note": "PHASE-0.128 U9 (Q128-9): Lịch Google của chính người hỏi qua Composio; slug + tham số là ứng viên từ tài liệu Composio, chưa gọi thật (T128-TZ-F)",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "xem lịch google hôm nay",
+      "xem lịch google tuần này"
+    ],
+    "keywords": [
+      "lịch hôm nay",
+      "lịch sắp tới",
+      "lịch google",
+      "xem lịch",
+      "lịch tuần này"
+    ]
+  }
+}

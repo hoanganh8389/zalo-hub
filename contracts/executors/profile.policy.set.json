@@ -1,0 +1,29 @@
+{
+  "contract": "executor-registry@1",
+  "id": "profile.policy.set",
+  "connector": "cell",
+  "label": "Đặt chính sách trả lời / hồ sơ cho tài khoản",
+  "group": "settings",
+  "domain": "settings",
+  "risk": "R3",
+  "scope": "account",
+  "confirm": "always",
+  "mode": "notebook",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "money",
+  "journal": {
+    "when": "never",
+    "reason": "cấu hình - nhật ký thay đổi"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "profile_set_policy"
+  ],
+  "status": "coded",
+  "note": "NỢ: khai xác nhận luôn, nhưng mã hôm nay chạy ngay theo lệnh chủ. Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)"
+}

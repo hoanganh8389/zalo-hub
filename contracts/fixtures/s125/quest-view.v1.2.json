@@ -1,0 +1,301 @@
+{
+  "contract": "quest-view@1.2.0",
+  "notes": "PHASE-0.125 Q1.7 C1 (2026-10-21, D125-16/17) — chỉ THÊM khối gate: câu hỏi chủ đang mở (R-ASK-SUGGEST: lựa chọn 1 = đề xuất, default 1, 0 = huỷ; hạn 15 phút; gọi đích danh người giao). View có gate là 1.2.0 (skill tuỳ chọn); không gate giữ byte 1.0.0 / 1.1.0. Bản hợp lệ dựng từ quest-view.v1.json valid[0]. Bản hợp lệ thứ 2 (C2, Q125-17): chỉ có asks (điều chủ chưa nói + giả định đang dùng / câu chủ sửa), không gate — cũng là 1.2.0.",
+  "valid": [
+    {
+      "contract": "quest-view@1.2.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "gate": {
+        "ask_id": "ask_viet_word_1",
+        "kind": "decide",
+        "step_id": "viet_word",
+        "question": "Em còn băn khoăn: thiếu tác giả và kết quả của 1 thử nghiệm",
+        "options": [
+          {
+            "n": 1,
+            "label": "Dùng bản hiện tại, em ghi rõ phần giới hạn (em đề xuất)"
+          },
+          {
+            "n": 2,
+            "label": "Anh nhắn thêm thông tin, em sửa tiếp"
+          },
+          {
+            "n": 0,
+            "label": "Huỷ việc"
+          }
+        ],
+        "default": 1,
+        "to": "Hoàng Anh",
+        "expires_at": "2026-10-20T17:20:00.000Z",
+        "answers": 0
+      },
+      "seq": 5,
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "status": "running",
+      "progress": {
+        "done": 1,
+        "total": 2,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 1,
+          "done": 1,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "n": 1,
+          "label": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 38000,
+          "tokens": 4810
+        },
+        {
+          "step_id": "viet_word",
+          "n": 2,
+          "label": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "group": "document",
+          "executor": "document.write.create",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "reviewing",
+          "reason": "review",
+          "attempts": 1,
+          "artifact": {
+            "kind": "file",
+            "title": "research-dinh-duong v4 sửa 20261019-2313.docx",
+            "ref": "fv:fv_3a9c0d1e2f4b:v4",
+            "version": 4,
+            "url": null
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": false
+          },
+          "review": null,
+          "ms": 61000,
+          "tokens": 7500
+        }
+      ],
+      "assemble": {
+        "state": "pending",
+        "review": null,
+        "artifact_ref": null
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 12310,
+        "llm_calls": 3
+      },
+      "updated_at": "2026-10-19T23:13:21+07:00"
+    },
+    {
+      "contract": "quest-view@1.2.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "seq": 5,
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "status": "running",
+      "progress": {
+        "done": 1,
+        "total": 2,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 1,
+          "done": 1,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "n": 1,
+          "label": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 38000,
+          "tokens": 4810
+        },
+        {
+          "step_id": "viet_word",
+          "n": 2,
+          "label": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "group": "document",
+          "executor": "document.write.create",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "reviewing",
+          "reason": "review",
+          "attempts": 1,
+          "artifact": {
+            "kind": "file",
+            "title": "research-dinh-duong v4 sửa 20261019-2313.docx",
+            "ref": "fv:fv_3a9c0d1e2f4b:v4",
+            "version": 4,
+            "url": null
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": false
+          },
+          "review": null,
+          "ms": 61000,
+          "tokens": 7500
+        }
+      ],
+      "assemble": {
+        "state": "pending",
+        "review": null,
+        "artifact_ref": null
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 12310,
+        "llm_calls": 3
+      },
+      "updated_at": "2026-10-19T23:13:21+07:00",
+      "asks": [
+        {
+          "id": "m1",
+          "q": "Đối tượng đọc",
+          "suggest": "người nhà chăm bệnh nhân",
+          "answer": null
+        },
+        {
+          "id": "m2",
+          "q": "Độ dài",
+          "suggest": "khoảng 2 trang",
+          "answer": "1 trang"
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "why": "có gate mà nhãn còn 1.0.0",
+      "base": 0,
+      "patch": {
+        "contract": "quest-view@1.0.0"
+      },
+      "code": "gate_contract_mismatch"
+    },
+    {
+      "why": "nhãn 1.2.0 mà không có gate",
+      "base": 0,
+      "patch": {
+        "gate": {
+          "$delete": true
+        }
+      },
+      "code": "gate_contract_mismatch"
+    },
+    {
+      "why": "gate chỉ vào bước không có",
+      "base": 0,
+      "patch": {
+        "gate.step_id": "buoc_la"
+      },
+      "code": "gate_step_unknown"
+    },
+    {
+      "why": "default không phải một lựa chọn",
+      "base": 0,
+      "patch": {
+        "gate.default": 5
+      },
+      "code": "gate_default_not_an_option"
+    },
+    {
+      "why": "quá 4 lựa chọn",
+      "base": 0,
+      "patch": {
+        "gate.options": [
+          {
+            "n": 1,
+            "label": "a"
+          },
+          {
+            "n": 2,
+            "label": "b"
+          },
+          {
+            "n": 3,
+            "label": "c"
+          },
+          {
+            "n": 4,
+            "label": "d"
+          },
+          {
+            "n": 0,
+            "label": "e"
+          }
+        ]
+      },
+      "code": "schema"
+    },
+    {
+      "why": "có asks mà nhãn còn 1.0.0",
+      "base": 1,
+      "patch": {
+        "contract": "quest-view@1.0.0"
+      },
+      "code": "gate_contract_mismatch"
+    },
+    {
+      "why": "id asks sai mẫu",
+      "base": 1,
+      "patch": {
+        "asks.0.id": "x1"
+      },
+      "code": "schema"
+    }
+  ]
+}

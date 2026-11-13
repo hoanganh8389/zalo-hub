@@ -1,0 +1,43 @@
+{
+  "contract": "executor-registry@1",
+  "id": "media.music.create",
+  "connector": "zalo_personal",
+  "label": "Tạo nhạc",
+  "group": "media",
+  "domain": "media",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.audio.output"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_music"
+  ],
+  "meter": {
+    "label": "nhạc"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tạo nhạc nền vui tươi cho video",
+      "làm một bài hát ngắn về quán cà phê"
+    ],
+    "keywords": [
+      "tạo nhạc",
+      "làm nhạc",
+      "bài hát",
+      "nhạc nền"
+    ]
+  }
+}

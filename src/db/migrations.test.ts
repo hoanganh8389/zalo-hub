@@ -147,6 +147,8 @@ describe("runSqliteMigrations", () => {
     const idx = (raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]).map((r) => r.name);
     assert.ok(idx.includes("idx_messages_tenant"));
     assert.ok(idx.includes("idx_accounts_tenant"));
+    // [2026-10-07 04:05 PM Johnny Chu - Chu Hoàng Anh] CELL-CLIENT-DOMAIN — 022: today's messages per client without a full scan
+    assert.ok(idx.includes("idx_messages_created"));
     raw.close();
   });
 

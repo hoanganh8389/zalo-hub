@@ -64,9 +64,18 @@ export const visionRoutes = new Hono()
   // Gọi sidecar với ảnh test 1x1 - chứng minh đường đọc ảnh chạy thật, không chỉ auth
   .post("/test", async (c) => {
     try {
-      const { testSidecar } = await import("../../agent/vision-sidecar.js");
-      const reply = await testSidecar();
-      return c.json({ ok: true, reply: reply.trim().slice(0, 200) });
+      const { testSidecarMeasured } = await import("../../agent/vision-sidecar.js");
+      const { recordDashboardLlmTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 09:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const t0 = Date.now();
+      let r: Awaited<ReturnType<typeof testSidecarMeasured>>;
+      try {
+        r = await testSidecarMeasured();
+      } catch (e) {
+        await recordDashboardLlmTest({ kind: "vision", model: "", startedAt: t0, err: e });
+        throw e;
+      }
+      await recordDashboardLlmTest({ kind: "vision", model: r.model, steps: r.usage ? [{ providerMetadata: { brainCore: { ...r.usage } } }] : [], startedAt: t0 });
+      return c.json({ ok: true, reply: r.text.trim().slice(0, 200) });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);
     }

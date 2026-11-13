@@ -1,0 +1,49 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.group.manage",
+  "connector": "zalo_personal",
+  "label": "Quản trị nhóm theo lệnh chủ (mời, đuổi, chặn, đặt phó nhóm, đổi tên / ảnh, ghim)",
+  "group": "zalo_group",
+  "domain": "zalo_group",
+  "risk": "R2",
+  "scope": "account",
+  "confirm": "never",
+  "standing": "owner_command",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "kick_member",
+    "set_group_deputy",
+    "review_pending_member",
+    "set_group_member_blocked",
+    "set_group_invite_link",
+    "rename_group",
+    "change_group_avatar",
+    "pin_group_note"
+  ],
+  "status": "coded",
+  "note": "Chạy ngay khi CHỦ ra lệnh (ownerGate owner_any); lệnh của chủ là sự đồng ý. Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "đặt chị Mai làm phó nhóm",
+      "ghim thông báo lịch họp trong nhóm"
+    ],
+    "keywords": [
+      "kick thành viên",
+      "đặt phó nhóm",
+      "đổi tên nhóm",
+      "ghim thông báo",
+      "chặn thành viên"
+    ]
+  }
+}

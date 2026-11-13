@@ -1,0 +1,40 @@
+{
+  "contract": "zalo-hub-bridge/1.2",
+  "name": "brain-overview.plan",
+  "notes": "Owner request 2026-10-01 (Kiểm tra gói quyền). ADDITIVE `plan` block inside each accounts[] entry of GET /wp/brain/overview (same route, same Hub relay, no new path). Read-only: the per-tool decisions are toolDecisionForTenant, the very gate a turn uses. Never carries the key hash/domain, model policy or any secret. A cell without the block simply omits it and the site shows 'chưa đọc được'.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/overview?account_id=100123",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "accounts": [
+        {
+          "account_id": 100123,
+          "plan": {
+            "contract": "bizcity-plan-view@1.0.0",
+            "cell_owner": false,
+            "has_snapshot": true,
+            "snapshot_contract": "bizcity-provider-plane/1.0",
+            "plan": "pro",
+            "tier": "paid",
+            "allowed": true,
+            "deny_reason": "",
+            "budget": { "state": "ok", "remaining_usd": 7.4, "period": "day", "resets_at": "2026-10-01T17:00:00Z" },
+            "updated_at": "2026-09-30T08:00:00Z",
+            "expires_at": "2026-09-30T20:00:00Z",
+            "expired": false,
+            "has_capabilities": false,
+            "tools": [
+              { "key": "create_image", "label": "Vẽ ảnh", "ok": false, "reason": "plan_excludes_tool" },
+              { "key": "web_search", "label": "Tìm kiếm web", "ok": false, "reason": "plan_excludes_tool" }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -5,7 +5,10 @@ import { api } from "../dashboard-api-client";
 import { PageHeader } from "../layout/page-header";
 import { IconGear, IconSearch } from "../shared/dashboard-icons";
 import { ChangePasswordSection } from "./change-password-section";
+import { LedgerPolicySection } from "./ledger-policy-section";
 import { ProvidersSection } from "./providers-section";
+import { LlmPurposesSection } from "./llm-purposes-section"; // [2026-10-13 07:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C10
+import { ToolKeysSection } from "./tool-keys-section"; // [2026-10-13 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
 import { ResetAllSettingsSection } from "./reset-all-settings-section";
 import { TenantDefaultPersonaSection } from "./tenant-default-persona-section";
 import { TuningDetailPanel } from "./tuning-detail-panel";
@@ -18,6 +21,12 @@ type SaveResult = { ok: true } | { ok: false; error: string };
 const NHOM_CHUNG = "general";
 /** Nhóm KHÔNG có tham số nào, nội dung là form nhà cung cấp LLM */
 const NHOM_PROVIDERS = "providers";
+/** [2026-10-13 03:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C5 — nhóm KHÔNG có tham số: nội dung là chính sách token (mốc % tăng). */
+const NHOM_TOKEN_BILLING = "token-billing";
+/** [2026-10-13 07:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C10 — nhóm KHÔNG có tham số: nội dung là bảng model theo mục đích của cell. */
+const NHOM_LLM_PURPOSES = "llm-purposes";
+/** [2026-10-13 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — nhóm KHÔNG có tham số: nội dung là bảng tổng quan khoá công cụ. */
+const NHOM_TOOL_KEYS = "tool-keys";
 
 /**
  * Trang Cấu hình: những tham số trước đây chỉ sửa được bằng cách mở `.env` rồi
@@ -125,6 +134,10 @@ export function TuningPage() {
    */
   const KHOI_THEM: Record<string, () => React.ReactNode[]> = {
     [NHOM_PROVIDERS]: () => [<ProvidersSection key="nha-cung-cap" />],
+    [NHOM_LLM_PURPOSES]: () => [<LlmPurposesSection key="mo-hinh-theo-muc-dich" />], // [2026-10-13 07:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C10
+    [NHOM_TOOL_KEYS]: () => [<ToolKeysSection key="khoa-cong-cu" />], // [2026-10-13 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+    // [2026-10-13 03:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C5 — the token bonus % is also reachable from Cấu hình (same component as the "Sổ cái token" page).
+    [NHOM_TOKEN_BILLING]: () => [<LedgerPolicySection key="chinh-sach-token" />],
     [NHOM_CHUNG]: () => [
       <ChangePasswordSection key="mat-khau" />,
       <TenantDefaultPersonaSection key="persona-tenant" />,
@@ -162,7 +175,7 @@ export function TuningPage() {
       />
 
       {loi && (
-        <div className="mb-4 whitespace-pre-line rounded-xl border border-red-100 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-[13px] leading-[1.6] text-red-700 dark:text-red-300">
+        <div className="mb-4 whitespace-pre-line rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-[13px] leading-[1.6] text-red-700">
           {loi}
         </div>
       )}
@@ -170,6 +183,7 @@ export function TuningPage() {
       <div className="flex flex-col gap-5 pb-10 lg:flex-row">
         <TuningNav groups={groups} dangChon={dangChon} onChon={(id) => navigate(`/tuning/${id}`)} />
 
+        {/* [2026-10-24 09:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-W6 — group `context` moved to its own page /context (the nav item redirects there) */}
         {nhomDangXem && (
           <TuningDetailPanel
             group={nhomDangXem}

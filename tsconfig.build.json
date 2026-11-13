@@ -19,7 +19,12 @@
     "src/wp-surface/wp-test-harness.ts",
     // Đọc fixture hợp đồng PHASE-0.81 cho test brain-core
     "src/brain-core/s81-fixture.ts",
+    // Dựng hợp đồng .docx thật cho test hợp đồng mẫu (PHASE-0.120)
+    "src/contract-templates/contract-docx-test-helper.ts",
     // Bộ eval chạy TAY bằng tsx, không bao giờ chạy từ `dist`
-    "evals/**"
+    "evals/**",
+    // [2026-10-22 10:08 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.129 B10: script chạy TAY, import `../evals/knowledge-maturity.js`; `evals/` không vào image (.dockerignore)
+    // ⇒ `pnpm run build` trong Docker lỗi TS2307 (ca deploy 2026-10-22 22:05). Như `evals/**`: không bao giờ chạy từ `dist`.
+    "scripts/knowledge-maturity.ts"
   ]
 }

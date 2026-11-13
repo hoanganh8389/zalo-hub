@@ -11,6 +11,7 @@ import { emitHubEvent, isHubAccount } from "../hub-sink/hub-sink.js";
 import { beginOwnSend, recordOutboundOrigin } from "../hub-sink/outbound-origin-registry.js";
 import { currentTurnLogContext } from "../shared/turn-log-context.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
+import { recordReplyActivity } from "../brain-core/activity/record-activity.js";
 
 /**
  * Giao câu trả lời của agent xuống Zalo cho lượt chat THƯỜNG: làm sạch -> gửi
@@ -137,6 +138,21 @@ export async function deliverChatReply(
     for (const msgId of reply.sentMsgIds) {
       void waitForCliMsgId(accountId, msgId).then(async (cliMsgId) => {
         if (cliMsgId) await appendSentMsgId(rowId, msgId, cliMsgId);
+      });
+    }
+  }
+
+  // [2026-10-15 03:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.112 S112-B2 — đo hoạt động: tin ĐÃ tới Zalo ⇒ `reply_delivered`; không tin nào tới ⇒ `reply_failed`.
+  // Một lượt gửi nhiều đoạn (stream) chỉ ghi một hàng (khoá lượt+mã). Chỉ lượt của khách có danh tính mới ghi; không ném.
+  {
+    const turnId = currentTurnLogContext()?.turnId ?? 0;
+    if (turnId > 0 && (reply.parts.length > 0 || reply.error)) {
+      await recordReplyActivity({
+        tenantId: tenantIdOf(accountId),
+        accountId,
+        turnId,
+        code: reply.parts.length > 0 ? "reply_delivered" : "reply_failed",
+        threadKind: target.threadType === ThreadType.Group ? "group" : "direct",
       });
     }
   }

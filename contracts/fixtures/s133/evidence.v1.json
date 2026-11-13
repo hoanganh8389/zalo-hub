@@ -1,0 +1,53 @@
+{
+  "contract": "external-publication-evidence@1.0.0 + delivery-evidence@1.0.0",
+  "notes": "PHASE-0.133 S133-E2 / S133-E3 (doc 70 §4–§7, R-SOURCE-FIRST-VAULT EV-1…8) — [2026-10-24 06:14 PM Johnny Chu - Chu Hoàng Anh] `valid` / `invalid` copied from core/kg-hub/contracts/EVIDENCE-v1.json `examples` (site = source of truth); `provider_results` are masked provider answers the cell normalizes (Composio FACEBOOK_CREATE_POST reply, FACEBOOK_GET_PAGE_POSTS read-back, wp.page.publish reply). Native ids stay VERBATIM strings. verification.method ∈ provider_response · readback · provider_response_plus_readback · webhook · manual · none. All ids fake.",
+  "valid": [
+    {
+      "event_type": "publication.published",
+      "publication_uuid": "019a1b30-1111-7222-8333-444455556666",
+      "job_ref": "JB-31",
+      "source_refs": ["TL-51@v1"],
+      "output_ref": "JE-90",
+      "actor": { "kind": "executor", "ref": "composio.facebook" },
+      "destination": { "provider": "facebook", "provider_account_ref": "1029384756", "object_type": "post", "provider_native_id": "1029384756_8877665544", "canonical_url": "https://www.facebook.com/1029384756/posts/8877665544", "visibility": "public" },
+      "verification": { "status": "verified", "method": "provider_response_plus_readback", "checked_at": "2026-10-24T10:05:00Z", "provider_created_at": "2026-10-24T10:04:58Z" },
+      "occurred_at": "2026-10-24T10:04:58Z"
+    },
+    {
+      "event_type": "publication.published",
+      "publication_uuid": "019a1b31-2222-7333-8444-555566667777",
+      "output_ref": "JE-91",
+      "destination": { "provider": "wordpress", "provider_account_ref": "site:vibeyeu.vn", "object_type": "post", "provider_native_id": "1532", "canonical_url": "https://vibeyeu.vn/bai-viet-moi/", "visibility": "public", "site_ref": "vibeyeu.vn", "post_type": "post" },
+      "verification": { "status": "verified", "method": "readback" }
+    },
+    {
+      "event_type": "document.sent",
+      "document_version_ref": "TL-60@v2",
+      "job_ref": "JB-31",
+      "delivery": { "channel": "zalo", "sender_account_ref": "zalo:0987xxx", "recipient_principal_ref": "h:0123456789abcdef", "provider_message_id": "msg.88112233", "sent_at": "2026-10-24T11:10:00Z" },
+      "verification": { "status": "verified", "method": "provider_response" }
+    }
+  ],
+  "invalid": [
+    {
+      "event_type": "publication.published",
+      "publication_uuid": "019a1b32-3333-7444-8555-666677778888",
+      "destination": { "provider": "facebook", "provider_account_ref": "1029384756", "object_type": "post" },
+      "verification": { "status": "verified", "method": "provider_response" },
+      "_expect": "status becomes unknown (EV-8)"
+    },
+    {
+      "event_type": "document.sent",
+      "document_version_ref": "TL-60@v2",
+      "delivery": { "channel": "zalo", "recipient_principal_ref": "Chị Lan" },
+      "_expect": "error recipient_principal_ref"
+    }
+  ],
+  "provider_results": {
+    "composio_fb_post": { "successful": true, "error": null, "data": { "response_data": { "id": "1029384756_8877665544" } } },
+    "composio_fb_photo_post": { "successful": true, "data": { "id": "8877665599", "post_id": "1029384756_8877665599" } },
+    "composio_fb_readback": { "data": { "data": [ { "id": "1029384756_8877665544", "permalink_url": "https://www.facebook.com/1029384756/posts/8877665544", "created_time": "2026-10-24T10:04:58+0000" }, { "id": "1029384756_1111111111", "created_time": "2026-10-23T08:00:00+0000" } ] } },
+    "composio_fb_no_id": { "successful": true, "data": { "status": "queued" } },
+    "wp_page_publish": { "status": "done", "page_id": 1532, "url": "https://vibeyeu.vn/trang-moi/", "duplicate": false }
+  }
+}

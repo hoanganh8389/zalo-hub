@@ -105,7 +105,7 @@ export function AgentCard({
           <button
             type="button"
             onClick={onSua}
-            className="flex items-center gap-1.5 rounded-lg border border-zalo-200 bg-zalo-50 px-3 py-1.5 text-[13px] font-medium text-zalo-700 hover:bg-zalo-100 dark:border-zalo-800 dark:bg-zalo-950/50 dark:text-zalo-300 dark:hover:bg-zalo-950/80"
+            className="flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-[13px] font-medium text-brand-700 hover:bg-brand-100"
           >
             <IconPencil size={15} />
             Sửa
@@ -175,6 +175,9 @@ function ChiTiet({ agent }: { agent: ManagedAgent }) {
     agent.apifyActorYoutube && "YouTube",
     agent.apifyActorShopee && "Shopee",
   ].filter(Boolean);
+  // D85-10: agent của tenant không đọc ô riêng cho TTS/nhạc/video/Apify (registry.ts
+  // nhánh isTenant) - hiện ô riêng ở đây là báo sai, nên chỉ đường sang Tools.
+  const nenTang = (agent.tenantId ?? 0) > 0 ? "cấu hình nền tảng (Tools)" : null;
   const dong: { nhan: string; giaTri: string }[] = [
     {
       nhan: "Nhà cung cấp riêng",
@@ -183,30 +186,30 @@ function ChiTiet({ agent }: { agent: ManagedAgent }) {
     { nhan: "Model riêng", giaTri: agent.modelName || "theo trang Cấu hình" },
     {
       nhan: "Apify",
-      giaTri: agent.hasApifyToken
+      giaTri: nenTang ?? (agent.hasApifyToken
         ? apifyActors.length > 0
           ? apifyActors.join(", ")
           : "có token, chưa có actor"
-        : "chưa cấu hình",
+        : "chưa cấu hình"),
     },
     {
       nhan: "Giọng nói (TTS)",
-      giaTri:
+      giaTri: nenTang ??
         // vbee không dùng ttsModel (chỉ voiceCode) nên không thể đòi ttsModel
         // như 2 provider kia - đủ cấu hình khi có model HOẶC voice.
-        agent.hasTtsApiKey && (agent.ttsModel || agent.ttsVoice)
+        (agent.hasTtsApiKey && (agent.ttsModel || agent.ttsVoice)
           ? `${agent.ttsProvider}: ${[agent.ttsModel, agent.ttsVoice].filter(Boolean).join(" / ")} (${agent.ttsFormat})`
-          : "chưa cấu hình",
+          : "chưa cấu hình"),
     },
     {
       nhan: "Tạo nhạc",
-      giaTri: agent.hasMusicApiKey && agent.musicModel ? `${agent.musicModel} (${agent.musicFormat})` : "chưa cấu hình",
+      giaTri: nenTang ?? (agent.hasMusicApiKey && agent.musicModel ? `${agent.musicModel} (${agent.musicFormat})` : "chưa cấu hình"),
     },
     {
       nhan: "Tạo video",
-      giaTri: agent.hasVideoApiKey && agent.videoModel ? agent.videoModel : "chưa cấu hình",
+      giaTri: nenTang ?? (agent.hasVideoApiKey && agent.videoModel ? agent.videoModel : "chưa cấu hình"),
     },
-    { nhan: "Số bước tối đa", giaTri: agent.maxSteps === null ? "theo trang Cấu hình" : String(agent.maxSteps) },
+    { nhan: "Số bước tối đa", giaTri: "theo trang Cấu hình" },
     {
       nhan: "Trần token mỗi lần gọi",
       giaTri:

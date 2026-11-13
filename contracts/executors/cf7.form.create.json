@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "cf7.form.create",
+  "connector": "cf7",
+  "label": "Tạo form liên hệ (Contact Form 7)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "cấu hình website - lịch sử ở WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "cf7.form.create"
+  },
+  "cell_tools": [
+    "create_landing_page"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-B1: tool hệ thống của site, chỉ create_landing_page gọi (không cấp cho model). Mail nhận mặc định là email người yêu cầu; đổi người nhận là R2 (cf7.form.set_recipient)",
+  "scope": "site",
+  "intents": {
+    "examples": [
+      "tạo form liên hệ cho website",
+      "làm form đăng ký nhận tư vấn"
+    ],
+    "keywords": [
+      "tạo form liên hệ",
+      "form thu thông tin",
+      "form đăng ký"
+    ]
+  }
+}

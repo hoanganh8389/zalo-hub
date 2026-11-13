@@ -1,0 +1,122 @@
+{
+  "contract": "channel-inbound@1.2.0",
+  "name": "channel-inbound.job-upsert",
+  "notes": [
+    "PHASE-0.92 S92-SC-C (2026-10-06, doc 71 §3, D92-11/12). A `job_upsert` letter of the site Scheduler (`BizCity_Scheduler_Cell_Dispatch`) on the INTERNAL channel `scheduler`: an event created/edited in the site calendar UI is handed to the cell, which becomes its ONLY clock (the PHP cron never fires a `dispatcher=cell` row). Same pipe as `job_result`: site -> Hub `POST zalo-hub/channel/inbound` -> cell `POST /wp/channel/inbound`; `kind` read before the care gate, never a care turn. The owner agent (owner or staff principal of the WP user who created the event) travels ONLY as the value of `contact.platform_uid`; any of `forbidden_in_request` as a KEY anywhere is 400 invalid_param.",
+    "Idempotency: one letter per change, `job.rev` grows by 1 per change of the same `job.site_event_id`. Same `idem` again -> stored ack with `status: duplicate`. A rev lower than the one the cell holds -> 409 stale_rev (site drops it). Same rev with a different body -> duplicate (the cell keeps the first).",
+    "Recipient: the cell finds, among the accounts of the tenant (`tenant.key_id`), the account where `contact.platform_uid` is the hash of an owner/staff principal (prefer `job.number_ref`), and schedules into that principal's 1-1 chat (thread = principal Zalo UID). None -> 409 owner_agent_not_found.",
+    "`job.kind`: `message` = the cell sends `job.text` verbatim at run time; `agent` = `job.text` is an instruction run as the principal's own turn (like schedule_task kind=agent). `job.schedule`: `{kind:once, run_at_utc}` or `{kind:cron, expr, timezone}`. `job.op`: `upsert` | `cancel` (cancel needs only op, site_event_id, rev).",
+    "Cap (2026-10-06 cell S92-SC-10): a NEW job (or one moved to another chat / re-enabled) counts against SCHEDULER_MAX_JOBS_PER_THREAD of the recipient 1-1 chat like a chat-created reminder -> 409 job_cap_reached (site shows it on the row, no retry until the user frees a slot). A cron denser than SCHEDULER_MIN_INTERVAL_MINUTES or an invalid cron/timezone -> 400 invalid_param."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.2.0",
+    "kind": "job_upsert",
+    "trace_id": "schj.1.4464.1",
+    "idem": "schj_1_4464_1",
+    "thread_key": "sch:4464",
+    "tenant": {
+      "key_id": 7
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
+    },
+    "job": {
+      "op": "upsert",
+      "site_event_id": 4464,
+      "rev": 1,
+      "number_ref": "acc_0948651355",
+      "name": "Họp team marketing",
+      "kind": "message",
+      "text": "⏰ Nhắc lịch: Họp team marketing lúc 09:00 07/10.",
+      "schedule": {
+        "kind": "once",
+        "run_at_utc": "2026-10-07T01:45:00Z"
+      },
+      "event_start_utc": "2026-10-07T02:00:00Z"
+    }
+  },
+  "request_cron_example": {
+    "op": "upsert",
+    "site_event_id": 4470,
+    "rev": 1,
+    "name": "Báo doanh số hằng ngày",
+    "kind": "agent",
+    "text": "Gửi tôi báo cáo doanh số hôm nay.",
+    "schedule": {
+      "kind": "cron",
+      "expr": "0 20 * * *",
+      "timezone": "Asia/Ho_Chi_Minh"
+    },
+    "event_start_utc": "2026-10-07T13:00:00Z"
+  },
+  "forbidden_in_request": [
+    "role",
+    "tenant_id",
+    "person_id",
+    "user_hash",
+    "wp_user_id",
+    "principal"
+  ],
+  "required_in_request": [
+    "contract",
+    "kind",
+    "tenant",
+    "contact",
+    "channel",
+    "job",
+    "thread_key",
+    "idem"
+  ],
+  "required_in_job": [
+    "op",
+    "site_event_id",
+    "rev"
+  ],
+  "required_in_job_when_upsert": [
+    "name",
+    "kind",
+    "text",
+    "schedule"
+  ],
+  "limits": {
+    "name_max": 180,
+    "text_max": 2000
+  },
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_upsert",
+      "status": "accepted",
+      "job_id": "<string>",
+      "next_run_at": "<iso|null>"
+    },
+    "replay_ack": {
+      "ok": true,
+      "kind": "job_upsert",
+      "status": "duplicate",
+      "job_id": "<string>"
+    },
+    "refusal_owner_agent_not_found": {
+      "status": 409,
+      "code": "owner_agent_not_found"
+    },
+    "refusal_stale_rev": {
+      "status": 409,
+      "code": "stale_rev"
+    },
+    "refusal_job_cap_reached": {
+      "status": 409,
+      "code": "job_cap_reached"
+    },
+    "refusal_invalid_schedule": {
+      "status": 400,
+      "code": "invalid_param"
+    }
+  }
+}

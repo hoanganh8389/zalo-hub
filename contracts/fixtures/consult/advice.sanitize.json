@@ -1,0 +1,147 @@
+{
+  "contract": "product-advice@1.0.0",
+  "name": "advice.sanitize",
+  "status": "frozen — PHASE-0.95 S95-F4 site BizCity_Product_Advice::sanitize",
+  "notes": [
+    "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F4 — caps: audience ≤ 5×40 · goals ≤ 6×40 · avoid_for ≤ 6×40 · key_questions ≤ 3×120 · pitch ≤ 300 · pair_with ≤ 3 positive ints · compliance ≤ 200 · tier ∈ strategic|core|clearance|normal (else normal) · next_tool ∈ order|booking|brief|contact_staff (else order) · priority 0–100 · age_unit year|month (else year). Strings trimmed, empty dropped, duplicates dropped (first wins). Unknown keys dropped. Output always has v:1 and every key."
+  ],
+  "cases": [
+    {
+      "name": "đủ, hợp lệ",
+      "in": {
+        "tier": "strategic",
+        "priority": 70,
+        "audience": [
+          "trẻ em"
+        ],
+        "age_min": 1,
+        "age_max": 3,
+        "age_unit": "year",
+        "goals": [
+          "dễ tiêu"
+        ],
+        "avoid_for": [
+          "dị ứng đạm sữa bò"
+        ],
+        "key_questions": [
+          "Bé có hay táo bón không?"
+        ],
+        "pitch": "Có GOS.",
+        "pair_with": [
+          587
+        ],
+        "next_tool": "order",
+        "compliance": ""
+      },
+      "expect": {
+        "v": 1,
+        "tier": "strategic",
+        "priority": 70,
+        "audience": [
+          "trẻ em"
+        ],
+        "age_min": 1,
+        "age_max": 3,
+        "age_unit": "year",
+        "goals": [
+          "dễ tiêu"
+        ],
+        "avoid_for": [
+          "dị ứng đạm sữa bò"
+        ],
+        "key_questions": [
+          "Bé có hay táo bón không?"
+        ],
+        "pitch": "Có GOS.",
+        "pair_with": [
+          587
+        ],
+        "next_tool": "order",
+        "compliance": ""
+      }
+    },
+    {
+      "name": "rỗng ⇒ mặc định",
+      "in": {},
+      "expect": {
+        "v": 1,
+        "tier": "normal",
+        "priority": 0,
+        "audience": [],
+        "age_min": null,
+        "age_max": null,
+        "age_unit": "year",
+        "goals": [],
+        "avoid_for": [],
+        "key_questions": [],
+        "pitch": "",
+        "pair_with": [],
+        "next_tool": "order",
+        "compliance": ""
+      }
+    },
+    {
+      "name": "vượt trần + giá trị lạ",
+      "in": {
+        "tier": "vip",
+        "priority": 150,
+        "audience": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "a"
+        ],
+        "key_questions": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "pair_with": [
+          1,
+          -2,
+          "x",
+          3,
+          4,
+          5
+        ],
+        "next_tool": "call",
+        "age_unit": "day",
+        "extra": "x"
+      },
+      "expect": {
+        "v": 1,
+        "tier": "normal",
+        "priority": 100,
+        "audience": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
+        "age_min": null,
+        "age_max": null,
+        "age_unit": "year",
+        "goals": [],
+        "avoid_for": [],
+        "key_questions": [
+          "1",
+          "2",
+          "3"
+        ],
+        "pitch": "",
+        "pair_with": [
+          1,
+          3,
+          4
+        ],
+        "next_tool": "order",
+        "compliance": ""
+      }
+    }
+  ]
+}

@@ -111,7 +111,9 @@ describe("processBatch + brain-core", () => {
     const ev = JSON.parse(rows[0]!.payload) as Record<string, unknown>;
     const want = (s81Body<{ events: Record<string, unknown>[] }>("usage-batch").events)[0]!;
     const { event: _e, ...wire } = ev;
-    assert.deepEqual(Object.keys(wire).sort(), Object.keys(want).sort());
+    // [2026-10-13 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B7 — 1.2 chỉ THÊM trường sổ cái vào C-3
+    const v12 = ["billed_prompt_tokens", "billed_completion_tokens", "billed_tokens", "revenue_usd", "token_policy_id", "markup_pct", "ledger_seq", "ledger_row_hash", "platform", "channel_ref"]; // PHASE-0.111: + chiều số/kênh (additive)
+    assert.deepEqual(Object.keys(wire).sort(), [...Object.keys(want), ...v12].sort());
     assert.equal(ev.request_id, `zh-${KEY}-${ACC}-${t.id}-0`);
     assert.equal(ev.account_id, 100123);
     assert.equal(ev.cost_usd, 0.00123);

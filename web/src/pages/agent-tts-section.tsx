@@ -366,7 +366,7 @@ export function AgentTtsSection({
                     type="button"
                     onClick={xoaHetKeyTts}
                     disabled={dangXoaHetKey}
-                    className="shrink-0 text-[12px] font-medium text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+                    className="shrink-0 text-[12px] font-medium text-red-600 hover:underline disabled:opacity-50"
                   >
                     {dangXoaHetKey ? "Đang xóa..." : "Xóa toàn bộ"}
                   </button>
@@ -433,10 +433,10 @@ export function AgentTtsSection({
               <p
                 className={`text-[13px] leading-[1.6] ${
                   ketQua.tone === "green"
-                    ? "text-emerald-600 dark:text-emerald-400"
+                    ? "text-emerald-600"
                     : ketQua.tone === "blue"
-                      ? "text-sky-600 dark:text-sky-400"
-                      : "text-red-600 dark:text-red-400"
+                      ? "text-neutral-700"
+                      : "text-red-600"
                 }`}
               >
                 {ketQua.text}

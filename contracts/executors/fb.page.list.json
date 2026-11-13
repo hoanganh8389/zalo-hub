@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.page.list",
+  "connector": "fb_composio",
+  "label": "Liệt kê Fanpage tài khoản quản lý",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_LIST_MANAGED_PAGES",
+    "op": "facebook.pages"
+  },
+  "status": "verified",
+  "evidence": "Chạy thật trên production 2026-10-15: danh sách page để chọn (PHASE-0.114, T114-1)",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "anh đang quản lý những fanpage nào",
+      "liệt kê các fanpage đã kết nối"
+    ],
+    "keywords": [
+      "danh sách fanpage",
+      "các fanpage",
+      "fanpage đang quản lý"
+    ]
+  }
+}

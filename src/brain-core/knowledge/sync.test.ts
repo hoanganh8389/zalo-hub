@@ -97,7 +97,7 @@ describe("hub-knowledge-client (A6.2)", () => {
     hub.pages["123|77"] = [{ version: "v1", chunks: fx }];
     const l = await client.listNotebooks(123, "100123", "guru:2", "", deps);
     assert.ok(l.ok && l.status === 200 && l.body.notebooks[0]!.notebook_id === 77);
-    assert.match(hub.calls[0]!, /^\/wp-json\/bizcity\/v1\/zalo-hub\/guru\/guru%3A2\/knowledge\?key_id=123&account_id=100123$/);
+    assert.match(hub.calls[0]!, /^\/wp-json\/bizcity\/v1\/zalo-hub\/guru\/guru:2\/knowledge\?key_id=123&account_id=100123$/);
     const c = await client.fetchChunks(123, "100123", "guru:2", 77, "", "", deps);
     assert.ok(c.ok && c.status === 200 && c.body.chunks.length === 2);
     hub.notBound.add("123|78");

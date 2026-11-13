@@ -1,0 +1,1298 @@
+{
+  "contract": "notebook-focus/1.0.0",
+  "source": "core/channel-gateway/docs/PHASE-0.99-NOTEBOOK-RESEARCH/mockups/PHASE-0.99-notebook-research-mockup.html (panel ⑤)",
+  "now": "2026-10-12T00:00:00.000Z",
+  "threshold": 60,
+  "cases": [
+    {
+      "query": "Tình hình khách A thế nào rồi?",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 1
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 50,
+          "12": 10,
+          "13": 10,
+          "21": 65,
+          "22": 80,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F3+bù",
+          "ids": [
+            22,
+            21,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "query": "Tình hình khách A thế nào rồi?",
+      "dayKey": null,
+      "round": 1,
+      "pick": "1 và 2",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 1
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 50,
+          "12": 10,
+          "13": 10,
+          "21": 65,
+          "22": 80,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F1",
+          "ids": [
+            22,
+            21
+          ]
+        }
+      }
+    },
+    {
+      "query": "Trong báo cáo Q3, doanh thu tháng 9?",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 1
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 2
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 50,
+          "12": 54,
+          "13": 10,
+          "21": 100,
+          "22": 25,
+          "23": 25,
+          "24": 20,
+          "25": 38
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F1/F2",
+          "ids": [
+            21
+          ]
+        }
+      }
+    },
+    {
+      "query": "Hôm 10/10 anh ghi gì?",
+      "dayKey": "20261010",
+      "round": 0,
+      "pick": "",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 0
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 100,
+          "12": 25,
+          "13": 25,
+          "21": 5,
+          "22": 5,
+          "23": 5,
+          "24": 0,
+          "25": 30
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F1/F2",
+          "ids": [
+            11
+          ]
+        }
+      }
+    },
+    {
+      "query": "Kiểm tra lại vụ giảm giá giúp anh",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 2
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 1
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 54,
+          "12": 10,
+          "13": 50,
+          "21": 5,
+          "22": 5,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "need_choice",
+          "rule": "F5",
+          "round": 1,
+          "options": [
+            11,
+            13,
+            12
+          ],
+          "open": false
+        }
+      }
+    },
+    {
+      "query": "Kiểm tra lại vụ giảm giá giúp anh",
+      "dayKey": null,
+      "round": 1,
+      "pick": "1 và 2",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 2
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 1
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 54,
+          "12": 10,
+          "13": 50,
+          "21": 5,
+          "22": 5,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F1",
+          "ids": [
+            11,
+            13
+          ]
+        }
+      }
+    },
+    {
+      "query": "ghi chú về kho",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 1
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 1
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 70,
+          "12": 30,
+          "13": 70,
+          "21": 5,
+          "22": 5,
+          "23": 5,
+          "24": 25,
+          "25": 5
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F3+bù",
+          "ids": [
+            11,
+            13,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "query": "doanh thu khách hàng tháng 9 và chi phí quý 3",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 1
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 3
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 50,
+          "12": 58,
+          "13": 10,
+          "21": 65,
+          "22": 16,
+          "23": 5,
+          "24": 11,
+          "25": 16
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F3+bù",
+          "ids": [
+            21,
+            12,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "query": "chuyện gì đó",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 0
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 10,
+          "12": 10,
+          "13": 10,
+          "21": 5,
+          "22": 5,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "need_choice",
+          "rule": "F6",
+          "round": 1,
+          "options": [
+            12,
+            11,
+            13
+          ],
+          "open": true
+        }
+      }
+    },
+    {
+      "query": "chuyện gì đó",
+      "dayKey": null,
+      "round": 2,
+      "pick": "không biết",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 0
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 10,
+          "12": 10,
+          "13": 10,
+          "21": 5,
+          "22": 5,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F7",
+          "ids": [
+            12,
+            11,
+            13
+          ]
+        }
+      }
+    },
+    {
+      "query": "giá sỉ",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "customer",
+      "candidates": [
+        {
+          "id": 31,
+          "layer": "L0",
+          "title": "Bảng giá shop",
+          "updatedAt": "2026-09-30",
+          "description": "giá lẻ, giá sỉ, chiết khấu",
+          "sources": [
+            "Bảng giá 2026.pdf"
+          ]
+        },
+        {
+          "id": 32,
+          "layer": "L0",
+          "title": "Chính sách đổi trả",
+          "updatedAt": "2026-08-01",
+          "description": "bảo hành, đổi trả",
+          "sources": [
+            "Chính sách.pdf"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "31": 73,
+          "32": 0
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F9",
+          "ids": [
+            31
+          ]
+        }
+      }
+    },
+    {
+      "query": "doanh thu",
+      "dayKey": null,
+      "round": 1,
+      "pick": "tất cả gần đây",
+      "role": "owner",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 0
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 2
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 10,
+          "12": 54,
+          "13": 10,
+          "21": 65,
+          "22": 5,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F8",
+          "ids": [
+            21,
+            12,
+            11,
+            13,
+            25
+          ]
+        }
+      }
+    },
+    {
+      "query": "Tình hình khách A thế nào rồi?",
+      "dayKey": null,
+      "round": 0,
+      "pick": "",
+      "role": "staff",
+      "candidates": [
+        {
+          "id": 11,
+          "layer": "L1",
+          "title": "Sổ tay 10/10",
+          "updatedAt": "2026-10-10",
+          "dayKey": "20261010",
+          "hits": 1
+        },
+        {
+          "id": 12,
+          "layer": "L1",
+          "title": "Sổ tay 11/10",
+          "updatedAt": "2026-10-11",
+          "dayKey": "20261011",
+          "hits": 0
+        },
+        {
+          "id": 13,
+          "layer": "L1",
+          "title": "Sổ tay 05/10",
+          "updatedAt": "2026-10-05",
+          "dayKey": "20261005",
+          "hits": 0
+        },
+        {
+          "id": 21,
+          "layer": "L2",
+          "title": "Báo cáo Q3",
+          "updatedAt": "2026-10-03",
+          "description": "doanh thu quý 3, chi phí",
+          "sources": [
+            "Báo cáo Q3.pdf",
+            "Doanh thu khách hàng tháng 9.xlsx"
+          ]
+        },
+        {
+          "id": 22,
+          "layer": "L2",
+          "title": "Hợp đồng khách A",
+          "updatedAt": "2026-10-01",
+          "sources": [
+            "HĐ khách A.docx"
+          ]
+        },
+        {
+          "id": 23,
+          "layer": "L2",
+          "title": "Kế hoạch 2026",
+          "updatedAt": "2026-09-20",
+          "description": "mục tiêu, ngân sách",
+          "sources": [
+            "KH 2026.pptx"
+          ]
+        },
+        {
+          "id": 24,
+          "layer": "L2",
+          "title": "Quy trình kho",
+          "updatedAt": "2026-08-15",
+          "description": "nhập xuất tồn",
+          "sources": [
+            "SOP kho.pdf"
+          ]
+        },
+        {
+          "id": 25,
+          "layer": "L2",
+          "title": "Marketing tháng 10",
+          "updatedAt": "2026-10-02",
+          "description": "nội dung fanpage",
+          "sources": [
+            "Lịch đăng bài.xlsx"
+          ]
+        }
+      ],
+      "expect": {
+        "scores": {
+          "11": 50,
+          "12": 10,
+          "13": 10,
+          "21": 65,
+          "22": 80,
+          "23": 5,
+          "24": 0,
+          "25": 5
+        },
+        "decision": {
+          "kind": "results",
+          "rule": "F3+bù",
+          "ids": [
+            22,
+            21,
+            11
+          ]
+        }
+      }
+    }
+  ]
+}

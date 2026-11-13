@@ -33,19 +33,31 @@ export const PACK_KIND_MODE = {
   astro_self: "astro_self",
   // PHASE-0.88 L2-6: product facts (bizcity://product/*) - pulled under mode stock, but audience BASE (see below)
   catalog: "stock",
+  // [2026-10-06 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-BC-5 — danh mục kịch bản (automation-scenario@1 §3): audience owner_agent, một bản mỗi số (SITE_PACK_HASH), lọc theo roles[] TẠI CELL; KHÔNG personal, KHÔNG base
+  automation: "automation",
+  // [2026-10-09 03:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2 — nhóm hàng (catalog-map.ts): kéo dưới mode stock, audience BASE như catalog
+  catalog_map: "stock",
+  // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101 S101-L6 — skill đã duyệt của site (SKILL.md, chỉ nhãn: name/description/tools/version;
+  // thân đọc qua tool skills.get): audience owner_agent, một bản mỗi số (SITE_PACK_HASH) như automation; mode notebook
+  skills: "notebook",
+  // [2026-10-17 11:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A1-1 (S121-A2, I-1) — the person's document register (journal, doc-index@2): mode notebook, per person
+  doc_index: "notebook",
+  // [2026-10-20 06:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 G0 (B12) — bản đồ nhóm Zalo thư ký đang lo (group-index@1): một bản mỗi số (SITE_PACK_HASH), mode notebook;
+  // đọc qua readGroupIndex — người gọi tự chặn theo bậc nhóm (D124-11), vì người được giao (bậc 2) không phải vai agent của số
+  group_index: "notebook",
 } as const satisfies Record<string, AgentMode>;
 
 export type PackKind = keyof typeof PACK_KIND_MODE;
 export const OWNER_PACK_KINDS = Object.keys(PACK_KIND_MODE) as PackKind[];
 
 /** W2-9: kinds whose data belongs to ONE person (fixture `taa/packs.principal.json`) - stored per user_hash */
-export const PERSONAL_PACK_KINDS: readonly PackKind[] = ["owner_knowledge", "notebook_meta", "astro_self"];
+export const PERSONAL_PACK_KINDS: readonly PackKind[] = ["owner_knowledge", "notebook_meta", "astro_self", "doc_index"]; // [2026-10-17 11:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A1-1 (S121-A2, I-1)
 /**
  * PHASE-0.88 L2-6 (doc 20 §2, principle 5): kinds whose AUDIENCE is base - public shop facts (name, price, stock label),
  * readable from the cell copy by every turn of the number, customers included ("khách hỏi giá ⇒ trả từ gói"). Still
  * pulled/stored only through a principal holding the mode (sync rule unchanged), stored once per account.
  */
-export const BASE_AUDIENCE_PACK_KINDS: readonly PackKind[] = ["catalog"];
+export const BASE_AUDIENCE_PACK_KINDS: readonly PackKind[] = ["catalog", "catalog_map"]; // [2026-10-09 03:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2 — + catalog_map
 
 export function isBaseAudiencePackKind(k: PackKind): boolean {
   return BASE_AUDIENCE_PACK_KINDS.includes(k);
@@ -85,8 +97,68 @@ export type OwnerKnowledgeItem = {
   text: string;
   hash: string;
   updated_at: string;
+  /**
+   * [2026-10-13 Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P43 — ngày ghi chú (Ymd) của
+   * CHÍNH ghi chú này. Trước đây ngày chỉ nằm ở SỔ (`NotebookMetaItem.day_key`), nên khi
+   * site gom mọi ghi chú vào một sổ (S99-P41) thì không còn đọc được ngày từ sổ nữa.
+   * Vắng mặt = nguồn không có ngày (tải lên từ web, nhập URL) hoặc site còn bản cũ ⇒
+   * rơi về cách cũ, không được coi là "ngày khác".
+   */
+  day_key?: string;
 };
-export type NotebookMetaItem = { notebook_id: number; title: string; day_key: string; workspace_id: string; source_count: number; updated_at: string };
+// [2026-10-12 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P31 — optional notebook card (site skeleton projection, S99-P30); absent on an older site.
+export type NotebookMetaItem = {
+  notebook_id: number; title: string; day_key: string; workspace_id: string; source_count: number; updated_at: string;
+  topic?: string; summary?: string; tags?: string[]; skeleton_status?: string;
+};
+
+/**
+ * [2026-10-17 11:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A1-1 (S121-A2, I-1) — rows of the `doc_index` pack (doc-index@2). `doc` = one document of the person's book: code TL-123 (file) or
+ * JE-45 (entry without file). A sensitive kind arrives with code/kind/title/doc_date/state ONLY (no summary/key).
+ * `shelf` = one row per kind (count, date range). `meta` carries the contract. Never a URL, hash, phone or uid.
+ */
+export type DocIndexDocItem = {
+  row: "doc"; code: string; entry_id: number; kind: string; title: string; doc_date: string; state: string;
+  summary?: string; key?: Record<string, string>; tags?: string[]; level?: string; nb?: number; updated_at?: string;
+  /** [2026-10-22 01:07 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 S126-M2/M3 (doc-index@3) — the spine columns of the row: layer, tier (L1 instant · L2 embed · L3 KG; null outside documents / notebook sources), who may be asked (aud), version, group, contact, the job it belongs to */
+  layer?: string; tier?: "L1" | "L2" | "L3"; aud?: "owner" | "customer"; ver?: number; grp?: string; contact?: number; job_ref?: string;
+};
+export type DocIndexShelfItem = { row: "shelf"; kind: string; title: string; count: number; from: string; to: string };
+/** doc-index@3 meta: `rev` = hash of the rest of the pack (equal ⇒ nothing changed), `principal` = the role the site built it for. */
+export type DocIndexMetaItem = { row: "meta"; contract: string; rev?: string; principal?: string };
+/** [2026-10-22 01:07 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 S126-M2 (doc 20 §3) — label shelves: a notebook (NB-), a Twin Sheet book (label + rows), a skill (KN-, name + CURRENT version, never the body). */
+export type DocIndexNotebookItem = { row: "notebook"; ref: string; nb: number; title: string; scope: string };
+export type DocIndexSheetItem = { row: "sheet"; sheet_key: string; label: string; origin: string; rows: number; last_date: string };
+export type DocIndexSkillItem = { row: "skill"; ref: string; name: string; ver: number; status: string };
+/**
+ * [2026-10-21 12:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 ACI (doc 96 P-9, doc-index@3 `jobs[]`) — one job (JB-) of the person: goal, status, steps, product codes.
+ * "Việc X tới đâu rồi" is answered from the prompt, no tool call. Never figures, evidence content or URLs (the site already leaves them out).
+ */
+export type DocIndexJobItem = {
+  row: "job"; ref: string; entry_id: number; goal: string; status: string; steps: [number, number]; output_refs: string[]; skill?: string; updated_at?: string;
+};
+export type DocIndexItem = DocIndexDocItem | DocIndexShelfItem | DocIndexMetaItem | DocIndexJobItem | DocIndexNotebookItem | DocIndexSheetItem | DocIndexSkillItem;
+
+/** [2026-10-20 06:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 G0 — một dòng nhóm của gói `group_index` (group-index@1). Không UID, không nội dung tin, không nhãn người. */
+export type GroupIndexGroupItem = {
+  row: "group"; ref: string; gid: string; name: string; last_at: string; follow: boolean;
+  files: { code: string; title: string; date: string }[];
+  brief?: { ref: string; level: string; to: string; msg_count: number; lines: string[] };
+};
+export type GroupIndexItem = GroupIndexGroupItem | { row: "meta"; contract: string };
+
+/**
+ * Gói group_index của một số (bản duy nhất). KHÔNG kiểm vai: người gọi phải chặn trước — chủ (bậc 1) đọc mọi dòng, người được giao
+ * (bậc 2) chỉ dòng của nhóm mình (groupTierOf). null = chưa có gói.
+ */
+export async function readGroupIndex(tenantId: number, accountId: string): Promise<{ asOf: string; groups: GroupIndexGroupItem[] } | null> {
+  const r = await getDb().get<{ as_of: string; items: string }>(
+    "SELECT as_of, items FROM projection_packs WHERE tenant_id = ? AND account_id = ? AND kind = ? AND user_hash = ?",
+    [tenantId, accountId, "group_index", SITE_PACK_HASH],
+  );
+  if (!r) return null;
+  return { asOf: r.as_of, groups: parseItems<GroupIndexItem>(r.items).filter((i): i is GroupIndexGroupItem => i.row === "group") };
+}
 
 export type StoredPack = {
   kind: PackKind;

@@ -1,9 +1,15 @@
 import { pruneExpiredTenantHistory } from "../conversation/history-retention.js";
+import { bizcityRollupAllTenantChannels } from "../conversation/memory-rollup.js";
+import { bizcityPushPendingMemories } from "../conversation/memory-push.js";
+// [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G6/G8b — nhịp tiến hoá tư vấn cùng nhịp rollup
+import { bizcityConsultEvolutionTick } from "../conversation/consult-proposals.js";
+import { defaultSummaryGenerator } from "../conversation/thread-summarizer.js";
 import { env } from "../config/env.js";
 import { createLogger } from "../shared/logger.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
 import { sendUsageRows } from "../brain-core/usage/batch-sender.js";
 import { getTenant } from "../tenant/tenant-store.js";
+import type { DbExecutor } from "../db/index.js";
 import type { HubEvent } from "./events.js";
 import { HubClientError, postHubEvent, type HubClientOptions } from "./hub-client.js";
 import {
@@ -18,6 +24,10 @@ import {
 } from "./outbox-store.js";
 
 const log = createLogger("hub-sink");
+
+/** Event người dùng đang chờ thấy kết quả: gửi trước usage/forward khi hàng đợi dài */
+const URGENT_EVENTS = ["owner_capture"] as const;
+const URGENT_LIMIT = 10;
 
 /**
  * `hub-sink` (10 §4): điểm phát MỌI event cell → Hub. Ghi outbox trước, worker
@@ -72,6 +82,45 @@ export async function emitHubEvent(accountId: string, event: HubEvent): Promise<
   }
 }
 
+/**
+ * [2026-10-13 01:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B6/B14 — xếp event vào outbox bằng executor của GIAO DỊCH người gọi
+ * (cùng giao dịch với hàng sổ cái token). Lỗi ghi NÉM ra để người gọi rollback cả hàng sổ (khác `emitHubEvent` nuốt lỗi).
+ * Không đánh thức worker ở đây - giao dịch chưa commit; người gọi gọi `kickOutbox()` sau commit.
+ */
+export async function enqueueHubEventTx(tx: DbExecutor, tenantId: number, accountId: string, event: HubEvent): Promise<number | null> {
+  if (!hubSinkEnabled() || tenantId <= 0) return null;
+  return enqueueOutbox(tenantId, accountId, event, tx);
+}
+
+/** Đánh thức worker outbox (sau commit của giao dịch đã xếp event) */
+export function kickOutbox(): void {
+  void drainOutbox();
+}
+
+/** [2026-10-13 01:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8 — event đi lô `/zalo-hub/usage` (không qua `/inbound`): llm_usage, tool_usage, ledger_close */
+export function isUsageBatchEvent(event: string): boolean {
+  return event === "llm_usage" || event === "tool_usage" || event === "ledger_close";
+}
+
+/** Chạy `fn` trên mọi phần tử với tối đa `limit` việc cùng lúc; trả số lần `fn` trả true. Không ném: lỗi của một việc đã được `fn` xử lý. */
+export async function chayDongThoi<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<boolean>): Promise<number> {
+  let next = 0;
+  let ok = 0;
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const i = next++;
+      if (i >= items.length) return;
+      try {
+        if (await fn(items[i]!)) ok++;
+      } catch (err) {
+        log.error({ err }, "Gửi một dòng outbox ném lỗi - dòng giữ nguyên, lượt sau thử lại");
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return ok;
+}
+
 /** Gửi một dòng outbox. Trả true khi Hub đã nhận (dòng chuyển `sent`). */
 async function guiMot(row: OutboxRow): Promise<boolean> {
   const tenant = await getTenant(row.tenantId);
@@ -111,13 +160,20 @@ export async function drainOutbox(nowUtc = new Date().toISOString()): Promise<nu
   dangChay = true;
   let sent = 0;
   try {
-    const due = await listDueOutbox(nowUtc, 50);
+    // [2026-10-13 11:25 PM Johnny Chu - Chu Hoàng Anh] event chủ đang chờ (ghi nhớ vào sổ) đi TRƯỚC: khi hàng đợi dài (Hub chậm), 50 dòng cũ nhất
+    // toàn usage ⇒ owner_capture mới không bao giờ tới lượt (2026-10-13: 5.3k dòng chờ, ghi chú không vào sổ). Vẫn tối đa 50 dòng/lượt.
+    const urgent = await listDueOutbox(nowUtc, URGENT_LIMIT, URGENT_EVENTS);
+    const seen = new Set(urgent.map((r) => r.id));
+    const rest = (await listDueOutbox(nowUtc, 50)).filter((r) => !seen.has(r.id));
+    const due = [...urgent, ...rest].slice(0, 50);
     // PHASE-0.81 A3.4 + PHASE-0.85 §Z4.3 (C85-2): usage (llm_usage + tool_usage) đi THEO LÔ tới route
     // riêng của Hub, không qua `guiMot` (route `/inbound` từng dòng) như các event khác.
-    const isUsage = (event: string): boolean => event === "llm_usage" || event === "tool_usage";
-    for (const row of due) {
-      if (!isUsage(row.event) && (await guiMot(row))) sent++;
-    }
+    // [2026-10-13 01:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8 — + ledger_close (cùng lô, ledger-close@1)
+    const isUsage = isUsageBatchEvent;
+    // [2026-10-13 11:59 PM Johnny Chu - Chu Hoàng Anh] song song có giới hạn (OUTBOX_CONCURRENCY, mặc định 4; 1 = tuần tự như cũ).
+    // Mỗi dòng vẫn tự đánh dấu sent/failed riêng nên một dòng lỗi không kéo theo dòng khác; backoff/dead không đổi.
+    const singles = due.filter((r) => !isUsage(r.event));
+    sent += await chayDongThoi(singles, env.OUTBOX_CONCURRENCY, guiMot);
     const usage = due.filter((r) => isUsage(r.event));
     if (usage.length > 0) sent += await sendUsageRows(usage, { fetch: deps.clientOptions?.fetchImpl, baseUrl: deps.clientOptions?.baseUrl, cellSecret: deps.clientOptions?.cellSecret });
   } catch (err) {
@@ -138,11 +194,17 @@ export function startHubSinkWorker(): void {
   timer = setInterval(() => void drainOutbox(), poll);
   timer.unref();
   // Dọn event đã gửi + lịch sử tenant quá hạn (D-ZA-3) mỗi giờ; lịch sử dọn cả lúc khởi động
+  // [2026-10-08 02:25 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-4 — cùng nhịp mỗi giờ: cuộn gọn tóm tắt quá hạn (không xoá trắng) + cuộn lên tầng kênh (L1, tự gác 1 lần/ngày)
   const prune = setInterval(() => {
     void pruneSentOutbox().catch(() => {});
-    void pruneExpiredTenantHistory().catch((err) => log.warn({ err }, "Dọn lịch sử tenant lỗi - thử lại giờ sau"));
+    void pruneExpiredTenantHistory(Date.now(), defaultSummaryGenerator).catch((err) => log.warn({ err }, "Dọn lịch sử tenant lỗi - thử lại giờ sau"));
+    void bizcityRollupAllTenantChannels(defaultSummaryGenerator).catch((err) => log.warn({ err }, "Cuộn tóm tắt kênh lỗi - thử lại giờ sau"));
+    // [2026-10-08 11:56 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-8 — fact chờ đẩy về client (chỉ khi site đã có MCP memory.save)
+    void bizcityPushPendingMemories().catch((err) => log.warn({ err }, "Đẩy ghi nhớ chờ lỗi - thử lại giờ sau"));
+    // [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G6/G8b — chốt kết cục vết tư vấn + báo cáo khoảng trống + đề xuất (1 lần/ngày/tenant, ≤ 5)
+    void bizcityConsultEvolutionTick().catch((err) => log.warn({ err }, "Nhịp tiến hoá tư vấn lỗi - thử lại giờ sau"));
   }, 60 * 60_000);
-  void pruneExpiredTenantHistory().catch((err) => log.warn({ err }, "Dọn lịch sử tenant lỗi - thử lại giờ sau"));
+  void pruneExpiredTenantHistory(Date.now(), defaultSummaryGenerator).catch((err) => log.warn({ err }, "Dọn lịch sử tenant lỗi - thử lại giờ sau"));
   prune.unref();
   void drainOutbox();
   log.info({ pollMs: poll, hub: env.HUB_BASE_URL }, "hub-sink worker đã khởi động");

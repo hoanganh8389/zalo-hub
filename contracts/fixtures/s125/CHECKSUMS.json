@@ -1,0 +1,16 @@
+{
+  "contract": "phase-0.125/quest",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "identity.v1.json": "936168937b445aa241f35f6b3644bd78a2481d3458bc8326b5056912566ef784",
+    "job-contract.v1.1.json": "ec89e5ae92d3943e1c715cb2da1d2b56868052360194008bb7169538ea0e55a6",
+    "job-event.v1.2.json": "f10613ea13eeb5fe25b5df47c436815a4fa5421962d89b78e10a6d55636f28ad",
+    "plan.v1.json": "286e49cd343d2b1c88e9a1015df9701964918604c937d57a24b7a9971a70c404",
+    "quest-view.v1.1.json": "00ec92096158287611d3a7630fda43a3b9c8ac571c8c6ff17723973723a46f05",
+    "quest-view.v1.2.json": "5efb99b1619f859b0c9e4dfa638e42dc72927d15d0348b878a2a505dc1fe627f",
+    "quest-view.v1.json": "16ff2293b8db37db4c1507fb83f7e6c051ddf715559c476087d41f5d8fc59b0a",
+    "review.v1.json": "860493b35057e0e4d9404ddbd8e9cf1f6b0c23a4144c09ec099cf0ac922f874e",
+    "step-output.v1.json": "e48b3cb43814db1efbaba833fab2394ec918911bef18e5fd224bc66d8fdf5351"
+  }
+}

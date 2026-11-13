@@ -69,7 +69,7 @@ beforeEach(() => {
 
 describe("request_deep_analysis (BC-10)", () => {
   it("chủ có mode ⇒ một outbox deep_analysis_job đúng hợp đồng; lượt chạy lại cùng trace ⇒ cùng job_id, không thêm dòng", async () => {
-    const r1 = String(await call(tool.createRequestDeepAnalysisTool({ axis: axis() }), { vertical: "woo_bizops", question: "Vì sao doanh số tháng 9 giảm?" }));
+    const r1 = String(await call(tool.createRequestDeepAnalysisTool({ axis: axis() }), { vertical: "astro", question: "Phân tích lá số tử vi của tôi tháng này" }));
     assert.match(r1, /da_[a-f0-9]{24}/);
     const rows = (await outboxRows()).filter((r) => r.event === "deep_analysis_job");
     assert.equal(rows.length, 1);
@@ -78,9 +78,20 @@ describe("request_deep_analysis (BC-10)", () => {
     assert.equal(p.started_on, "zalo_personal");
     assert.equal(p.job_id, tool.deepJobId(KEY, ACC, "trace-da-1", 0));
     // retry của cả lượt: tool mới, cùng trace ⇒ cùng job_id ⇒ outbox không đổi
-    const r2 = String(await call(tool.createRequestDeepAnalysisTool({ axis: axis() }), { vertical: "woo_bizops", question: "Vì sao doanh số tháng 9 giảm?" }));
+    const r2 = String(await call(tool.createRequestDeepAnalysisTool({ axis: axis() }), { vertical: "astro", question: "Phân tích lá số tử vi của tôi tháng này" }));
     assert.match(r2, new RegExp(String(p.job_id)));
     assert.equal((await outboxRows()).filter((r) => r.event === "deep_analysis_job").length, 1);
+  });
+
+  // [2026-10-12 12:40 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P28 — câu số liệu kinh doanh (ca cũ của test trên) giờ được luật bác sĩ chuyển sang
+  // request_harness (phân vai S101-B30), không xếp MPR, không ghi outbox.
+  // [2026-10-21 12:03 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 ACI (doc 96 F-7) — request_harness is hidden while HARNESS_ENABLED is off (the default): the tool points at the business read tools it really has
+  it("số liệu kinh doanh ⇒ chỉ sang tool đọc số liệu có thật (harness tắt), không xếp MPR", async () => {
+    const before0 = (await outboxRows()).filter((r) => r.event === "deep_analysis_job").length;
+    const r = String(await call(tool.createRequestDeepAnalysisTool({ axis: axis() }), { vertical: "woo_bizops", question: "Vì sao doanh số tháng 9 giảm?" }));
+    assert.match(r, /biz_sales/);
+    assert.doesNotMatch(r, /request_harness|\(harness\)/, "never names a tool the model does not have");
+    assert.equal((await outboxRows()).filter((x) => x.event === "deep_analysis_job").length, before0);
   });
 
   it("khách / thiếu mode ⇒ ketQuaLoi, không ghi outbox", async () => {
@@ -119,6 +130,21 @@ describe("POST /wp/deep-analysis/result (BC-10)", () => {
     assert.equal(sends.length, 1, "không gửi lại");
   });
 
+  // [2026-10-12 12:40 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P27 / Q99-10 — chủ nói "dừng phân tích" ⇒ kết quả về sau không gửi Zalo
+  it("việc đã huỷ ⇒ 200 delivered:false via cancelled, không gửi Zalo; sổ việc vẫn đóng", async () => {
+    const store = await import("../../agent/deep-job-store.js");
+    const jobId = "da_cccccccccccccccccccccc01";
+    await store.recordDeepJobQueued({ jobId, tenantId: KEY, accountId: ACC, userHash: HASH, vertical: "nutri", question: "q", via: "mcp" });
+    assert.ok(await store.cancelLatestDeepJob(KEY, ACC, HASH));
+    const res = await postResult({ ...fx("deep-analysis-job").result_request.body, job_id: jobId });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await json(res), { ok: true, job_id: jobId, delivered: false, via: "cancelled" });
+    assert.equal(sends.length, 0);
+    const j = (await store.getDeepJob(jobId))!;
+    assert.equal(j.status, "cancelled");
+    assert.ok(j.answerChars > 0, "số đếm vẫn được ghi");
+  });
+
   it("ok:false ⇒ một câu xin lỗi (không im lặng)", async () => {
     const res = await postResult(fx("deep-analysis-job").result_failed_request.body);
     assert.equal(res.status, 200);
@@ -133,5 +159,48 @@ describe("POST /wp/deep-analysis/result (BC-10)", () => {
     assert.equal((await json(res)).code, "owner_changed");
     assert.equal((await postResult({ account_id: ACC, job_id: "x", ok: true })).status, 400);
     assert.equal(sends.length, 0);
+  });
+});
+
+// [2026-10-12 11:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.105 S105-B7 — a background job started from Cell Chat is delivered to Cell Chat, never to Zalo
+describe("S105-B7 - việc nền giao từ Cell Chat trả về Cell Chat", () => {
+  it("request_deep_analysis từ lượt Cell Chat ghi sổ via '<cửa>:cc'; kết quả vào thread 1-1 (origin cell_chat), KHÔNG gửi Zalo, một lần theo job_id", async () => {
+    const store = await import("../../agent/deep-job-store.js");
+    const history = await import("../../conversation/history-store.js");
+    const out = String(await call(tool.createRequestDeepAnalysisTool({ axis: axis({ traceId: "trace-cc-1", via: "cell_chat" }) }), { vertical: "astro", question: "Phân tích lá số tử vi của tôi tháng này" }));
+    const jobId = out.match(/da_[a-f0-9]{24}/)![0];
+    const queued = (await store.getDeepJob(jobId))!;
+    assert.match(queued.via, /:cc$/);
+    const before = (await history.getRecentMessages(ACC, OWNER_UID, 50)).length;
+    const body = { ...fx("deep-analysis-job").result_request.body, job_id: jobId };
+    const res = await postResult(body);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await json(res), { ok: true, job_id: jobId, delivered: false, via: "cell_chat" });
+    assert.equal(sends.length, 0, "không gửi Zalo");
+    const rows = await history.getRecentMessages(ACC, OWNER_UID, 50);
+    assert.equal(rows.length, before + 1);
+    assert.equal(rows.at(-1)!.origin, "cell_chat");
+    assert.match(rows.at(-1)!.content, /giảm 12%/);
+    const again = await json(await postResult(body));
+    assert.equal(again.duplicate, true);
+    assert.equal((await history.getRecentMessages(ACC, OWNER_UID, 50)).length, before + 1, "không ghi lại");
+  });
+
+  it("request_harness từ lượt Cell Chat ⇒ việc deliver 'web'; kết quả vào thread, không gửi Zalo; việc từ Zalo giữ 'zalo'", async () => {
+    const jobs = await import("../../harness/harness-job-store.js");
+    const deliver = await import("../../harness/harness-deliver.js");
+    const history = await import("../../conversation/history-store.js");
+    const web = await jobs.createHarnessJob({ tenantId: KEY, accountId: ACC, userHash: HASH, role: "owner", kind: "table@1", mode: "live", ladder: "3", deliver: "web", origin: "chat", originRef: "t-cc" });
+    assert.equal((await jobs.getHarnessJob(web.jobId))!.deliver, "web");
+    await jobs.finishHarnessJob(web.jobId, { status: "done", result: { summary: "Doanh số tuần này giảm 8%", result: { title: "T", columns: ["a"], rows: [["1"]] } } });
+    const before = (await history.getRecentMessages(ACC, OWNER_UID, 50)).length;
+    await deliver.deliverHarnessResult(web.jobId);
+    await deliver.deliverHarnessResult(web.jobId); // a re-run never writes twice
+    assert.equal(sends.length, 0, "không gửi Zalo");
+    const rows = await history.getRecentMessages(ACC, OWNER_UID, 50);
+    assert.equal(rows.length, before + 1);
+    assert.equal(rows.at(-1)!.origin, "cell_chat");
+    const zalo = await jobs.createHarnessJob({ tenantId: KEY, accountId: ACC, userHash: HASH, role: "owner", kind: "table@1", mode: "live", ladder: "3", deliver: "zalo", origin: "chat", originRef: "t-z" });
+    assert.equal((await jobs.getHarnessJob(zalo.jobId))!.deliver, "zalo");
   });
 });

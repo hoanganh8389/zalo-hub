@@ -1,0 +1,33 @@
+{
+  "contract": "harness-job@1.0.0",
+  "name": "job.result.analysis",
+  "notes": "Tin cuối của phiên = JSON thuần đúng doc 20 §3.2 với kind analysis@1 (§3.3). evidence_idx trỏ vào evidence[]. Kiểm bằng src/harness/harness-result.ts.",
+  "response": {
+    "status": "done",
+    "kind": "analysis@1",
+    "result": {
+      "summary": "Doanh số tuần này giảm 18 % so với tuần trước, chủ yếu ở nhóm ống thép (−41 %). Hai nguyên nhân có bằng chứng: hết hàng 3 mã bán chạy và 2 khách sỉ chưa đặt lại.",
+      "causes": [
+        { "cause": "Hết hàng 3 mã bán chạy từ thứ 3", "confidence": 0.8, "evidence_idx": [0, 1] },
+        { "cause": "2 khách sỉ lớn chưa quay lại", "confidence": 0.7, "evidence_idx": [2] },
+        { "cause": "Giá đối thủ giảm", "confidence": 0.4, "evidence_idx": [] }
+      ],
+      "recommendations": [ { "action": "Báo kho nhập 3 mã", "proposal_idx": 0 }, { "action": "Giao nhân viên gọi 2 khách sỉ", "proposal_idx": 1 } ]
+    },
+    "evidence": [
+      { "uri": "bizcity://pack/sales", "quote": "Ống thép: 9.000.000 / 15.300.000", "tool": "sales.summary", "at": "2026-10-11T09:01:00Z" },
+      { "uri": "bizcity://product/OT-20", "quote": "stock 0, weekly_sales 11", "tool": "inventory.check", "at": "2026-10-11T09:01:20Z" },
+      { "uri": "bizcity://customer/c-01/context", "quote": "last_order_at 2026-09-22, orders_90d 4", "tool": "crm.customer.lookup", "at": "2026-10-11T09:01:40Z" }
+    ],
+    "proposal": [
+      { "kind": "tool_call", "ref": "staff.notify", "args": { "message": "Kho nhập OT-16, OT-20, OT-25" }, "why": "hết hàng 3 mã" },
+      { "kind": "tool_call", "ref": "staff.assign", "args": { "contact_ids": ["c-01", "c-02"] }, "why": "khách sỉ im" }
+    ],
+    "candidate_skill": {
+      "name": "doc-sut-giam-doanh-so",
+      "description": "Đọc sụt giảm doanh số theo nhóm hàng, kiểm tồn kho và khách sỉ trước khi kết luận.",
+      "body_md": "## Khi nào dùng\nChủ hỏi vì sao doanh số giảm.\n\n## Các bước\n1. sales.summary kỳ này và kỳ trước, tách theo nhóm hàng.\n2. Nhóm giảm > 20 %: inventory.check cho 5 mã bán chạy nhất.\n3. commerce.list_orders 30 ngày, tìm khách sỉ chưa đặt lại.\n4. Chỉ kết luận nguyên nhân có bằng chứng."
+    },
+    "usage": { "steps": 9, "tool_calls": 14, "web_fetch": 3 }
+  }
+}

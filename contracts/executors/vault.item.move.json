@@ -1,0 +1,49 @@
+{
+  "contract": "executor-registry@1",
+  "id": "vault.item.move",
+  "connector": "site",
+  "label": "Kho tri thức: xếp / lưu một tài liệu đã ghi sổ vào thư mục",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "thư mục là thông tin của dòng sổ đã có (meta.folder) - không tạo dòng mới"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "vault.move"
+  },
+  "cell_tools": [],
+  "site_tools": [
+    "vault_move"
+  ],
+  "status": "coded",
+  "scope": "site",
+  "note": "PHASE-0.140 HOTFIX-VAULT-ROUTE (Zalo 27/10 00:38 'lưu TL-7251 vào kho sản phẩm' ⇒ ứng viên không có vault_move ⇒ 'công cụ không khả dụng'): chưa executor nào khai vault_* nên không bao giờ đủ điểm. folder = tên hoặc số, site tự đổi.",
+  "intents": {
+    "examples": [
+      "lưu TL-7251 vào kho sản phẩm",
+      "xếp tài liệu này vào thư mục pháp lý",
+      "cất file này vào kho tri thức chăm sóc khách hàng",
+      "chuyển TL-47 sang thư mục sản phẩm",
+      "đưa hợp đồng này vào kho pháp lý"
+    ],
+    "keywords": [
+      "vào kho",
+      "vào thư mục",
+      "sang thư mục",
+      "xếp vào",
+      "cất vào",
+      "lưu vào kho"
+    ]
+  }
+}

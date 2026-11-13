@@ -1,7 +1,7 @@
 # zalo-hub cell — hướng dẫn vận hành (phần công khai)
 
 > Lệnh, đường dẫn, IP, bí mật của VPS Hub chỉ ở `.github/instructions/zalo-hub-vps-deployment.local.instructions.md` (private). File này mô tả **cách cell hoạt động** và các nút vận hành có trong mã — không chứa secret.
-> Hợp đồng: `zalo-hub-bridge/1.0` ([`01`](../../../docs/PHASE-0.80-LIBE-BRIDGE/01-ARCHITECTURE-AND-CONTRACTS.md)). Track A: [`10`](../../../docs/PHASE-0.80-LIBE-BRIDGE/10-LANE-A-LIBE-RUNTIME.md). Track D: [`15`](../../../docs/PHASE-0.80-LIBE-BRIDGE/15-LANE-D-SW2-MYSQL-DATA-PLANE.md).
+> Hợp đồng: `zalo-hub-bridge/1.0` ([`01`](../../core/channel-gateway/docs/PHASE-0.80-LIBE-BRIDGE/01-ARCHITECTURE-AND-CONTRACTS.md)). Track A: [`10`](../../core/channel-gateway/docs/PHASE-0.80-LIBE-BRIDGE/10-LANE-A-LIBE-RUNTIME.md). Track D: [`15`](../../core/channel-gateway/docs/PHASE-0.80-LIBE-BRIDGE/15-LANE-D-SW2-MYSQL-DATA-PLANE.md).
 
 ## 1. Hai chế độ chạy
 | Chế độ | Điều kiện | Hành vi |
@@ -37,7 +37,7 @@ Middleware: Bearer cell secret (timing-safe) → header tenant `X-BizCity-Key-Id
 | `thread_state` | `/wp/outbound` (pause), `/wp/brain/threads/*` |
 | `usage` | `zalo/message-turn-processor.ts` sau khi chốt lượt |
 | `supersede_notify` | `zalo/account-manager.ts` khi một uid Zalo đăng nhập ở account khác |
-| `memory_upsert` | `/wp/brain/memories` (xoá) — ghi từ tool chờ D-L10 |
+| ~~`memory_upsert`~~ | đã bỏ (PHASE-0.94 G-10): ghi nhớ dài hạn đi MCP `memory.save/recall/forget`; `/wp/brain/memories` chỉ còn xoá, không phát event |
 | `tenant_deleted` | `DELETE /wp/tenants/:id` |
 
 ## 4. Cổng chặn bot (tin vẫn ghi history + forward)
@@ -58,4 +58,4 @@ Middleware: Bearer cell secret (timing-safe) → header tenant `X-BizCity-Key-Id
 ## 7. Kiểm thử
 `corepack pnpm test` (SQLite). MySQL: đặt `ZALOHUB_MYSQL_TEST_URL=mysql://user:pass@host:3306/zalohub_test` rồi chạy `src/db/*.test.ts`. Hợp đồng: `contracts/fixtures/*.json` + `corepack pnpm contracts:check`; mock: `corepack pnpm mock:hub|mock:cell|mock:wp`.
 
-**Nhắc:** unit/mutation là điều kiện cần; gate G-1a/G-2a chỉ đóng bằng runtime thật (QR, tin thật, outbox với mock-hub 502, MySQL thật) — xem [`40`](../../../docs/PHASE-0.80-LIBE-BRIDGE/40-TEST-EVIDENCE-AND-GATES.md).
+**Nhắc:** unit/mutation là điều kiện cần; gate G-1a/G-2a chỉ đóng bằng runtime thật (QR, tin thật, outbox với mock-hub 502, MySQL thật) — xem [`40`](../../core/channel-gateway/docs/PHASE-0.80-LIBE-BRIDGE/40-TEST-EVIDENCE-AND-GATES.md).

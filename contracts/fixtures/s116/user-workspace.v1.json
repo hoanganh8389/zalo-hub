@@ -1,0 +1,55 @@
+{
+  "contract": "user-workspace@1.0.0",
+  "notes": "PHASE-0.116 S116-I4 — goi workspace cua MOT user (site dung, Hub chuyen va dien tenant_ref, cell giu). Khong co wp_user_id tho, SDT, email, token. Executor KHONG nam trong goi: cell tinh tu goi + registry. Moi connector co >= 1 ket noi thi co DUNG MOT ket noi mac dinh. Fixture dung chung cho cell, Hub, site.",
+  "valid": {
+    "contract": "user-workspace@1.0.0",
+    "user_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+    "rev": 31,
+    "profile": {
+      "display": "Anh Chu",
+      "placeholder": false,
+      "role": "shop_owner",
+      "contacts": { "zalo_uids": ["z-owner-1"], "telegram_ids": [] },
+      "timezone": "Asia/Ho_Chi_Minh",
+      "locale": "vi"
+    },
+    "plan": { "tier": "pro", "max_risk": "R3", "limits": { "assistants": 5, "connections": 10, "composio_calls_day": 3000 } },
+    "modules": ["notebook", "scenarios", "skills", "connect_composio", "self_wp"],
+    "modes": ["channel", "orders", "content"],
+    "assistants": [
+      { "kind": "zalo_personal", "account_id": "100015", "own": true, "level": "R3", "status": "active" },
+      { "kind": "zalo_bot", "account_id": "bot_demo1", "own": true, "level": "R3", "status": "active" },
+      { "kind": "telegram", "account_id": "tg_demo1", "own": true, "level": "R3", "status": "planned" }
+    ],
+    "connections": [
+      { "connector": "gmail", "ref": "composio:ca_A", "own": true, "level": "R3", "default": true, "label": "Gmail chinh", "status": "active" },
+      { "connector": "gmail", "ref": "composio:ca_B", "own": true, "level": "R3", "default": false, "label": "Gmail shop", "status": "active" },
+      { "connector": "fb_composio", "ref": "page:309638961896174", "own": false, "level": "R1", "default": true, "label": "BizCoach", "status": "active" }
+    ],
+    "workspace": {
+      "notebooks": [
+        { "id": "nb_personal_1", "scope": "personal" },
+        { "id": "ws_zalo_100015", "scope": "number" },
+        { "id": "nb_shop_kb", "scope": "business_kb" }
+      ],
+      "skills": [{ "slug": "bao-gia-nhanh", "visibility": "private" }],
+      "workflows": [
+        { "slug": "u_8f2c1a/nhac-khach-cu", "visibility": "private" },
+        { "slug": "cham-khach-sau-mua", "visibility": "site" }
+      ],
+      "settings": { "report_hour": 20, "report_on": true, "quiet_hours": "22-07", "default_guru": 12 }
+    },
+    "off": ["fb.post.create"]
+  },
+  "invalid": [
+    { "why": "wp_user_id tho", "patch": { "wp_user_id": 7 }, "code": "personal_key" },
+    { "why": "email tho trong profile", "patch": { "profile.contacts.email": "a@b.vn" }, "code": "personal_key" },
+    { "why": "token trong ket noi", "patch": { "connections.0.access_token": "x" }, "code": "personal_key" },
+    { "why": "user_ref khong phai 64 hex", "patch": { "user_ref": "abc" }, "code": "invalid" },
+    { "why": "hai ket noi cung mac dinh", "patch": { "connections.1.default": true }, "code": "invalid" },
+    { "why": "khong co mac dinh", "patch": { "connections.0.default": false }, "code": "invalid" },
+    { "why": "bac vuot tran goi", "patch": { "plan.max_risk": "R1" }, "code": "invalid" },
+    { "why": "ket noi trung", "patch": { "connections.1.ref": "composio:ca_A" }, "code": "invalid" },
+    { "why": "executor nam trong goi (khoa la)", "patch": { "executors": ["fb.messenger.send"] }, "code": "invalid" }
+  ]
+}

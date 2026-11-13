@@ -1,0 +1,62 @@
+{
+  "contract": "channel-inbound@1.3.0",
+  "name": "channel-inbound.job-get",
+  "notes": [
+    "PHASE-0.95 S95-W7 (2026-10-09, doc 80 §3.1 \"Làm mới\"). Read-only `job_get` on the INTERNAL channel `scheduler`: the site asks the cell for the truth of ONE calendar row it handed over with `job_upsert` (a workflow anchor or a reminder). Same pipe as job_upsert (site -> Hub `POST zalo-hub/channel/inbound` -> cell `POST /wp/channel/inbound`); the Hub relays every kind of the scheduler channel unchanged.",
+    "Fences = job_upsert: shape 400 → tenant 403 → declared 403 → `scheduler` + contact = channel 400 → x-bizcity-client-instance 403. Lookup by (tenant of the calling key, job.site_event_id): a site only ever reads rows it handed over. No idem: nothing is written.",
+    "`found: false` = the cell holds no job for that row (never sent, or the row belongs to another tenant). `job.schedule` = the mirror label (\"cron 0 8 * * *\" / \"once\" / \"every 30m\"); times are ISO UTC, \"\" when none."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.3.0",
+    "kind": "job_get",
+    "trace_id": "schg.1.5120",
+    "thread_key": "sch:5120",
+    "tenant": {
+      "key_id": 7
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
+    },
+    "job": {
+      "site_event_id": 5120
+    }
+  },
+  "forbidden_in_request": [
+    "role",
+    "tenant_id",
+    "person_id",
+    "user_hash",
+    "wp_user_id",
+    "principal"
+  ],
+  "expect": {
+    "found": {
+      "ok": true,
+      "kind": "job_get",
+      "found": true,
+      "job": {
+        "job_id": "<string>",
+        "enabled": "<bool>",
+        "schedule": "cron 0 8 * * *",
+        "next_run_at": "<iso|''>",
+        "last_run_at": "<iso|''>",
+        "last_status": "<string>",
+        "run_count": "<int>",
+        "rev": "<int>",
+        "workflow_id": "<int, workflow anchors only>",
+        "publish_scenario": "<slug, when set>"
+      }
+    },
+    "not_found": {
+      "ok": true,
+      "kind": "job_get",
+      "found": false
+    }
+  }
+}

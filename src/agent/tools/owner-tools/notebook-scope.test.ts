@@ -85,9 +85,56 @@ describe("notebook_search · scope mine | shop (BC-16)", () => {
     assert.ok(!JSON.stringify(r).includes("80.000"));
   });
 
+  it("R-MCP-OAUTH-ID §0b.5: website list tool OK mà không cấp knowledge.search ⇒ không có scope mine, gọi mine không đọc gói; list hỏng ⇒ mine vẫn đọc gói", async () => {
+    const other = { name: "sales.summary", title: "", description: "", inputSchema: {}, readOnly: true, destructive: false, bizcity: { mode: "sales", scopes: [], confirm: "never" as const, llmAlias: "", fallbackPack: null, deprecatedAliasOf: null } };
+    const denied = axis({ siteTools: [other], siteToolsListing: { state: "ok" } });
+    assert.deepEqual(search.notebookScopes({ axis: denied, guruNotebooks: true, tenantId: KEY }), ["shop"]);
+    assert.deepEqual(search.notebookScopes({ axis: denied, guruNotebooks: false, tenantId: KEY }), []);
+    const t = search.createNotebookSearchTool({ axis: denied, account, guruNotebookIds: [] });
+    const r = await run(t, { query: "giá nhập" });
+    assert.ok(failure.laKetQuaLoi(r));
+    assert.ok(!JSON.stringify(r).includes("80.000"));
+    assert.deepEqual(denied.packsRead, []);
+    const failed = axis({ siteTools: [], siteToolsListing: { state: "failed", code: "site_timeout" } });
+    assert.deepEqual(search.notebookScopes({ axis: failed, guruNotebooks: false, tenantId: KEY }), ["mine"]);
+    assert.match(String(await run(search.createNotebookSearchTool({ axis: failed, account, guruNotebookIds: [] }), { query: "giá nhập" })), /80\.000đ/);
+  });
+
   it("chủ, Guru không có notebook ⇒ chỉ mine (hành vi đợt 1 giữ nguyên)", async () => {
     const t = search.createNotebookSearchTool({ axis: axis(), account, guruNotebookIds: [] });
     assert.deepEqual(schemaScopes(t), ["mine"]);
     assert.match(String(await run(t, { query: "giá nhập" })), /80\.000đ/);
+  });
+});
+
+describe("notebook_search · hỏi theo NGÀY (lỗi thật 2026-10-01)", () => {
+  it("dayKeyOf: tham số day, rồi suy từ câu hỏi (hôm nay/hôm qua/hôm kia/dd/mm); câu không theo ngày ⇒ null", () => {
+    const now = new Date("2026-10-01T15:00:00Z"); // 22:00 giờ VN
+    const tz = "Asia/Ho_Chi_Minh";
+    assert.equal(search.dayKeyOf("today", "x", now, tz), "20261001");
+    assert.equal(search.dayKeyOf("yesterday", "x", now, tz), "20260930");
+    assert.equal(search.dayKeyOf("2026-09-28", "x", now, tz), "20260928");
+    assert.equal(search.dayKeyOf(undefined, "tra cứu ghi chú ngày hôm nay có gì", now, tz), "20261001");
+    assert.equal(search.dayKeyOf(undefined, "hom qua toi luu gi", now, tz), "20260930");
+    assert.equal(search.dayKeyOf(undefined, "ghi chú ngày 28/9", now, tz), "20260928");
+    assert.equal(search.dayKeyOf(undefined, "tìm toàn bộ trong sổ ghi chú có gì", now, tz), null);
+    assert.equal(search.dayKeyOf(undefined, "giá 120/hộp", now, tz), null, "120/hộp không phải ngày");
+    assert.equal(search.dayKeyOf(undefined, "31/02", now, tz), null, "ngày không tồn tại");
+    assert.equal(search.dayKeyOf(undefined, "giao 20 hộp hôm nay", new Date("2026-09-30T18:30:00Z"), tz), "20261001", "giờ VN đã sang ngày mới");
+  });
+
+  it("hỏi 'hôm nay có ghi chú gì' ⇒ trả mọi đoạn của sổ ngày đó dù không khớp từ khoá; sổ ngày khác ⇒ nói thật là chưa có", async () => {
+    await store.replacePack(KEY, ACC, {
+      kind: "notebook_meta", userHash: HASH, version: "v-m", asOf: "2026-10-01T14:58:00Z",
+      items: [{ notebook_id: 88, title: "Zalo Shop 01/10", day_key: "20261001", workspace_id: "w", source_count: 1, updated_at: "" }],
+    });
+    const ax = axis();
+    const r = await search.searchOwnerNotebookDay(ax, "20261001", "tra cứu ghi chú ngày hôm nay có gì");
+    assert.ok(r.ok);
+    assert.equal(r.hits.length, 1, "đoạn duy nhất của sổ 01/10 dù không có chữ 'hôm nay'");
+    assert.match(r.hits[0]!.text, /80\.000đ/);
+    assert.deepEqual(ax.packsRead.map((p) => p.kind).sort(), ["notebook_meta", "owner_knowledge"]);
+    const t = search.createNotebookSearchTool({ axis: axis(), account, guruNotebookIds: [] });
+    assert.match(String(await run(t, { query: "ghi chú", day: "2026-09-29" })), /Sổ ghi chú ngày 29\/09\/2026 chưa có ghi chú nào/);
   });
 });

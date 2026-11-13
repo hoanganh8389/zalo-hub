@@ -38,6 +38,7 @@ type OutboundBody = {
   mentions?: unknown;
   quote?: unknown;
   idempotency_key?: string;
+  purpose?: string; // [2026-10-27 11:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-U6 — "owner_files" ⇒ no manual-reply pause
 };
 
 type Attachment = { url: string; name: string };
@@ -190,7 +191,9 @@ export const outboundRoutes = new Hono<WpEnv>()
       // `paused_until` chỉ báo về WP khi thread THẬT SỰ được pause (thread chưa
       // từng ghi nhận ⇒ không có dòng để pause ⇒ null, không hứa suông).
       let pausedUntil: string | null = null;
-      if (acc.pauseOnManualReply && phut > 0) {
+      // [2026-10-27 11:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-U6 — `purpose: owner_files` = the person sent THEIR OWN files to their own chat from the web Find
+      // panel (site decides the recipient): nobody "took over" the thread ⇒ the bot is not paused there
+      if (acc.pauseOnManualReply && phut > 0 && body.purpose !== "owner_files") {
         const until = new Date(Date.now() + phut * 60_000).toISOString();
         const ok = await setThreadPausedUntil(acc.id, recipient, until);
         if (ok) {

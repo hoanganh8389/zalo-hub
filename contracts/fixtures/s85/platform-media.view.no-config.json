@@ -1,0 +1,56 @@
+{
+  "contract": "bizcity-platform-media-view/1.0",
+  "name": "platform-media.view.no-config",
+  "notes": "C85-8 bien the `GET /api/platform-media` khi CHUA cau hinh gi ca 5 muc (cell moi/tenant moi) - moi field la chuoi rong, apiKeyMasked/tokenMasked = \"chua cau hinh\" (maskSecret), has*=false, configured=false. Dung de UI/selfcheck phan biet badge vang \"Chua cau hinh\" dung voi trang thai da cau hinh o platform-media.view.json.",
+  "request": {
+    "method": "GET",
+    "path": "/api/platform-media",
+    "headers": { "cookie": "<dashboard session cookie>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "tts": {
+        "provider": "",
+        "baseUrl": "",
+        "model": "",
+        "voice": "",
+        "format": "",
+        "apiKeyMasked": "chưa cấu hình",
+        "hasApiKey": false,
+        "configured": false
+      },
+      "stt": {
+        "baseUrl": "",
+        "model": "",
+        "apiKeyMasked": "chưa cấu hình",
+        "hasApiKey": false,
+        "configured": false
+      },
+      "music": {
+        "provider": "",
+        "model": "",
+        "voice": "",
+        "format": "",
+        "apiKeyMasked": "chưa cấu hình",
+        "hasApiKey": false,
+        "configured": false
+      },
+      "video": {
+        "model": "",
+        "apiKeyMasked": "chưa cấu hình",
+        "hasApiKey": false,
+        "configured": false
+      },
+      "apify": {
+        "tokenMasked": "chưa cấu hình",
+        "hasToken": false,
+        "actorFacebook": "",
+        "actorTiktok": "",
+        "actorYoutube": "",
+        "actorShopee": "",
+        "configured": false
+      }
+    }
+  }
+}

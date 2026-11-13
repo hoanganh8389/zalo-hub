@@ -1,31 +1,86 @@
 {
   "contract": "bizcity-provider-plane/1.0",
   "name": "platform-config.put",
-  "notes": "C-2 push. Ops console (mu-plugin bizcity-openrouter) -> cell `PUT /wp/platform/config` (Bearer cell secret, NO tenant header - cell-wide). `version` only moves forward: version <= held => 200 applied:false reason:stale (see `response_stale`). `reasoning` in off|low|medium|high. `max_tokens` null = no purpose cap. `tenant_default_persona` is C-9 (optional); null => the cell uses `runtime_settings.tenant_default_persona`. Model order on the cell (chooseModel): agent model (if allowed by C-1) -> purposes[p].primary (if allowed) -> first allowed fallback -> cell Providers model (if allowed) -> error model_not_allowed (silent + trace).",
+  "notes": "C-2 push. Ops console (mu-plugin bizcity-openrouter) -> cell `PUT /wp/platform/config` (Bearer cell secret, NO tenant header - cell-wide). `version` only moves forward: version <= held => 200 applied:false reason:stale (see `response_stale`). `reasoning` in off|low|medium|high. `max_tokens` null = no purpose cap. `tenant_default_persona` is C-9 (optional); null => the cell uses `runtime_settings.tenant_default_persona`. Model order on the cell (chooseModel): agent model (if allowed by C-1) -> purposes[p].primary (if allowed) -> first allowed fallback -> cell Providers model (if allowed) -> error model_not_allowed (silent + trace). [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101 S101-H5: + purpose harness_job (nghiên cứu sâu, runner native D101-17); cell cũ bỏ qua khoá lạ, cell mới rơi về bot_zalo khi Hub chưa đẩy.",
   "request": {
     "method": "PUT",
     "path": "/wp/platform/config",
-    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "Content-Type": "application/json"
+    },
     "body": {
       "contract": "bizcity-provider-plane/1.0",
       "version": 17,
       "updated_at": "2026-09-27T12:00:00Z",
       "purposes": {
-        "chat": { "primary": "openai/gpt-5.6-luna", "fallback": ["deepseek/deepseek-chat"], "no_fallback": false, "reasoning": "medium", "max_tokens": null },
-        "bot_zalo": { "primary": "openai/gpt-4o-mini", "fallback": ["deepseek/deepseek-chat"], "no_fallback": false, "reasoning": "low", "max_tokens": 1500 },
-        "summary": { "primary": "openai/gpt-4o-mini", "fallback": [], "no_fallback": true, "reasoning": "off", "max_tokens": 1024 },
-        "vision": { "primary": "google/gemini-2.0-flash-001", "fallback": ["anthropic/claude-3.5-sonnet"], "no_fallback": false, "reasoning": "off", "max_tokens": null }
+        "chat": {
+          "primary": "openai/gpt-5.6-luna",
+          "fallback": [
+            "deepseek/deepseek-chat"
+          ],
+          "no_fallback": false,
+          "reasoning": "medium",
+          "max_tokens": null
+        },
+        "bot_zalo": {
+          "primary": "openai/gpt-4o-mini",
+          "fallback": [
+            "deepseek/deepseek-chat"
+          ],
+          "no_fallback": false,
+          "reasoning": "low",
+          "max_tokens": 1500
+        },
+        "summary": {
+          "primary": "openai/gpt-4o-mini",
+          "fallback": [],
+          "no_fallback": true,
+          "reasoning": "off",
+          "max_tokens": 1024
+        },
+        "vision": {
+          "primary": "google/gemini-2.0-flash-001",
+          "fallback": [
+            "anthropic/claude-3.5-sonnet"
+          ],
+          "no_fallback": false,
+          "reasoning": "off",
+          "max_tokens": null
+        },
+        "harness_job": {
+          "primary": "openai/gpt-5.6-luna",
+          "fallback": [
+            "anthropic/claude-sonnet-4.5"
+          ],
+          "no_fallback": false,
+          "reasoning": "medium",
+          "max_tokens": null
+        }
       },
-      "provider_prefs": { "openrouter": { "sort": "latency" } },
+      "provider_prefs": {
+        "openrouter": {
+          "sort": "latency"
+        }
+      },
       "tenant_default_persona": null
     }
   },
   "response": {
     "status": 200,
-    "body": { "ok": true, "applied": true, "version": 17 }
+    "body": {
+      "ok": true,
+      "applied": true,
+      "version": 17
+    }
   },
   "response_stale": {
     "status": 200,
-    "body": { "ok": true, "applied": false, "reason": "stale", "version": 17 }
+    "body": {
+      "ok": true,
+      "applied": false,
+      "reason": "stale",
+      "version": 17
+    }
   }
 }

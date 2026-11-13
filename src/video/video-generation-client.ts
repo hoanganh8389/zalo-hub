@@ -39,7 +39,7 @@ export type GeneratedVideo = {
   ext: string;
 };
 
-const OPENROUTER_VIDEOS_ENDPOINT = "https://openrouter.ai/api/v1/videos";
+export const OPENROUTER_VIDEOS_ENDPOINT ="https://openrouter.ai/api/v1/videos";
 /** Theo đúng ví dụ chính thức (`time.sleep(5)` trong code mẫu Python) */
 const POLL_INTERVAL_MS = 5000;
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled", "expired"]);
@@ -48,8 +48,18 @@ export function isVideoConfigured(cfg: Pick<VideoConfig, "model" | "apiKey">): b
   return Boolean(cfg.model && cfg.apiKey);
 }
 
+// [2026-10-13 06:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B55 — thân yêu cầu dùng chung với cổng video của cell (submit rồi trả task_id, Hub tự poll)
+export function buildVideoRequestBody(params: VideoGenerateParams, cfg: Pick<VideoConfig, "model">): Record<string, unknown> {
+  const body: Record<string, unknown> = { model: cfg.model, prompt: params.prompt };
+  if (params.duration !== undefined) body.duration = params.duration;
+  if (params.resolution) body.resolution = params.resolution;
+  if (params.aspectRatio) body.aspect_ratio = params.aspectRatio;
+  if (params.generateAudio !== undefined) body.generate_audio = params.generateAudio;
+  return body;
+}
+
 /** Đọc câu lỗi - cùng hình dạng `{"error":{"code":...,"message":...}}` đã xác nhận với Lyria (cùng nhà OpenRouter) */
-async function readErrorMessage(response: Response): Promise<string> {
+export async function readErrorMessage(response: Response): Promise<string> {
   const raw = await response.text().catch(() => "");
   try {
     const parsed = JSON.parse(raw) as { error?: unknown };
@@ -85,11 +95,7 @@ export async function generateVideo(
   const headers = { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` };
   const timeoutMs = getTuning("VIDEO_GEN_TIMEOUT_MS");
 
-  const body: Record<string, unknown> = { model: cfg.model, prompt: params.prompt };
-  if (params.duration !== undefined) body.duration = params.duration;
-  if (params.resolution) body.resolution = params.resolution;
-  if (params.aspectRatio) body.aspect_ratio = params.aspectRatio;
-  if (params.generateAudio !== undefined) body.generate_audio = params.generateAudio;
+  const body = buildVideoRequestBody(params, cfg);
 
   try {
     const createRes = await fetchImpl(OPENROUTER_VIDEOS_ENDPOINT, {

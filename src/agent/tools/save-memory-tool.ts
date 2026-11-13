@@ -6,7 +6,15 @@ import {
   type KetQuaSuaFact,
   type PhamViSuaFact,
 } from "../../conversation/memory-edit-store.js";
-import { saveMemoryFact } from "../../conversation/memory-store.js";
+import { markMemoryFactPendingPush, saveMemoryFact } from "../../conversation/memory-store.js";
+// [2026-10-08 02:40 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-8 — ghi nhớ về client qua MCP memory.save
+import { callSiteTool, listSiteTools, turnSiteScopeOf, type SiteToolScope } from "../../brain-core/mcp/site-tools.js";
+import { isAgentRole } from "../turn-role.js";
+import { bizcityOwnerSiteScope } from "../../conversation/memory-push.js";
+import { bizcityForgetRecallCache, MEMORY_FORGET_TOOL } from "../../conversation/memory-recall.js";
+import type { AccountConfig } from "../../config/account-store.js";
+import { interpretMcpResult } from "./mcp-result.js";
+import { recordMcpCall, type ToolAxisScope, type TurnAxis } from "../turn-axis.js";
 import { coDauHieuMaOtp } from "../../shared/secret-pattern-guard.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
@@ -66,7 +74,68 @@ function cauTraKhiHong(ketQua: Extract<KetQuaSuaFact, { ok: false }>) {
   );
 }
 
-export function createSaveMemoryTool({ account, message }: ToolContext) {
+/**
+ * [2026-10-08 02:40 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-8 (doc 20 D94-35, 0.91 M-5) — R-M595-5: điều cần nhớ lâu dài là ghi VỀ CLIENT.
+ * Site có MCP `memory.save` (0.91 M-4) ⇒ gọi nó với contact của lượt; cell không giữ nguyên văn (chỉ L4 dấu vết). Site chưa có
+ * / gọi lỗi ⇒ ghi ở cell với `pending_push = 1` để đẩy sau - hành vi với người dùng không đổi ("ghi nhớ giúp tôi" vẫn được).
+ */
+export const BIZCITY_MEMORY_SAVE_TOOL = "memory.save";
+
+// [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1 — chỉ điều người dùng CHỦ ĐỘNG bảo nhớ (`nguon: nguoi_dung_yeu_cau`) và lần ĐÍNH CHÍNH (`replaces` = điều cũ) mới về website;
+// điều model tự nhận ra chỉ ở cell (không pending_push) để website không đầy fact rác.
+/** [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H1 — người mà điều nhớ nói về (site memory.* contact): Zalo = (số, UID); web (TwinChat, /gpt/) = để trống ⇒ site lấy chính người gọi */
+export type BizcityMemoryContact = { platform: "zalo"; channel_ref: string; platform_uid: string } | null;
+
+/**
+ * [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H3 — scope gọi memory.* của lượt: chủ/nhân sự ⇒ principal của lượt (tool có trong danh sách của họ); khách trên Zalo ⇒ principal hệ thống
+ * của số (owner agent, như memory-push / memory-recall) với contact = người nhắn — ghi nhớ về khách là của cửa hàng, site kiểm người đó
+ * thuộc SỐ này. Lượt web không có quyền ⇒ không gọi (không rơi về owner: người gọi web không phải người của số).
+ */
+async function bizcityMemoryScopeOf(axis: ToolAxisScope | undefined, isolated: boolean, account: Pick<AccountConfig, "id" | "tenantId" | "ownerAgent"> | undefined, tool: string): Promise<SiteToolScope | null> {
+  if (isolated) return null;
+  const turn = turnSiteScopeOf(axis as TurnAxis | undefined, isolated);
+  if (axis && isAgentRole(axis.role) && turn && (axis.siteTools ?? []).some((d) => d.name === tool)) return turn;
+  const web = (axis as TurnAxis | undefined)?.surface === "twinchat" || (axis as TurnAxis | undefined)?.surface === "gpt";
+  if (web || !account) return null;
+  const own = bizcityOwnerSiteScope(account, `mem-${account.id}`);
+  if (!own) return null;
+  const list = await listSiteTools(own).catch(() => null);
+  return list?.tools.some((d) => d.name === tool) ? own : null;
+}
+
+export async function bizcitySaveMemoryViaSite(axis: ToolAxisScope | undefined, isolated: boolean, p: { content: string; about: "sender" | "thread"; replaces?: string; contact?: BizcityMemoryContact }, account?: Pick<AccountConfig, "id" | "tenantId" | "ownerAgent">): Promise<"saved" | "no_tool" | "failed"> {
+  // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H1 — điều về NHÓM không phải ghi nhớ của một người (site trả memory_scope_unsupported) ⇒ ở lại cell
+  if (p.about === "thread") return "no_tool";
+  const scope = await bizcityMemoryScopeOf(axis, isolated, account, BIZCITY_MEMORY_SAVE_TOOL);
+  if (!scope) return "no_tool";
+  const t0 = Date.now();
+  const r = await callSiteTool(scope, BIZCITY_MEMORY_SAVE_TOOL, { text: p.content, about: p.about, kind: p.replaces ? "correction" : "explicit", ...(p.contact ? { contact: p.contact } : {}), ...(p.replaces ? { replaces: p.replaces } : {}) }, { readOnly: false });
+  const ok = interpretMcpResult(r).kind === "ok";
+  if (axis) recordMcpCall(axis as TurnAxis, { tool: BIZCITY_MEMORY_SAVE_TOOL, ms: Date.now() - t0, ok, degraded: false });
+  if (ok && account) bizcityForgetRecallCache(account.id, { senderId: p.contact?.platform_uid, principalHash: scope.principalHash });
+  return ok ? "saved" : "failed";
+}
+
+/** [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H3 — bỏ một điều ở client (memory.forget theo đoạn chữ): {forgotten, text} · không gọi được ⇒ null · site từ chối ⇒ {error} */
+export async function bizcityForgetMemoryViaSite(axis: ToolAxisScope | undefined, isolated: boolean, account: Pick<AccountConfig, "id" | "tenantId" | "ownerAgent">, p: { text: string; contact: BizcityMemoryContact }): Promise<{ forgotten: boolean; text: string } | { error: string } | null> {
+  const scope = await bizcityMemoryScopeOf(axis, isolated, account, MEMORY_FORGET_TOOL);
+  if (!scope) return null;
+  const t0 = Date.now();
+  const r = await callSiteTool(scope, MEMORY_FORGET_TOOL, { text: p.text, ...(p.contact ? { contact: p.contact } : {}) }, { readOnly: false }).catch(() => null);
+  if (!r) return null;
+  const oc = interpretMcpResult(r);
+  if (axis) recordMcpCall(axis as TurnAxis, { tool: MEMORY_FORGET_TOOL, ms: Date.now() - t0, ok: oc.kind === "ok", degraded: false });
+  if (oc.kind === "tool_error") return { error: oc.message };
+  if (oc.kind !== "ok") return null;
+  const forgotten = oc.data.forgotten === true;
+  if (forgotten) bizcityForgetRecallCache(account.id, { senderId: p.contact?.platform_uid, principalHash: scope.principalHash });
+  return { forgotten, text: typeof oc.data.text === "string" ? oc.data.text : "" };
+}
+
+export function createSaveMemoryTool({ account, message, axis, isolated }: ToolContext) {
+  // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H1 — Zalo: người = (số này, UID người nhắn); web: site tự lấy người gọi
+  const contactOf = (subjectId: string): BizcityMemoryContact =>
+    axis?.surface === "twinchat" || axis?.surface === "gpt" ? null : { platform: "zalo", channel_ref: account.id, platform_uid: subjectId };
   return tool({
     description: MO_TA,
     inputSchema: z.object({
@@ -91,11 +160,18 @@ export function createSaveMemoryTool({ account, message }: ToolContext) {
         .describe(
           "Đoạn chữ ngắn khớp đúng điều đang nhớ cần sửa/xóa, lấy từ chính nội dung đó. Bắt buộc với 'sua' và 'xoa'.",
         ),
+      // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1
+      nguon: z
+        .enum(["nguoi_dung_yeu_cau", "tu_nhan_ra"])
+        .default("tu_nhan_ra")
+        .describe(
+          "'nguoi_dung_yeu_cau' = người dùng NÓI RÕ bảo nhớ ('nhớ giúp…', 'ghi nhớ là…', 'lần sau nhớ…') ⇒ lưu cả ở website; 'tu_nhan_ra' = bạn tự nhận ra điều đáng nhớ ⇒ chỉ nhớ trong trợ lý",
+        ),
       about: z
         .enum(["sender", "thread"])
         .describe("'sender' = về người vừa nhắn; 'thread' = về nhóm/cuộc trò chuyện này"),
     }),
-    execute: async ({ action, content, doan_chu, about }) => {
+    execute: async ({ action, content, doan_chu, about, nguon }) => {
       const subjectId = about === "sender" ? message.senderId : message.threadId;
       if (!subjectId) return ketQuaLoi("Không xác định được đối tượng để lưu");
 
@@ -113,13 +189,21 @@ export function createSaveMemoryTool({ account, message }: ToolContext) {
             "Nội dung này trông như mã OTP/xác thực - không được lưu vào trí nhớ lâu dài, kể cả khi người dùng yêu cầu. Nói cho người dùng biết lý do.",
           );
         }
+        // PHASE-0.94 S94-MEM-8: ghi về client trước (R-M595-5); không được thì giữ ở cell, chờ đẩy
+        // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1 — chỉ khi người dùng chủ động bảo nhớ; tự nhận ra ⇒ chỉ ở cell, không đẩy
+        const chuDong = nguon === "nguoi_dung_yeu_cau";
+        const viaSite = chuDong ? await bizcitySaveMemoryViaSite(axis, isolated === true, { content, about, contact: contactOf(subjectId) }, account).catch(() => "failed" as const) : "cell_only";
+        // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-8 — cell CHƯA có `memory.recall` để đọc lại từ site ⇒ vẫn giữ một bản ở cell
+        // (pending_push = 0 khi site đã nhận) để lượt sau còn thấy; bỏ bản này khi recall có (0.91 M-5 bước 5-2).
         const kq = await saveMemoryFact({
           accountId: account.id,
           subjectId,
           content,
           learnedInThreadId: message.threadId,
           learnedInGroup: message.isGroup,
+          pendingPush: chuDong && about === "sender" && viaSite !== "saved",
         });
+        if (viaSite === "saved") return `Đã ghi nhớ (lưu ở website của cửa hàng): ${content}`;
         // KHÔNG phải lỗi: điều cần nhớ vẫn đang nằm trong trí nhớ, đúng như model
         // muốn. Nhưng phải nói rõ là không ghi thêm bản nào, kẻo model tưởng hỏng
         // rồi gọi lại. Cùng ngữ nghĩa với "Entry already exists" của Hermes.
@@ -138,9 +222,18 @@ export function createSaveMemoryTool({ account, message }: ToolContext) {
         chiFactHocTrongNhom: message.isGroup && about === "sender",
       };
 
+      // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H3 — điều nhớ về người nay sống ở client: bỏ ở cell xong thì bỏ cả ở website; cell không có mà website có ⇒ bỏ ở website
+      const oSite = about === "sender" && !message.isGroup;
       if (hanhDong === "xoa") {
         const kq = await xoaFactTheoDoanChu(pham, doan_chu);
-        return kq.ok ? `Đã bỏ khỏi trí nhớ: ${kq.noiDungCu}` : cauTraKhiHong(kq);
+        if (kq.ok) {
+          if (oSite) await bizcityForgetMemoryViaSite(axis, isolated === true, account, { text: kq.noiDungCu, contact: contactOf(subjectId) }).catch(() => null);
+          return `Đã bỏ khỏi trí nhớ: ${kq.noiDungCu}`;
+        }
+        const site = oSite && kq.loai === "khong_khop" ? await bizcityForgetMemoryViaSite(axis, isolated === true, account, { text: doan_chu, contact: contactOf(subjectId) }).catch(() => null) : null;
+        if (site && "error" in site) return ketQuaLoi(site.error);
+        if (site?.forgotten) return `Đã bỏ khỏi trí nhớ (ở website của cửa hàng): ${site.text}`;
+        return cauTraKhiHong(kq);
       }
 
       if (!content) return ketQuaLoi("Thiếu nội dung mới để thay vào");
@@ -150,7 +243,21 @@ export function createSaveMemoryTool({ account, message }: ToolContext) {
         );
       }
       const kq = await suaFactTheoDoanChu(pham, doan_chu, content);
-      return kq.ok ? `Đã sửa lại: "${kq.noiDungCu}" -> "${content}"` : cauTraKhiHong(kq);
+      if (!kq.ok && oSite && kq.loai === "khong_khop") {
+        // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H3 — điều cũ chỉ còn ở website: bỏ ở đó rồi ghi điều mới (đính chính)
+        const site = await bizcityForgetMemoryViaSite(axis, isolated === true, account, { text: doan_chu, contact: contactOf(subjectId) }).catch(() => null);
+        if (site && "error" in site) return ketQuaLoi(site.error);
+        if (site?.forgotten) {
+          const via = await bizcitySaveMemoryViaSite(axis, isolated === true, { content, about, replaces: site.text, contact: contactOf(subjectId) }, account).catch(() => "failed" as const);
+          if (via !== "saved") await saveMemoryFact({ accountId: account.id, subjectId, content, learnedInThreadId: message.threadId, learnedInGroup: message.isGroup, pendingPush: true });
+          return `Đã sửa lại: "${site.text}" -> "${content}"`;
+        }
+      }
+      if (!kq.ok) return cauTraKhiHong(kq);
+      // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1 — đính chính luôn về website (thay điều cũ); site chưa nhận ⇒ chờ đẩy
+      const viaSite = await bizcitySaveMemoryViaSite(axis, isolated === true, { content, about, replaces: kq.noiDungCu, contact: contactOf(subjectId) }, account).catch(() => "failed" as const);
+      if (viaSite !== "saved" && about === "sender") await markMemoryFactPendingPush(account.id, subjectId, content).catch(() => false);
+      return `Đã sửa lại: "${kq.noiDungCu}" -> "${content}"`;
     },
   });
 }

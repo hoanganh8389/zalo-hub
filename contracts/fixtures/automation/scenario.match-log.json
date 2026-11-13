@@ -1,0 +1,69 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "scenario.match-log",
+  "notes": [
+    "[2026-10-08 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B3 (doc 10 D94-14). Hub → cell `GET /wp/scenario/match-log?account_id=&limit=` — the last turns in which the cell tried to match a scenario (or saw a publish intent). 7 days, ≤ 500 rows per number. `text_preview` = first 60 chars with phone/email masked; `text_hash` = 16 hex of sha256(normalised text). Never the full sentence, never a uid.",
+    "`outcome`: ran (automation.run_scenario called ok) · asked (would ∈ ask_channel|confirm_channel|ask_inputs) · refused_not_configured · model_ignored (hint given, nothing called) · no_match."
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/wp/scenario/match-log?account_id=1711111111111&limit=50",
+    "headers": {
+      "Authorization": "Bearer <cell-secret>",
+      "X-BizCity-Key-Id": "123"
+    }
+  },
+  "response": {
+    "ok": true,
+    "account_id": "1711111111111",
+    "items": [
+      {
+        "at": "2026-10-07T21:22:58+07:00",
+        "role": "owner",
+        "text_preview": "đăng web chủ đề về dinh dưỡng đặc biệt cho người bệnh gout n",
+        "text_hash": "3f9a51c07be2d4e8",
+        "top": [
+          {
+            "slug": "web_post",
+            "score": 10101,
+            "strength": "keyword",
+            "status": "not_configured"
+          }
+        ],
+        "chosen_slug": "",
+        "would": "explain_not_configured",
+        "outcome": "refused_not_configured"
+      },
+      {
+        "at": "2026-10-07T20:41:10+07:00",
+        "role": "customer",
+        "text_preview": "kiểm tra đơn DH2291 giúp em",
+        "text_hash": "a0b1c2d3e4f50607",
+        "top": [
+          {
+            "slug": "tra_don",
+            "score": 10100,
+            "strength": "keyword",
+            "status": "usable"
+          }
+        ],
+        "chosen_slug": "tra_don",
+        "would": "run",
+        "outcome": "ran"
+      }
+    ]
+  },
+  "outcomes": [
+    "ran",
+    "asked",
+    "refused_not_configured",
+    "model_ignored",
+    "no_match"
+  ],
+  "limits": {
+    "days": 7,
+    "rows_per_account": 500,
+    "preview_chars": 60,
+    "max_limit": 100
+  }
+}

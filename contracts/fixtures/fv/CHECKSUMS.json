@@ -1,0 +1,9 @@
+{
+  "contract": "phase-0.120/file-version",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "cell-output.versioned.json": "7c4f9db987254c22a2ddc12565a9b3e7558d00bee216076dd32479d169527dda",
+    "family.contract-revise.json": "1c51cf20e60019a62a409e216396a50dfd102ceb976cffa7155615d3336d035a"
+  }
+}

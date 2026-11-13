@@ -7,6 +7,7 @@ import { peekSnapshot } from "../entitlement/store.js";
 import { purposeConfig } from "../platform/config-store.js";
 import { usageMetadataExtractor } from "../usage/read-usage.js";
 import { allowedFallbacks, chooseModel, type ModelSource } from "./choose-model.js";
+import { bizcityChatModelId } from "./chat-model-id.js";
 import { BrainDeniedError } from "./errors.js";
 import { outputCap } from "./output-cap.js";
 
@@ -74,10 +75,11 @@ export function chooseTenantModel(req: TenantModelRequest): TenantModelChoice {
   const r = chooseModel({ agentModel: req.agentModel, purpose: pc, policy, cellDefault: base.model });
   if (!r.ok) throw new BrainDeniedError("model_not_allowed", `đã thử ${r.tried.length} model`);
   return {
-    model: r.model,
+    // :batch là biến thể chỉ cho Batch API - mọi lời gọi của cell là chat (xem chat-model-id.ts)
+    model: bizcityChatModelId(r.model),
     source: r.source,
     purpose,
-    fallbacks: allowedFallbacks(r.model, pc, policy),
+    fallbacks: allowedFallbacks(r.model, pc, policy).map(bizcityChatModelId),
     provider: isOpenRouter(base.baseUrl) ? "openrouter" : "openai-compatible",
     baseUrl: base.baseUrl,
     apiKey: base.apiKey,
@@ -125,6 +127,16 @@ export function tenantBodyExtras(choice: Pick<TenantModelChoice, "provider" | "f
   if (providerPrefs && Object.keys(providerPrefs).length > 0) out.provider = providerPrefs;
   if (choice.fallbacks.length > 0) out.models = choice.fallbacks;
   return out;
+}
+
+/**
+ * [2026-10-09 08:55 PM Johnny Chu - Chu Hoàng Anh] ba nguồn của trần output, để log nói thẳng nguồn nào đang cắt (ca 0562 608 899 20:12: finishReason=length ở 1500 token
+ * trong khi trang Cấu hình ghi 16384). Chỉ đọc, không đổi hành vi.
+ */
+export function tenantOutputCapSources(tenantId: number, purpose: string | null | undefined, tuningMax: number | undefined): { tuning: number | undefined; purposeMax: number | null | undefined; snapshotCap: number | null | undefined; effective: number | undefined } {
+  const pc = tenantId > 0 ? purposeConfig((purpose ?? "").trim() || DEFAULT_TENANT_PURPOSE) : undefined;
+  const snap = tenantId > 0 ? peekSnapshot(tenantId)?.max_tokens_cap : undefined;
+  return { tuning: tuningMax, purposeMax: pc?.max_tokens, snapshotCap: snap, effective: tenantOutputCap(tenantId, purpose, tuningMax) };
 }
 
 /** A1.4 - trần output của lượt tenant = min(tuning, purpose.max_tokens, snapshot.max_tokens_cap) */

@@ -103,9 +103,9 @@ describe("/api/image-gen", () => {
     assert.equal(view.configured, false);
   });
 
-  it("POST /test khi chưa cấu hình -> 502 kèm lý do, không phải crash 500", async () => {
+  it("POST /test khi chưa cấu hình -> 424 kèm lý do, không phải crash 500", async () => {
     const res = await authed("/api/image-gen/test", { method: "POST" });
-    assert.equal(res.status, 502);
+    assert.equal(res.status, 424);
     const body = (await res.json()) as { ok: boolean; error: string };
     assert.equal(body.ok, false);
     assert.match(body.error, /chưa cấu hình/i);

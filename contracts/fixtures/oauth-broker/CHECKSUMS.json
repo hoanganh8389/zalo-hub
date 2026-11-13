@@ -1,0 +1,16 @@
+{
+  "contract": "oauth-broker@1",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "errors.json": "8fc516670d37a0ea1af94cdf716b038bbe544ace464b0229ccf46d2a246583fd",
+    "exchange.facebook.json": "6359c1d289ff25090a52fe2d624c31831568897063d11d569369837dd8f2c222",
+    "exchange.google.json": "a2a234806cd8d3a0a8c33f257d222c1d40daf3b26d5fefeeb3fc8bfb1747281c",
+    "exchange.zalo_oa.json": "0e480aee906b565773ff27ca4fbb457f48d6e2eab475f05f48d29605c93c1081",
+    "popup.message.json": "3538d12c36adc74a07a9d168d86d21caf53f6ff9836e0ef674b3948b74f48e7c",
+    "relay.json": "47255a37652edede5e81c4da5e6d9172ec24d716c4e969e2eb2e75886ba980e6",
+    "start.json": "728a0a93883eb949716de1d7f6460091b52e1c314a65ebfcc86c4e925d644ea1",
+    "status.json": "0d94ef7f1778d530842b8f9cbb5f6996d375d2ca441cbe4b9f1fa5f633e95d5e",
+    "webhook.zalo_oa.json": "42b05c59e237f40a6563b9fb0d1078106974aa454c8d2e23e6dfb20e07381019"
+  }
+}

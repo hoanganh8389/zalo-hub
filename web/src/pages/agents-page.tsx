@@ -98,7 +98,7 @@ export function AgentsPage() {
         aside={
           <button
             onClick={() => setCreating(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-zalo-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-zalo-600"
+            className="flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-brand-600"
           >
             <IconPlus size={17} />
             Tạo agent
@@ -106,7 +106,7 @@ export function AgentsPage() {
         }
       />
 
-      {error && <p className="mb-4 text-[13px] text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="mb-4 text-[13px] text-red-600">{error}</p>}
 
       <DaiSoLieu soAgent={agents.length} soAccount={tongAccount} />
 

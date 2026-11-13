@@ -3,7 +3,7 @@
 **Trạng thái:** chấp nhận, 2026-09-26. **Track:** A + D (luật P-4). **Thay:** `conversation/database.ts` với `DatabaseSync` đồng bộ dùng chung.
 
 ## Bối cảnh
-- Nút thắt quy mô số 1 của Libe: mọi truy vấn của mọi tenant chặn event loop (`node:sqlite` đồng bộ, [`60 §3 S1`](../../../docs/PHASE-0.80-LIBE-BRIDGE/60-QUALITY-AND-SCALE-ASSESSMENT.md)).
+- Nút thắt quy mô số 1 của Libe: mọi truy vấn của mọi tenant chặn event loop (`node:sqlite` đồng bộ, [`60 §3 S1`](../../core/channel-gateway/docs/PHASE-0.80-LIBE-BRIDGE/60-QUALITY-AND-SCALE-ASSESSMENT.md)).
 - SW-2 chuyển sang CSDL `zalohub` trên MySQL của WP (D-L29 = a) nhưng **hợp đồng HTTP của cell không được đổi** và pilot 1a/1b vẫn chạy SQLite.
 - Track A viết store mới (tenants, outbox, idempotency, journal) song song với Track D chuyển store cũ — hai bên phải cùng một giao diện để không xung đột (R10).
 

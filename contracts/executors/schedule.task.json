@@ -1,0 +1,65 @@
+{
+  "contract": "executor-registry@1",
+  "id": "schedule.task",
+  "connector": "zalo_personal",
+  "label": "Đặt lịch / nhắc việc",
+  "group": "schedule",
+  "domain": "schedule",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "task.item",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "schedule_task"
+  ],
+  "meter": {
+    "label": "nhắc việc"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "nhắc anh 8h sáng mai gọi khách",
+      "đặt lịch nhắc họp lúc 3 giờ chiều",
+      "mỗi sáng thứ 2 nhắc em gửi báo cáo",
+      "hẹn giờ 20h nhắc uống thuốc",
+      "huỷ lời nhắc họp chiều nay",
+      "tạo nhắc hẹn lúc 19:30 ngày 26/10 nội dung gọi khách",
+      "hàng ngày 8h00 và 13h00 tìm tin nóng về công nghệ gửi cho tôi",
+      "8h nhắc uống thuốc, 12h nhắc ăn trưa"
+    ],
+    "keywords": [
+      "nhắc anh",
+      "nhắc em",
+      "nhắc tôi",
+      "nhắc chị",
+      "đặt lịch",
+      "hẹn giờ",
+      "lời nhắc",
+      "lên lịch",
+      "nhắc hẹn",
+      "tạo nhắc",
+      "đặt nhắc",
+      "nhắc lịch",
+      "tạo lịch",
+      "hàng ngày lúc",
+      "mỗi ngày lúc",
+      "mỗi sáng",
+      "hằng ngày",
+      "hằng tuần",
+      "hẹn lúc"
+    ]
+  }
+}

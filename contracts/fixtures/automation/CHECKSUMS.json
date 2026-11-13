@@ -1,0 +1,18 @@
+{
+  "contract": "automation-scenario@1.5.0",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "scenario.ask.json": "24d2ed299929ccc4dbb7639420c2e98751ac991a38859bebee05488a70866bf6",
+    "scenario.decide.json": "5547a966e4f498aa10245301dba96fcd8afd1b6116164d6f7c16aee984235a68",
+    "scenario.dry-run.json": "bc7bf90eccdcde3adb514b5fc94ac64b97e065100c91cc6836865227b98b6681",
+    "scenario.list.json": "763d1c758b98081bb38282ab0a0c673bbcf3b828b90ab3d6250f5ffe0328636c",
+    "scenario.match-log.json": "16cf5727c434278ad21eb3a1590290976eb8b798ef98f447e41a63e3efccadf4",
+    "scenario.pack.json": "e9aafcfb7167d8c405f46a1caa2946884abff48e5b275a925084afa14273f9ed",
+    "scenario.pack.v1.3.json": "8c28f2b0708324a56a1e8c975af2c5a54d127aad95e1ac5bdf9286da9e1f9c03",
+    "scenario.refusals.json": "10ffb43bcc89b0d23c6d2828dc346445ed5290de40328fcf015cb6cb0924fbc7",
+    "scenario.run.contact.json": "242f9e31db25498999bf57e3fedfda124f02eadd3d236d048cf14e9427072256",
+    "scenario.run.json": "5ff49734ed7173725f14171bb110b162cfa873ebfb44658675b5a1fc56bf9896",
+    "scenario.status.json": "7628e964e25c8c9c6bb618a196b6f85ac1a04e484f8bbd5b8d479b2f74cf4bda"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "contract": "identity@1.0.0",
+  "notes": "PHASE-0.125 Q0 — fixture dùng chung cho cell (zod `src/jobs/quest-contracts.ts`) và site (soi gương). Hai small win của Q1 (D125-4): sw1 = research → Word → gửi (ca 22:06), sw2 = viết bài → ảnh → đăng FB → trả link. invalid[].patch: đường dẫn chấm → giá trị ({\"$delete\":true} = xoá); code `schema` = lược đồ từ chối, còn lại = mã lỗi hàm kiểm phải trả. identity_ref = user_ref (user-workspace@1) = owner_user_ref (sổ token); khách theo contact-identity@1.",
+  "valid": [
+    {
+      "contract": "identity@1.0.0",
+      "identity_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+      "tenant_ref": "t_4464",
+      "kind": "owner",
+      "person_ref": "p:f29edca61aef92b2",
+      "label": "Anh Chu (chủ)",
+      "handles": [
+        {
+          "channel": "zalo",
+          "ref": "h:10562e3e6501040c",
+          "account_id": "100015",
+          "verified_by": "owner_uid_claim",
+          "since": "2026-09-27T10:00:00+07:00"
+        },
+        {
+          "channel": "messenger",
+          "ref": "h:25a755127acb6bc0",
+          "account_id": "309638961896174",
+          "verified_by": "oauth",
+          "since": "2026-10-14T09:12:00+07:00"
+        },
+        {
+          "channel": "web",
+          "ref": "h:5e59e3a88dfed8e3",
+          "account_id": "tranghana.vn",
+          "verified_by": "site_login",
+          "since": "2026-09-27T10:00:00+07:00"
+        }
+      ],
+      "rev": 3,
+      "updated_at": "2026-10-19T23:00:00+07:00"
+    },
+    {
+      "contract": "identity@1.0.0",
+      "identity_ref": "2f0427533fcd023f185f98b9652c59a6dfa50a908ccf7313959e42892914344a",
+      "tenant_ref": "t_4464",
+      "kind": "staff",
+      "person_ref": null,
+      "label": "Lan (nhân sự)",
+      "handles": [
+        {
+          "channel": "zalo",
+          "ref": "h:30908fbdaaabea73",
+          "account_id": "100015",
+          "verified_by": "panel_session",
+          "since": "2026-10-18T21:05:00+07:00"
+        }
+      ],
+      "rev": 1,
+      "updated_at": "2026-10-18T21:05:00+07:00"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "một tay cầm khai hai lần",
+      "base": 0,
+      "patch": {
+        "handles.2": {
+          "channel": "zalo",
+          "ref": "h:10562e3e6501040c",
+          "account_id": "100015",
+          "verified_by": "owner_uid_claim",
+          "since": "2026-09-27T10:00:00+07:00"
+        }
+      },
+      "code": "duplicate_handle"
+    },
+    {
+      "why": "nhãn chứa số điện thoại",
+      "base": 1,
+      "patch": {
+        "label": "Lan 0912345678"
+      },
+      "code": "label_has_phone"
+    },
+    {
+      "why": "UID Zalo thô",
+      "base": 0,
+      "patch": {
+        "handles.0.zalo_uid": "4183920012345"
+      },
+      "code": "schema"
+    },
+    {
+      "why": "khách (thuộc contact-identity@1)",
+      "base": 1,
+      "patch": {
+        "kind": "customer"
+      },
+      "code": "schema"
+    }
+  ]
+}

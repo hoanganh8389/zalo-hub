@@ -10,6 +10,7 @@ import { renderPdf } from "../../documents/render-pdf.js";
 import { PDF_THEME_NAMES } from "../../documents/pdf-themes.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { deliverFile, guard, type DeliverCtx } from "./deliver-generated-file.js";
+import { blocksMarkdown } from "../../documents/readable-markdown.js"; // [2026-10-25] PHASE-0.134 D134-14
 
 /**
  * Tool tạo file .pdf rồi GỬI LUÔN - in bằng Chrome đã cài trên máy.
@@ -67,7 +68,7 @@ export function createPdfFileTool(ctx: Ctx, render = renderPdf) {
         if (!rate.ok) return ketQuaLoi(rate.reason);
 
         const data = await render(blocks as DocumentBlock[], { title, tone });
-        return deliverFile(ctx, safeFileName(fileName, "pdf"), data, caption);
+        return deliverFile(ctx, safeFileName(fileName, "pdf"), data, caption, blocksMarkdown(title, blocks as DocumentBlock[]));
       }),
   });
 }

@@ -4,36 +4,89 @@
   "notes": "Wave 2 W2-2 -> W2-8 (doc 50 §5.1). One account of a `zalo-hub-bridge/1.2` bundle. `staff` is NEW and optional (≤ 20): only people enabled for this number, with a WP user, not suspended in CRM. `uid` is the person's Zalo UID as this number sees it — raw only to the cell, never logged. A staff member with `modes: []` is sent and the cell treats them as a customer. `principal` (the owner) is unchanged from 1.2.",
   "account": {
     "account_id": "100001",
-    "policy": { "owner_uid": "1234567890123456789" },
+    "policy": {
+      "owner_uid": "1234567890123456789"
+    },
     "owner_agent": {
       "enabled": true,
       "principal": {
         "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
-        "modes": ["notebook", "astro_self", "sales", "orders", "customers", "stock"],
+        "modes": [
+          "notebook",
+          "astro_self",
+          "sales",
+          "orders",
+          "customers",
+          "stock"
+        ],
+        "caps": [
+          "edit_posts",
+          "publish_posts",
+          "upload_files",
+          "edit_shop_orders",
+          "manage_woocommerce",
+          "manage_options"
+        ],
         "uid_verified_at": null
       },
-      "capture": { "files": true, "remember": true },
+      "capture": {
+        "files": true,
+        "remember": true
+      },
       "owner_knowledge_ref": "u:5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
       "staff": [
         {
           "uid": "2222222222222222222",
           "user_hash": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11",
-          "modes": ["notebook", "astro_self"],
-          "capture": { "files": true, "remember": true },
+          "modes": [
+            "notebook",
+            "astro_self"
+          ],
+          "caps": [
+            "edit_posts",
+            "upload_files"
+          ],
+          "capture": {
+            "files": true,
+            "remember": true
+          },
           "uid_verified_at": null
         },
         {
           "uid": "3333333333333333333",
           "user_hash": "bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22bb22",
-          "modes": ["notebook", "astro_self", "sales", "orders", "customers", "stock"],
-          "capture": { "files": true, "remember": false },
+          "modes": [
+            "notebook",
+            "astro_self",
+            "sales",
+            "orders",
+            "customers",
+            "stock"
+          ],
+          "caps": [
+            "edit_posts",
+            "publish_posts",
+            "upload_files"
+          ],
+          "capture": {
+            "files": true,
+            "remember": false
+          },
           "uid_verified_at": null
         },
         {
           "uid": "4444444444444444444",
           "user_hash": "cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33",
           "modes": [],
-          "capture": { "files": false, "remember": false },
+          "caps": [
+            "edit_posts",
+            "publish_posts",
+            "upload_files"
+          ],
+          "capture": {
+            "files": false,
+            "remember": false
+          },
           "uid_verified_at": null
         }
       ]

@@ -101,6 +101,8 @@ export const providerRoutes = new Hono()
   .post("/test", async (c) => {
     try {
       const { resolveLanguageModel } = await import("../../agent/llm-provider.js");
+      const { recordDashboardLlmTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const t0 = Date.now();
       // Streaming để nút này đi ĐÚNG đường vận chuyển mà bot dùng. Test một
       // đằng bot chạy một nẻo thì nút báo xanh trong khi bot đang chết vì 524,
       // hoặc ngược lại - đúng lúc người ta bấm nó để tìm nguyên nhân.
@@ -112,7 +114,11 @@ export const providerRoutes = new Hono()
           maxRetries: 0,
           onError,
         }),
-      );
+      ).catch(async (e: unknown) => {
+        await recordDashboardLlmTest({ kind: "provider", model: getEffectiveLlmSettings().model ?? "", startedAt: t0, err: e });
+        throw e;
+      });
+      await recordDashboardLlmTest({ kind: "provider", model: result.response.modelId, steps: result.steps, startedAt: t0 });
       return c.json({ ok: true, reply: result.text.trim().slice(0, 100) });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);

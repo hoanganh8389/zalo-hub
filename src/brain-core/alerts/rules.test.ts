@@ -95,3 +95,34 @@ describe("message/hint - không chứa tên nhà cung cấp nội bộ", () => {
     }
   });
 });
+
+// [2026-10-11 06:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B26 — 3 luật cảnh báo nghiên cứu sâu theo tenant
+describe("luật cảnh báo nghiên cứu sâu (S101-B26)", () => {
+  it("tạm dừng: có mốc ⇒ cảnh báo; không có ⇒ null", async () => {
+    const r = await import("./rules.js");
+    assert.equal(r.ruleHarnessTenantPaused({ pausedUntil: null }), null);
+    assert.equal(r.ruleHarnessTenantPaused({ pausedUntil: "2026-10-11T11:00:00.000Z" })?.code, "zh_harness_tenant_paused");
+  });
+  it("ngân sách: chạm hoặc vượt trần ⇒ cảnh báo; dưới trần hoặc trần 0 ⇒ null", async () => {
+    const r = await import("./rules.js");
+    assert.equal(r.ruleHarnessCostCap({ costTodayUsd: 4.9, limitUsd: 5 }), null);
+    assert.equal(r.ruleHarnessCostCap({ costTodayUsd: 5, limitUsd: 5 })?.code, "zh_harness_cost_cap");
+    assert.equal(r.ruleHarnessCostCap({ costTodayUsd: 9, limitUsd: 0 }), null);
+  });
+  it("tỷ lệ partial: cần ≥ 4 việc; ≥ 50 % partial ⇒ cảnh báo kèm số đếm; chỉ xét 10 việc gần nhất", async () => {
+    const r = await import("./rules.js");
+    assert.equal(r.ruleHarnessPartialRate({ recentStatuses: ["partial", "partial", "partial"] }), null, "3 việc chưa đủ");
+    const hit = r.ruleHarnessPartialRate({ recentStatuses: ["partial", "partial", "done", "done"] });
+    assert.equal(hit?.code, "zh_harness_partial_rate");
+    assert.match(hit!.message, /2\/4/);
+    assert.equal(r.ruleHarnessPartialRate({ recentStatuses: ["partial", "done", "done", "done"] }), null);
+    const many = [...Array(10).fill("done"), ...Array(10).fill("partial")];
+    assert.equal(r.ruleHarnessPartialRate({ recentStatuses: many }), null, "việc cũ ngoài 10 việc gần nhất không tính");
+  });
+  it("câu báo không lộ tên nhà cung cấp hay mã kỹ thuật nội bộ", async () => {
+    const r = await import("./rules.js");
+    for (const d of [r.ruleHarnessTenantPaused({ pausedUntil: "x" }), r.ruleHarnessCostCap({ costTodayUsd: 9, limitUsd: 1 }), r.ruleHarnessPartialRate({ recentStatuses: Array(5).fill("partial") })]) {
+      assert.ok(d && !/openrouter|9router|openclaw|schema_invalid/i.test(`${d.message} ${d.hint}`));
+    }
+  });
+});

@@ -1,0 +1,13 @@
+{
+  "summary": "Không tìm thấy đoạn nào trong notebook cho câu hỏi này.",
+  "data": {
+    "mode": "empty",
+    "reason": "no_passage",
+    "source_map": [],
+    "triples": [],
+    "entities": [],
+    "question_seeds": [],
+    "stats": { "seed_entities": 0, "seed_relations": 0, "expanded": 0, "reranked": 0, "took_ms": 90, "bin": "missing" }
+  },
+  "receipt": { "tool": "brain.graph_ask", "contract": "notebook-graph-ask@1", "notebook_id": 3, "took_ms": 90 }
+}

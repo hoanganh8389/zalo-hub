@@ -1,0 +1,118 @@
+{
+  "contract": "plan@2.0.0",
+  "notes": "PHASE-0.128 W2 S128-B10 — overlay of plan@1 kept in the job contract (inputs.plan_v2): worker (worker-registry@1) + out schema (OUTPUT_SCHEMAS) + idempotency job:step for write / send / pay steps + final_output. Example: S1 ∥ S2 → S3 (ledger) → S4 (file). Made by upgradePlan, checked by planV2Problems.",
+  "valid": [
+    {
+      "contract": "plan@2.0.0",
+      "plan_id": "pln_s128_fixture",
+      "steps": [
+        {
+          "id": "doc_thu",
+          "worker": "researcher",
+          "out_schema": "research.sources.v1",
+          "depends_on": [],
+          "idempotency": null
+        },
+        {
+          "id": "tra_khach",
+          "worker": "researcher",
+          "out_schema": "research.sources.v1",
+          "depends_on": [],
+          "idempotency": null
+        },
+        {
+          "id": "ghi_so",
+          "worker": "ledger-writer",
+          "out_schema": "ledger.write.v1",
+          "depends_on": [
+            "doc_thu",
+            "tra_khach"
+          ],
+          "idempotency": {
+            "key": "job:ghi_so",
+            "reconcile": "journal.find"
+          }
+        },
+        {
+          "id": "lam_file",
+          "worker": "writer",
+          "out_schema": "document.file.v1",
+          "depends_on": [
+            "ghi_so"
+          ],
+          "idempotency": null
+        }
+      ],
+      "final_output": {
+        "schema_id": "document.file.v1",
+        "from": [
+          "ghi_so",
+          "lam_file"
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "why": "plan@1 label on a plan@2 record",
+      "base": 0,
+      "patch": {
+        "contract": "plan@1.0.0"
+      },
+      "code": "invalid_literal"
+    },
+    {
+      "why": "idempotency is per STEP, never per attempt",
+      "base": 0,
+      "patch": {
+        "steps": [
+          {
+            "id": "doc_thu",
+            "worker": "researcher",
+            "out_schema": "research.sources.v1",
+            "depends_on": [],
+            "idempotency": null
+          },
+          {
+            "id": "tra_khach",
+            "worker": "researcher",
+            "out_schema": "research.sources.v1",
+            "depends_on": [],
+            "idempotency": null
+          },
+          {
+            "id": "ghi_so",
+            "worker": "ledger-writer",
+            "out_schema": "ledger.write.v1",
+            "depends_on": [
+              "doc_thu",
+              "tra_khach"
+            ],
+            "idempotency": {
+              "key": "job:ghi_so:2",
+              "reconcile": "journal.find"
+            }
+          },
+          {
+            "id": "lam_file",
+            "worker": "writer",
+            "out_schema": "document.file.v1",
+            "depends_on": [
+              "ghi_so"
+            ],
+            "idempotency": null
+          }
+        ]
+      },
+      "code": "invalid_string"
+    },
+    {
+      "why": "a final output is built from at least one step",
+      "base": 0,
+      "patch": {
+        "final_output.from": []
+      },
+      "code": "too_small"
+    }
+  ]
+}

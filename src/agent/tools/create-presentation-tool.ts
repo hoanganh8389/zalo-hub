@@ -6,11 +6,13 @@ import {
 } from "../../documents/document-content-schema.js";
 import { checkDocumentRateLimit } from "../../documents/document-rate-limit.js";
 import { checkPresentationLimits, safeFileName } from "../../documents/document-limits.js";
+import { getTuning } from "../../config/runtime-tuning-settings.js";
 import { renderPptx } from "../../documents/render-pptx.js";
 import { withDocumentSemaphore } from "../../documents/document-semaphore.js";
 import { PDF_THEME_NAMES } from "../../documents/pdf-themes.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { deliverFile, guard, type DeliverCtx } from "./deliver-generated-file.js";
+import { slidesMarkdown } from "../../documents/readable-markdown.js"; // [2026-10-25] PHASE-0.134 D134-14
 
 /**
  * Tool tạo file PowerPoint (.pptx) rồi GỬI LUÔN - dựng bằng `pptxgenjs`
@@ -37,7 +39,9 @@ export function createPowerpointFileTool(ctx: Ctx) {
       "(tối đa 8 dòng/slide - nhiều ý hơn thì tách thêm slide, đừng nhồi chữ nhỏ). " +
       '"table" cho số liệu. "two_content" cho so sánh 2 vế (trước/sau, ưu/nhược, phương án A/B). ' +
       "Bôi **đậm** cụm quan trọng trong dòng bullet để nhấn. " +
-      "Nội dung ngắn thì trả lời thẳng trong chat, đừng tạo file.",
+      "Nội dung ngắn thì trả lời thẳng trong chat, đừng tạo file. " +
+      `Trần một lần gọi: tối đa ${getTuning("DOCUMENT_MAX_SLIDES")} slide, tổng tối đa ${getTuning("DOCUMENT_MAX_CHARS")} ký tự, ` +
+      `bảng trong slide tối đa ${getTuning("DOCUMENT_MAX_ROWS")} dòng. Bài lớn hơn trần thì tách nhiều file theo phần.`,
     inputSchema: z.object({
       fileName: z.string().min(1).describe('Tên file, vd "bao-cao-quy-3.pptx"'),
       theme: z
@@ -63,7 +67,7 @@ export function createPowerpointFileTool(ctx: Ctx) {
         if (!rate.ok) return ketQuaLoi(rate.reason);
 
         const data = await withDocumentSemaphore(() => renderPptx(slides as PresentationSlide[], { theme }));
-        return deliverFile(ctx, safeFileName(fileName, "pptx"), data, caption);
+        return deliverFile(ctx, safeFileName(fileName, "pptx"), data, caption, slidesMarkdown(slides as PresentationSlide[]));
       }),
   });
 }

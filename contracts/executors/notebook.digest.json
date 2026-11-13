@@ -1,0 +1,36 @@
+{
+  "contract": "executor-registry@1",
+  "id": "notebook.digest",
+  "connector": "cell",
+  "label": "Tóm tắt sổ tay",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "notebook_digest"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tóm tắt sổ ghi chú tuần này",
+      "mấy hôm nay anh ghi chú những gì"
+    ],
+    "keywords": [
+      "tóm tắt sổ ghi chú",
+      "sổ tay tuần này",
+      "ghi chú gần đây"
+    ]
+  }
+}

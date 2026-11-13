@@ -1,0 +1,17 @@
+{
+  "contract": "phase-0.146/group-broadcast",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "brain.control.json": "84e2247530232cef1ae391b8e61aaf86d9f37a9f619fa84101aaff1c400762ca",
+    "brain.run-detail.json": "5544f587b2e13d9cd816319c8527a3fdcd59c12130701eed53b8c26458a4ac27",
+    "brain.runs.json": "d5e126976bcece800027db866053ff989b9ba31a9da1f7ca34c28e14da1500f8",
+    "brain.schedules.json": "2294c64cd86a5325b14c90ded7cc49446c2a849c55c051be9b6e205dc238ca7b",
+    "job-upsert.cancel.json": "b86685874b59765e1e986552253ad3b85fb7d9459c7062aa662ef0f735893c79",
+    "job-upsert.daily.json": "38a989a8d290efcfa282ac30fb564baa27bb6ffd459ecda4750f896dab4d29af",
+    "job-upsert.now.json": "c0be3d89bb08f270250ecf4bf16c290e06f0314f2d4753f1e081daaee1e79057",
+    "job-upsert.pause.json": "21f9f0518a3e8d2fbb8e15349eebca32ea8f4f436b4844cd895c45275a1fc90c",
+    "job-upsert.run-now.json": "2196cccac3d99b2b85dfbb75df8937dca7cab19db2c32e1b0c5c8f90fd33770a",
+    "pack.json": "abdceb6b76684911045b38ef5df6db1a7d1b86344cb36f7bbadb84225d33d42f"
+  }
+}

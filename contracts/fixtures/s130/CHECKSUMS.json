@@ -1,0 +1,8 @@
+{
+  "contract": "phase-0.130/dispatch",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "quest-view.v1.10.json": "5f56bbbffe4a661a31f564dfcabb6a64bd0eeeff31c1fff458b0658e22ce3dd6"
+  }
+}

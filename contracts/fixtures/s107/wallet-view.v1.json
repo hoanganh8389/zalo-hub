@@ -1,0 +1,48 @@
+{
+  "contract": "wallet-view@1",
+  "name": "wallet-view.v1",
+  "notes": "R-WALLET-KEY (0.107/70, 2026-10-13): the wallet is per API KEY = per DOMAIN (wallet_scope key); a key with no wallet of its own is wallet_scope shared (see variants.shared). Older text below that says per account is superseded. PHASE-0.107 vòng 4 (66 §6.3, R-WALLET-HUB). The client READS the Hub wallet; it never holds a balance. The wallet is per Hub ACCOUNT (myaccount user), denominated in USD; spend is per DOMAIN (api key) - every client screen must say 'Ví của tài khoản <email_masked> - đang dùng cho N domain'. NEVER contains: provider cost, real tokens, markup_pct, the full email, another buyer's order id. Money rows carry the Hub rate snapshot; `usd_vnd_rate` is the single Hub-entered rate (R-FX-2), null until the owner enters it (then every *_vnd is null and the UI shows USD only). `spend.this_domain.billed_tokens` is BILLED tokens copied from usage_logs. `runway_days` = balance_usd / (7-day average daily spend of the ACCOUNT), null when there is no spend. `low_balance` = balance < 10 % of the 30-day spend (Q107-23). Cache <= 60 s at the site. Route: GET /wp-json/bizcity/v1/account/wallet with Bearer = the site's own API key (no fallback to another key).",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/account/wallet",
+    "headers": { "Authorization": "Bearer <site_api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "wallet-view@1",
+      "wallet_scope": "key",
+      "account": { "email_masked": "h•••@gmail.com", "domains": 2 },
+      "balance_usd": 12.4,
+      "balance_vnd": 310000,
+      "usd_vnd_rate": 25000,
+      "rate_entered_at": "2026-10-13",
+      "topups": {
+        "count": 3,
+        "total_usd": 60,
+        "total_vnd": 1500000,
+        "last": [
+          { "at": "2026-10-10T09:12:00+07:00", "vnd": 500000, "usd": 20, "source": "woo_token_pack", "ref": "woo_order:8812" }
+        ]
+      },
+      "spend": {
+        "this_domain": { "usd": 18.9, "billed_tokens": 21000000 },
+        "account_total_usd": 47.6,
+        "month": "2026-10"
+      },
+      "runway_days": 9,
+      "low_balance": false,
+      "buy": {
+        "url": "https://bizcity.vn/mua-token/",
+        "packs": [
+          { "label": "Gói 500K", "vnd": 500000, "usd": 20, "token_estimate": 26000000, "estimate_basis": { "model": "openai/gpt-5.6-luna", "priced_at": "2026-10-13" } }
+        ]
+      }
+    }
+  },
+  "variants": {
+    "no_rate": { "usd_vnd_rate": null, "balance_vnd": null, "rate_entered_at": null, "note": "every *_vnd field is null; the UI shows USD only" },
+    "shared": { "wallet_scope": "shared", "account": { "email_masked": "", "domains": 1 }, "balance_usd": null, "balance_vnd": null, "topups": { "count": 0, "total_usd": 0, "total_vnd": null, "last": [] }, "runway_days": null, "low_balance": false, "note": "R-WALLET-KEY (0.107/70): a key with NO wallet of its own spends from the operator wallet - it gets no balance and no top-up history (they are the operator's), only its own spend; its first top-up gives it its own wallet and the scope becomes key" },
+    "no_key": { "status": 401, "body": { "ok": false, "code": "no_key" } }
+  }
+}

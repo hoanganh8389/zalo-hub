@@ -21,19 +21,37 @@ import { setStoredPassword } from "./dashboard-password-store.js";
 import { accountRoutes } from "./routes/account-routes.js";
 import { agentRoutes } from "./routes/agent-routes.js";
 import { contactRoutes } from "./routes/contact-routes.js";
+import { outreachRoutes } from "./routes/outreach-routes.js"; // [2026-10-17 01:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 S120-C1
 import { logRoutes } from "./routes/log-routes.js";
 import { memoryRoutes } from "./routes/memory-routes.js";
 import { overviewRoutes } from "./routes/overview-routes.js";
+import { llmPurposesRoutes } from "./routes/llm-purposes-routes.js"; // [2026-10-13 07:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C10
+import { manualPricesRoutes } from "./routes/manual-prices-routes.js"; // [2026-10-13 08:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B57
+import { ledgerRoutes } from "./routes/ledger-routes.js"; // [2026-10-13 02:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C4
+import { providerReconcileRoutes } from "./routes/provider-reconcile-routes.js"; // [2026-10-13 07:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B33
 import { providerRoutes } from "./routes/provider-routes.js";
 import { scheduleRoutes } from "./routes/schedule-routes.js";
+import { opsRoutes } from "./routes/ops-routes.js";
+import { agentConfigRoutes } from "./routes/agent-config-routes.js"; // [2026-10-21 11:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B18b
 import { threadRoutes } from "./routes/thread-routes.js";
+import { sessionRoutes } from "./routes/session-routes.js";
 import { imageRoutes } from "./routes/image-routes.js";
 import { platformMediaRoutes } from "./routes/platform-media-routes.js";
 import { toolRoutes } from "./routes/tool-routes.js";
+import { callsRoutes } from "./routes/calls-routes.js"; // [2026-10-27 12:05 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U4
+import { toolKeysRoutes } from "./routes/tool-keys-routes.js"; // [2026-10-13 09:27 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
 import { traceRoutes } from "./routes/trace-routes.js";
 import { tuningRoutes } from "./routes/tuning-routes.js";
+import { entryMetaRoutes } from "./routes/entry-meta-routes.js"; // [2026-10-25 04:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 old-file re-read status
+import { docReadsRoutes } from "./routes/doc-reads-routes.js"; // [2026-10-25 09:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-C1/C3 — menu "📄 Đọc tài liệu"
+import { turnContextRoutes } from "./routes/turn-context-routes.js"; // [2026-10-24 03:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-C2
 import { visionRoutes } from "./routes/vision-routes.js";
+import { harnessRoutes } from "./routes/harness-routes.js"; // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B7 — thẻ Tools → Harness
 import { tenantPersonaRoutes } from "./routes/tenant-persona-routes.js";
+// [2026-10-08 11:35 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-C1 — trang Client & MCP (client đã đưa gì cho cell)
+import { clientMcpRoutes } from "./routes/client-mcp-routes.js";
+// [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G7 — trang Tư vấn (vết tư vấn, khoảng trống, đề xuất)
+import { consultRoutes } from "./routes/consult-routes.js";
 
 const log = createLogger("dashboard-server");
 const SESSION_COOKIE = "dashboard_session";
@@ -67,6 +85,9 @@ const setStaticCacheHeaders: MiddlewareHandler = async (c, next) => {
     c.header("Cache-Control", "no-cache");
   }
 };
+
+/** Đường dẫn là một file tĩnh (có đuôi) - không bao giờ được trả index.html thay cho nó */
+export const DUOI_FILE_TINH = /\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|js|mjs|css|map|json|txt)$/i;
 
 /** Tách buildApp khỏi serve() để test gọi app.request() không cần mở port */
 export function buildDashboardApp(): Hono {
@@ -158,24 +179,43 @@ export function buildDashboardApp(): Hono {
     log.warn("Mật khẩu dashboard đã đổi - mọi phiên đăng nhập khác bị thu hồi");
     return c.json({ ok: true });
   });
+  app.route("/api/calls", callsRoutes); // [2026-10-27 12:05 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U4 — Lượt và công cụ (tool-fit@1)
   app.route("/api/overview", overviewRoutes);
+  app.route("/api/ledger", ledgerRoutes); // [2026-10-13 02:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C4..C8 — Sổ cái token
+  app.route("/api/ledger/provider-reconcile", providerReconcileRoutes); // [2026-10-13 07:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B33 — độ phủ nhà cung cấp
+  app.route("/api/llm-purposes", llmPurposesRoutes); // [2026-10-13 07:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C10 — Mô hình theo mục đích
+  app.route("/api/llm-manual-prices", manualPricesRoutes); // [2026-10-13 08:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B57 — bảng giá tay
   app.route("/api/threads", threadRoutes);
+  // PHASE-0.91 R-CLIENT-TREE (doc 81 SS-B): Sessions theo cây client › nền tảng › kênh › session
+  app.route("/api/sessions", sessionRoutes);
   app.route("/api/contacts", contactRoutes);
+  app.route("/api/outreach", outreachRoutes); // [2026-10-17 01:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 S120-C1 - Danh bạ & gửi thay
   app.route("/api/provider", providerRoutes);
   app.route("/api/memories", memoryRoutes);
   app.route("/api/accounts", accountRoutes);
   app.route("/api/agents", agentRoutes);
   app.route("/api/tools", toolRoutes);
+  // [2026-10-08 11:35 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-C1 — Client & MCP: tools MCP · gói · kịch bản · thử câu · nhật ký đồng bộ theo client
+  app.route("/api/client-mcp", clientMcpRoutes);
+  // [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G7 — /api/consult/summary · /gaps · /proposals (chỉ đọc, không UID/person_ref)
+  app.route("/api/consult", consultRoutes);
+  app.route("/api/tuning/context", turnContextRoutes); // [2026-10-24 03:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-C2 — Turn Context: config · turns · preview · eval (mounted before /api/tuning)
+  app.route("/api/entry-meta", entryMetaRoutes); // [2026-10-25 04:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 — re-read sweep status (read-only)
+  app.route("/api/doc-reads", docReadsRoutes); // [2026-10-25 09:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-C1/C3 — nhật ký đọc tài liệu (GET daily · GET list · POST :id/reread)
   app.route("/api/tuning", tuningRoutes);
   app.route("/api/vision", visionRoutes);
+  app.route("/api/harness", harnessRoutes); // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B7
   // PHASE-0.81 A5.3b: persona mặc định cho tenant zalo-hub chưa cấu hình (C-9)
   app.route("/api/tenant-persona", tenantPersonaRoutes);
   app.route("/api/image-gen", imageRoutes);
   // PHASE-0.85 §Z1.7: cấu hình nhà cung cấp nền tảng cho TTS/STT/nhạc/video/Apify của tenant
   app.route("/api/platform-media", platformMediaRoutes);
+  app.route("/api/tool-keys", toolKeysRoutes); // [2026-10-13 09:27 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — Cấu hình › Khoá công cụ
   app.route("/api/traces", traceRoutes);
   app.route("/api/logs", logRoutes);
   app.route("/api/schedule", scheduleRoutes);
+  app.route("/api/agent-config", agentConfigRoutes); // [2026-10-21 11:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B18b — agent-config@1 (3 tầng: cell · tenant · số)
+  app.route("/api/ops", opsRoutes); // [2026-10-21 09:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B5 — trang "Điều phối" (chỉ admin cell, Q127-1)
 
   // API không khớp route nào phải trả JSON 404, không được rơi xuống SPA
   // fallback bên dưới (client fetch JSON mà nhận HTML thì lỗi rất khó đọc)
@@ -187,7 +227,9 @@ export function buildDashboardApp(): Hono {
   const thuMucWeb = timThuMucWebDist();
   if (thuMucWeb) {
     app.use("/*", setStaticCacheHeaders, serveStatic({ root: thuMucWeb }));
-    app.get("*", serveStatic({ path: path.join(thuMucWeb, "index.html") }));
+    // [2026-10-10 12:16 AM Johnny Chu - Chu Hoàng Anh] BIZCITY-BRAND-UI — chỉ deep link (không đuôi file) mới rơi về index.html. Một FILE
+    // thiếu (ảnh/font/js chưa vào bản build) trả 404 thật: trước đây /logo….png thiếu nhận về index.html, <img> vỡ mà không log nào báo.
+    app.get("*", (c, next) => (DUOI_FILE_TINH.test(c.req.path) ? c.text("Không tìm thấy file", 404) : next()), serveStatic({ path: path.join(thuMucWeb, "index.html") }));
   } else {
     // NÓI RA thay vì im lặng. Trước đây thiếu `web/dist` thì dashboard trả 404
     // trần cho mọi đường dẫn, không một dòng log nào - người ta ngồi đoán giữa

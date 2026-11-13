@@ -46,24 +46,49 @@ function tenantAllows(tenantId: number): boolean {
 /** The embedder of this tenant, or null when vectors are off (no model configured / no key / tenant not allowed) */
 export function embedderFor(tenantId: number): Embedder | null {
   if (testEmbedder !== undefined) return testEmbedder && tenantAllows(tenantId) ? testEmbedder : null;
-  const model = purposeConfig("embeddings")?.primary?.trim();
+  // [2026-10-13 06:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B43 — mục đích của cell là `embedding`; `embeddings` (tên C-2 cũ) vẫn đọc được
+  const model = (purposeConfig("embedding")?.primary?.trim() || purposeConfig("embeddings")?.primary?.trim()) ?? "";
   if (!model || !tenantAllows(tenantId)) return null;
   const base = getEffectiveLlmSettings();
   if (base.provider !== "openai-compatible" || !base.apiKey || !base.baseUrl) return null;
-  const provider = createOpenAICompatible({ name: "bizcity-embed", baseURL: base.baseUrl, apiKey: base.apiKey });
+  const { baseUrl, apiKey } = base;
   return async (texts, who, signal) => {
     const startedAt = Date.now();
-    const r = await embedMany({ model: provider.textEmbeddingModel(model), values: texts, maxParallelCalls: 2, abortSignal: signal, maxRetries: 1 });
-    if (who.tenantId > 0) {
-      void recordSideCallUsage({
-        tenantId: who.tenantId,
-        accountId: who.accountId,
-        purpose: "embeddings",
-        model,
-        usage: { prompt_tokens: r.usage?.tokens ?? 0, completion_tokens: 0, cost_usd: null, cached_tokens: 0, reasoning_tokens: 0 },
-        startedAt,
-      });
+    // [2026-10-13 07:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G5) — "extractor" cho embeddings: SDK bỏ `usage.cost` của nhà cung cấp, nên đọc nó ở chính phản hồi (bản sao) của từng lần gọi. Thiếu cost ⇒ recordLlmUsage định giá theo bảng giá.
+    const spent: { usd: number | null } = { usd: null };
+    const provider = createOpenAICompatible({
+      name: "bizcity-embed",
+      baseURL: baseUrl,
+      apiKey,
+      fetch: async (url, init) => {
+        const res = await fetch(url, init);
+        try {
+          const cost = ((await res.clone().json()) as { usage?: { cost?: unknown } } | null)?.usage?.cost;
+          if (typeof cost === "number" && Number.isFinite(cost)) spent.usd = (spent.usd ?? 0) + cost;
+        } catch {
+          /* chỉ để đo - phản hồi gốc vẫn nguyên */
+        }
+        return res;
+      },
+    });
+    let r: Awaited<ReturnType<typeof embedMany>>;
+    try {
+      r = await embedMany({ model: provider.textEmbeddingModel(model), values: texts, maxParallelCalls: 2, abortSignal: signal, maxRetries: 1 });
+    } catch (err) {
+      // [2026-10-13 07:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G5) — lỗi không còn im lặng: log + một hàng sổ is_error (mọi tenant, kể cả 0), rồi ném lại như trước (caller rơi về BM25)
+      log.warn({ tenantId: who.tenantId, err: err instanceof Error ? err.message : String(err) }, "Embedding thất bại");
+      await recordSideCallUsage({ tenantId: who.tenantId, accountId: who.accountId, purpose: "embeddings", model, usage: null, startedAt, isError: true, errorCode: err instanceof Error ? err.name || "error" : "error" });
+      throw err;
     }
+    // [2026-10-13 07:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G5) — mọi tenant (kể cả 0) vào sổ cái; chờ ghi xong (không `void`) - recordSideCallUsage không ném
+    await recordSideCallUsage({
+      tenantId: who.tenantId,
+      accountId: who.accountId,
+      purpose: "embeddings",
+      model,
+      usage: { prompt_tokens: r.usage?.tokens ?? 0, completion_tokens: 0, cost_usd: spent.usd, cached_tokens: 0, reasoning_tokens: 0 },
+      startedAt,
+    });
     return r.embeddings;
   };
 }

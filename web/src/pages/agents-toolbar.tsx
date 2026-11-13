@@ -43,12 +43,12 @@ export function locAgent(ds: ManagedAgent[], tuKhoa: string): ManagedAgent[] {
 export function DaiSoLieu({ soAgent, soAccount }: { soAgent: number; soAccount: number }) {
   return (
     <div className="mb-5 grid grid-cols-1 divide-y divide-line rounded-2xl border border-line bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-      <O icon={IconBot} nhan="Tổng số agent" so={soAgent} mau="bg-zalo-50 text-zalo-600 dark:bg-zalo-950/50 dark:text-zalo-300" />
+      <O icon={IconBot} nhan="Tổng số agent" so={soAgent} mau="bg-brand-50 text-brand-600" />
       <O
         icon={IconUsers}
         nhan="Tổng account đang dùng"
         so={soAccount}
-        mau="bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"
+        mau="bg-emerald-50 text-emerald-600"
       />
     </div>
   );
@@ -156,7 +156,7 @@ function NutKieuXem({
       title={nhan}
       onClick={() => onChon(dang)}
       className={`flex h-full w-9 items-center justify-center rounded-md transition-colors ${
-        dangChon ? "bg-zalo-50 text-zalo-600 dark:bg-zalo-950/50 dark:text-zalo-300" : "text-ink-soft hover:bg-tile hover:text-ink"
+        dangChon ? "bg-brand-50 text-brand-600" : "text-ink-soft hover:bg-tile hover:text-ink"
       }`}
     >
       <Icon size={20} />

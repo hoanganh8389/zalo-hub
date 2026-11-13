@@ -1,0 +1,41 @@
+{
+  "contract": "executor-registry@1",
+  "id": "journal.entry.void",
+  "connector": "cell",
+  "label": "Hủy dòng sổ",
+  "group": "ledger",
+  "domain": "ledger",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "hủy = đổi trạng thái dòng sổ đã có (void), không tạo dòng mới"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "book_void"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.117 S117-K2a (R-JN-25): hủy theo mã người hỏi tự gõ qua site MCP journal.void; dòng giữ lại, state void; chưa ca thật",
+  "intents": {
+    "examples": [
+      "hủy dòng sổ TC-12 vì ghi nhầm",
+      "huỷ khoản chi CN-5 anh ghi nhầm"
+    ],
+    "keywords": [
+      "hủy dòng sổ",
+      "huỷ dòng sổ",
+      "ghi nhầm",
+      "xoá dòng sổ"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "contract": "oauth-broker@1",
+  "provider": "facebook",
+  "provider_ready": true,
+  "review_pending": false,
+  "plan_allows": true,
+  "tier": "paid",
+  "min_tier": "free",
+  "scopes_locked": [],
+  "scopes_approved": [],
+  "mode_available": ["shared", "own"],
+  "ok": true,
+  "code": ""
+}

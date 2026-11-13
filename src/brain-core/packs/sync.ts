@@ -6,6 +6,8 @@ import { getDb } from "../../db/index.js";
 import { getSnapshot } from "../entitlement/store.js";
 import { brainLogger } from "../log.js";
 import { fetchPackPage, listPacksRemote, type PackClientDeps, type PackList } from "./hub-pack-client.js";
+// [2026-10-07 11:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B4 — nhật ký đồng bộ cho trang Client & MCP
+import { bizcityNoteClientSync } from "./client-sync-log.js";
 import { cleanPackItems } from "./pack-items.js";
 import {
   deletePack,
@@ -147,9 +149,11 @@ export async function syncAccountPacks(
       }
     }
     report.code = overallCode(report.principals.map((p) => p.code));
+    bizcityNoteClientSync(tenantId, account.id, { kind: "pack_sync", ok: report.code === "ok" || report.code === "not_modified", detail: { code: report.code, pulled: report.pulled, unchanged: report.unchanged, deleted: report.deleted, errors: report.errors, capped: report.capped } });
     return report;
   } catch (err) {
     log.warn({ tenantId, err: err instanceof Error ? err.message : String(err) }, "Đồng bộ gói lỗi - giữ bản cũ");
+    bizcityNoteClientSync(tenantId, account.id, { kind: "pack_sync", ok: false, detail: { code: "hub_unreachable" } });
     return { ...report, code: "hub_unreachable" };
   } finally {
     running.delete(k);
@@ -293,6 +297,33 @@ export function schedulePackSync(tenantId: number, accountId = "", delayMs = 2_0
   }, delayMs);
   timer.unref?.();
   pending.set(k, timer);
+}
+
+/**
+ * [2026-10-11 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P8 — an AWAITED sync of one number with a ceiling: a day question
+ * ("hôm nay ghi gì") waits at most `timeoutMs` for the latest copy, then answers from whatever is there (the sync goes on in
+ * the background). Returns the report code, or "timeout". Never throws.
+ */
+export async function syncAccountPacksNow(tenantId: number, accountId: string, timeoutMs = 3_000): Promise<PackSyncReport["code"] | "timeout" | "no_account"> {
+  if (tenantId <= 0 || !env.CELL_SECRET) return "disabled";
+  try {
+    const acc = (await listAccountsOfTenant(tenantId)).find((a) => a.id === accountId);
+    if (!acc) return "no_account";
+    checkedAt.set(keyOf(tenantId, accountId), Date.now());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), timeoutMs);
+      timer.unref?.();
+    });
+    const run = syncAccountPacks(tenantId, acc).then((r) => r.code).catch(() => "timeout" as const);
+    try {
+      return await Promise.race([run, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return "timeout";
+  }
 }
 
 /** Freshness (60 s): a turn that read a pack asks for a background re-check when the last one is older than that */

@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "memory.save",
+  "connector": "cell",
+  "label": "Ghi nhớ điều về người đang trò chuyện",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R1",
+  "scope": "thread",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "ký ức của trợ lý - sổ máy memories"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "save_memory"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "nhớ là anh thích gọi là sếp",
+      "ghi nhớ: khách hàng VIP là chị Lan",
+      "từ nay nhớ giúp em trả lời ngắn gọn"
+    ],
+    "keywords": [
+      "ghi nhớ",
+      "nhớ là",
+      "từ nay nhớ"
+    ]
+  }
+}

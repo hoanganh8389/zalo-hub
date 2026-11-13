@@ -1,0 +1,8 @@
+{
+  "contract": "phase-0.140/doc-understanding",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "entry-meta.v1_1.json": "13bef8cab6f439bb36f1f641812e6c4976de35c08192ad792b18381ebb6fe8db"
+  }
+}

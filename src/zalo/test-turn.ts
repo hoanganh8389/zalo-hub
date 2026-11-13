@@ -1,6 +1,7 @@
 import { zaloChannelPort } from "../agent/channel-port.js";
 import { ThreadType, type API } from "zca-js";
 import { runAgentTurn, type AgentTurnParams } from "../agent/agent-loop.js";
+import { partialUsageOfSteps } from "../brain-core/usage/read-usage.js"; // [2026-10-13 07:32 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G4)
 import type { StepTrace } from "../agent/agent-step-trace.js";
 import type { TurnAxis } from "../agent/turn-axis.js";
 import type { AgentMode } from "../config/owner-agent-block.js";
@@ -197,6 +198,7 @@ export async function runTestTurn(
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), deps.timeoutMs ?? TEST_TIMEOUT_MS);
   const simulated: { name: string; input: unknown }[] = [];
+  const stepSink: { providerMetadata?: unknown; usage?: unknown }[] = []; // [2026-10-13 07:32 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G4) + S107-B30 — bước đã tính tiền kể cả khi lượt hỏng
   try {
     const reasons = await silenceReasons(input, msg);
     const trace: StepTrace[] = [];
@@ -214,9 +216,10 @@ export async function runTestTurn(
         // PHASE-0.81 A3.5b: mục đích `test_turn` - cùng Guru/context/notebook như lượt thật, usage tách riêng
         purpose: "test_turn",
         axis,
+        stepSink,
       }),
     );
-    if (tenantId > 0) {
+    if (tenantId >= 0) { // [2026-10-13 07:32 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G4) — tenant 0 (chủ cell) cũng vào sổ cái
       await recordSideCallUsage({
         tenantId,
         accountId: input.account.id,
@@ -245,6 +248,8 @@ export async function runTestTurn(
       },
     };
   } catch (err) {
+    // [2026-10-13 07:32 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G4) — lượt Thử bot hỏng giữa chừng vẫn ghi token/tiền các bước đã chạy (is_error)
+    if (stepSink.length > 0) await recordSideCallUsage({ tenantId, accountId: input.account.id, purpose: "test_turn", model: "", usage: partialUsageOfSteps(stepSink), startedAt: started, isError: true, errorCode: abort.signal.aborted ? "timeout" : "turn_failed" }).catch(() => {});
     if (abort.signal.aborted) throw new TestTurnFailedError("test_turn_timeout", "Bot trả lời quá lâu (hơn 40 giây).");
     const denied = detectOnBehalfDenied(err) ?? brainDenyReason(err);
     if (denied) throw new TestTurnFailedError("ai_denied", denied);

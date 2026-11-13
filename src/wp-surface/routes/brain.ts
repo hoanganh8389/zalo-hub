@@ -35,7 +35,18 @@ import { checkThreadJobCap } from "../../scheduler/scheduled-job-thread-cap.js";
 import { getAccountStats } from "../../server/overview-stats.js";
 import { startOfDayUtc } from "../../shared/zone-time.js";
 import { audit } from "../../tenant/audit-log.js";
+import { AGENT_FIXED, AGENT_LIMITS, STAFF_QUEST_KEY, limitWithOrigin, resolveAgentConfig, saveAgentConfigLayer, staffQuestWithOrigin, type AgentLimitKey } from "../../config/agent-config.js";
 import { toolDecisionForTenant } from "../../agent/tools/tenant-tool-policy.js";
+import { planViewForTenant } from "../../agent/tools/tenant-plan-view.js";
+import { quotaReachedText } from "../../brain-core/entitlement/cap-reason-text.js";
+import { mcpManifestForAccount } from "../../agent/tools/mcp-capabilities-manifest.js";
+import { buildRegistryView } from "../../ops/ops-registry.js"; // [2026-10-22 05:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S128-C2
+import { buildBotAccounts, buildTrackView } from "../../ops/ops-track.js"; // [2026-10-22 11:47 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S128-U15 / U17
+import { recordCaseFeedback } from "../../ops/case-feedback.js"; // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B13
+import { buildCaseScoreboard, clampDays, loadCaseFeedback } from "../../ops/case-scoreboard.js"; // PHASE-0.145 S145-B15
+// [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — overview thêm policy.version
+import { bizcityPeekGuruPolicy } from "../guru-context-client.js";
+import { bizcityPolicyOverview } from "../../agent/policy/brain-policy.js";
 import { fail } from "../errors.js";
 import { accountOfTenant, notFoundAccount, type WpEnv } from "../middleware.js";
 import { wpRuntime } from "../runtime.js";
@@ -232,8 +243,56 @@ export const brainRoutes = new Hono<WpEnv>()
     const accs = await accountsInScope(c, queryAccount(c));
     if (!accs) return notFoundAccount(c);
     const items = [];
-    for (const a of accs) items.push(...(await listJobsForAccount(a.id)));
-    return c.json({ ok: true, items, timezone: botTimeZone() });
+    // [2026-10-28 06:10 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B3 — dòng lịch thông báo nhóm (payload = gói JSON có uid) ở trang "Lịch thông báo", không ở tab Lịch
+    for (const a of accs) items.push(...(await listJobsForAccount(a.id)).filter((j) => !j.broadcastRef));
+    return c.json({ ok: true, items, system: accs.flatMap((a) => scheduleSystemRows(a.id)), timezone: botTimeZone() });
+  })
+
+  // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B13 (doc 55 §3–§4, doc 56 §5–§6, fixture s145/case-feedback.v1.json) — one survey answer
+  // from the Gateway /guide page (site REST ⇒ Hub ⇒ here) ⇒ ONE audit_log row action='case.feedback'. Codes + numbers only (unknown keys dropped by zod,
+  // no free-text field exists); principal + role are set by the site server. account_id (relay query or body) must be a number of this tenant.
+  .post("/brain/case-feedback", async (c) => {
+    const t = c.get("tenant");
+    const raw = await bodyWithAccount(c);
+    const accs = await listAccountsOfTenant(t.keyId);
+    const acc = raw && typeof raw === "object" ? (raw as { account_id?: unknown }).account_id : undefined;
+    if (typeof acc === "string" && acc !== "" && !accs.some((a) => a.id === acc)) return notFoundAccount(c);
+    const r = await recordCaseFeedback({ tenantId: t.keyId, accountIds: accs.map((a) => a.id), requestId: t.requestId, raw });
+    if (!r.ok) return c.json({ ok: false, success: false, code: r.error, error: r.error, message: r.message, hint: "Gửi lại phiếu đúng hợp đồng case-feedback@1.", help_code: `zalo_hub_${r.error}` }, 400);
+    return c.json({ ok: true, id: r.id, turn_ref: r.turn_ref, supersedes: r.supersedes });
+  })
+
+  // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B15 — the user success per case of this tenant (optional number / round), `mine` for one principal
+  .get("/brain/case-scoreboard", async (c) => {
+    const t = c.get("tenant");
+    const accountId = queryAccount(c);
+    if (accountId && !(await accountOfTenant(c, accountId))) return notFoundAccount(c);
+    const round = c.req.query("round");
+    const principal = c.req.query("principal");
+    if (round !== undefined && round !== "" && !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(round)) return fail(c, 400, "invalid_param", "round không hợp lệ");
+    if (principal !== undefined && principal !== "" && !/^[a-z]{1,3}:[0-9a-f]{4,16}$/.test(principal)) return fail(c, 400, "invalid_param", "principal không hợp lệ");
+    const days = clampDays(c.req.query("days") ?? 30);
+    const rows = await loadCaseFeedback({ tenantId: t.keyId, ...(accountId ? { accountId } : {}) }, days);
+    return c.json(buildCaseScoreboard(rows, { days, round: round || null, principal: principal || null }));
+  })
+
+  // [2026-10-21 11:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B27 (doc 56 §2.3) — a SYSTEM row of the number's "Lịch" tab. Only `idle` is editable
+  // (agent-config identity layer, SESSION_IDLE_HOURS 1–48); `ops_day` is shown, never edited (no fixed digest hour exists in code — doc 56 §2.4 deviation).
+  .patch("/brain/schedule/system/:id", async (c) => {
+    const t = c.get("tenant");
+    const parsed = bodyAccount.extend({ hours: z.number().int().nullable() }).safeParse(await bodyWithAccount(c));
+    if (!parsed.success) return fail(c, 400, "invalid_param", "cần account_id + hours (số nguyên, null = về mặc định)");
+    const acc = await accountOfTenant(c, parsed.data.account_id);
+    if (!acc) return notFoundAccount(c);
+    const id = c.req.param("id");
+    if (id !== "idle") return fail(c, id === "ops_day" ? 409 : 404, id === "ops_day" ? "not_editable" : "system_row_not_found", id === "ops_day" ? "Dòng này chỉ để xem." : "Không có dòng hệ thống này.");
+    const r = await saveAgentConfigLayer("identity", "SESSION_IDLE_HOURS", parsed.data.hours, { accountId: acc.id, tenantId: t.keyId });
+    if (!r.ok) {
+      const [min, max] = AGENT_LIMITS.SESSION_IDLE_HOURS;
+      return fail(c, r.code === "out_of_range" ? 400 : 409, r.code, r.code === "out_of_range" ? `Số giờ phải từ ${min} đến ${max}.` : "Không lưu được.");
+    }
+    await audit({ tenantId: t.keyId, accountId: acc.id, action: "schedule.system.update", detail: { row: id, hours: parsed.data.hours }, requestId: t.requestId });
+    return c.json({ ok: true, system: scheduleSystemRows(acc.id) });
   })
 
   .get("/brain/schedule/:id/runs", async (c) => {
@@ -281,8 +340,12 @@ export const brainRoutes = new Hono<WpEnv>()
           staff_total: staffCounts(a.ownerAgent).total,
           staff_with_modes: staffCounts(a.ownerAgent).withModes,
         },
+        // owner request 2026-10-01 (Kiểm tra gói quyền): the plan gate as THIS number sees it - read-only, no hash/secret
+        plan: await planViewForTenant(a.tenantId, ag),
         stats: await getAccountStats(a.id, startOfToday),
         usage_7d: await getDailyUsage(a.id, since, tz),
+        // [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — brain-policy@1 đang cache cho số: {version, ask_threshold, packs:n} (không in trọng số); null = chưa có
+        policy: bizcityPolicyOverview(bizcityPeekGuruPolicy(keyId, a.id, ag)),
       });
     }
     const one = accounts.length === 1 ? accounts[0]! : null;
@@ -295,6 +358,9 @@ export const brainRoutes = new Hono<WpEnv>()
       ...(one ? { agent_ref: one.agent_ref, agent_id: one.agent_id, persona_chars: one.persona_chars, persona_source: one.persona_source } : {}),
       snapshot: snap ? { allowed: snap.allowed, updated_at: snap.updated_at, expires_at: snap.expires_at } : null,
       platform_config_version: platformConfigVersion(),
+      // PHASE-0.88 L3-3 (bizcity-mcp-capabilities@1.0.0): one manifest PER NUMBER (this route is per key) - additive field,
+      // computed from bundle + C-1 snapshot + cached tools/list only (no site call); principals by role + 8-hex ref
+      mcp: accs.map((a) => mcpManifestForAccount(keyId, a)),
     });
   })
 
@@ -334,9 +400,45 @@ export const brainRoutes = new Hono<WpEnv>()
         disabled_by_account: acc.disabledTools.includes(t.key),
         available: decision.ok && (t.available ? t.available({ agent, account: acc }) : true),
         unavailable_reason: decision.ok ? undefined : decision.reason,
+        // PHASE-0.89 S89-Q3: `quota_reached` says when the Hub reopens the tool, with the sentence the model/user would get
+        ...(!decision.ok && decision.reason === "quota_reached"
+          ? { resets_at: decision.resets_at, unavailable_reason_text: quotaReachedText(decision.resets_at, t.label, botTimeZone()) }
+          : {}),
       };
     });
     return c.json({ ok: true, items });
+  })
+
+  // [2026-10-22 12:02 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-C5 / H2 (doc 56 §1.4) — agent-config@1 of ONE number for the site's "Cấu hình" tab:
+  // per key the cell value (read-only), the tenant layer (the plan only narrows models), the number's own override (editable) and the value in use.
+  .get("/brain/agent-config", async (c) => {
+    const acc = await accountOfTenant(c, queryAccount(c) ?? "");
+    if (!acc) return notFoundAccount(c);
+    return c.json(agentConfigView(c.get("tenant").keyId, acc.id));
+  })
+
+  // [2026-10-22 05:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S128-C2 (D128-3) — registry-view@1 for the site's "Cấu hình" tab ("Trợ lý làm được gì"), read-only.
+  // One list per tenant (executors + listed MCP tools + delegating skills + code layers); the account only proves the number is this tenant's.
+  .get("/brain/registry", async (c) => {
+    const acc = await accountOfTenant(c, queryAccount(c) ?? "");
+    if (!acc) return notFoundAccount(c);
+    return c.json({ ok: true, ...(await buildRegistryView(c.get("tenant").keyId)) });
+  })
+
+  // [2026-10-22 11:47 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 TwinZalo S128-U15 (doc 68 ⑭) — track-view@1 of ONE number: week ring · gate numbers · feedback ⇒ lessons (owner copy)
+  .get("/brain/scoreboard", async (c) => {
+    const acc = await accountOfTenant(c, queryAccount(c) ?? "");
+    if (!acc) return notFoundAccount(c);
+    return c.json(await buildTrackView(c.get("tenant").keyId, acc.id, botTimeZone()));
+  })
+
+  // [2026-10-22 11:47 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 TwinZalo S128-U17 (doc 68 ⑱) — bot-accounts@1: every number of the tenant (status · today · staff · 7 days).
+  // The account only proves the caller is this tenant; the site shows it to its admin only.
+  .get("/brain/accounts", async (c) => {
+    const acc = await accountOfTenant(c, queryAccount(c) ?? "");
+    if (!acc) return notFoundAccount(c);
+    const rt = wpRuntime();
+    return c.json(await buildBotAccounts(c.get("tenant").keyId, botTimeZone(), (id) => rt.isAccountRunning(id)));
   })
 
   .get("/brain/tuning-registry", async (c) => {
@@ -357,6 +459,22 @@ export const brainRoutes = new Hono<WpEnv>()
   })
 
   // ── ghi ──
+  // [2026-10-22 12:02 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-C5 — write ONE key of the number's own layer (identity). null = back to the layer below.
+  .patch("/brain/agent-config", async (c) => {
+    const t = c.get("tenant");
+    const parsed = bodyAccount.extend({ key: z.string().min(1).max(40), value: z.number().int().nullable() }).safeParse(await bodyWithAccount(c));
+    if (!parsed.success) return fail(c, 400, "invalid_param", "cần account_id + key + value (số nguyên, null = về tầng dưới)");
+    const acc = await accountOfTenant(c, parsed.data.account_id);
+    if (!acc) return notFoundAccount(c);
+    const r = await saveAgentConfigLayer("identity", parsed.data.key, parsed.data.value, { accountId: acc.id, tenantId: t.keyId });
+    if (!r.ok) {
+      const lim = (AGENT_LIMITS as Record<string, readonly number[]>)[parsed.data.key];
+      return fail(c, r.code === "locked" ? 409 : 400, r.code, r.code === "out_of_range" ? (lim ? `Giá trị phải từ ${lim[0]} đến ${lim[1]}.` : "Chỉ nhận bật (1) / tắt (0).") : r.code === "locked" ? "Ô này khoá theo luật / gói." : "Không có ô này.");
+    }
+    await audit({ tenantId: t.keyId, accountId: acc.id, action: "agent_config.update", detail: { key: parsed.data.key, value: parsed.data.value }, requestId: t.requestId });
+    return c.json(agentConfigView(t.keyId, acc.id));
+  })
+
   .post("/brain/threads/:t/pause", async (c) => {
     const t = c.get("tenant");
     const body = bodyAccount.extend({ minutes: z.number().int().min(1).max(1440).optional() }).safeParse(await bodyWithAccount(c));
@@ -420,7 +538,7 @@ export const brainRoutes = new Hono<WpEnv>()
     const ok = await deleteMemoryFact(acc.id, id);
     if (!ok) return fail(c, 404, "memory_not_found", "Fact không tồn tại");
     await audit({ tenantId: t.keyId, accountId: acc.id, action: "memory.delete", detail: { id }, requestId: t.requestId });
-    await emitHubEvent(acc.id, { event: "memory_upsert", account_id: acc.id, bridge_instance_id: env.CELL_ID, from_user_id: "", fact_id: id, text: "", op: "delete" });
+    // [2026-10-08 07:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-G-10 — không phát `memory_upsert` nữa (đã bỏ; ghi nhớ dài hạn sống ở client qua MCP memory.*)
     return c.json({ ok: true });
   })
 
@@ -515,3 +633,51 @@ export const brainRoutes = new Hono<WpEnv>()
     await audit({ tenantId: t.keyId, accountId: acc.id, action: "schedule.run", detail: { job: job.id, status: run?.status }, requestId: t.requestId });
     return c.json({ ok: true, run: run ?? null });
   });
+
+/**
+ * [2026-10-21 11:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B27 — the system rows of a number's schedule (not in scheduled_jobs, never deleted):
+ *   idle     a new session after N hours without a message (agent-config SESSION_IDLE_HOURS, identity > cell > env > 6)
+ *   ops_day  the owner's "today" sheet in BrainLedger (ops-day@1 owner copy, pushed every 10 minutes) — shown only
+ */
+export type ScheduleSystemRow =
+  | { id: "idle"; account_id: string; name: string; kind: "system"; hours: number; origin: string; min: number; max: number; editable: ["hours"] }
+  | { id: "ops_day"; account_id: string; name: string; kind: "system"; every_minutes: number; editable: [] };
+export function scheduleSystemRows(accountId: string): ScheduleSystemRow[] {
+  const idle = limitWithOrigin("SESSION_IDLE_HOURS", accountId);
+  const [min, max] = AGENT_LIMITS.SESSION_IDLE_HOURS;
+  return [
+    { id: "idle", account_id: accountId, name: "Phiên mới khi nghỉ", kind: "system", hours: idle.value, origin: idle.origin, min, max, editable: ["hours"] },
+    { id: "ops_day", account_id: accountId, name: "Sổ hôm nay của trợ lý (BrainLedger)", kind: "system", every_minutes: 10, editable: [] },
+  ];
+}
+
+/**
+ * [2026-10-22 12:02 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-C5 — the site's view of agent-config@1 for one number (`agent-config-view@1.0.0`):
+ * rows = the keys a number may change + the purpose models (read-only here) + the rule-fixed limits (locked). Names / numbers / model ids only.
+ */
+const LIMIT_LABEL: Record<AgentLimitKey, { label: string; unit: string }> = {
+  QUEST_PARALLEL: { label: "Bước chạy song song tối đa", unit: "bước" },
+  QUEST_DEADLINE_S: { label: "Hạn giờ của một việc nền", unit: "giây" },
+  QUEST_OWNER_WAIT_MIN: { label: "Chờ chủ trả lời câu hỏi", unit: "phút" },
+  SESSION_IDLE_HOURS: { label: "Phiên mới khi nghỉ", unit: "giờ" },
+};
+export function agentConfigView(tenantId: number, accountId: string) {
+  const cfg = resolveAgentConfig(tenantId, accountId);
+  const limits = (Object.keys(AGENT_LIMITS) as AgentLimitKey[]).map((k) => {
+    const [min, max, dflt] = AGENT_LIMITS[k];
+    const cell = limitWithOrigin(k, null);
+    const mine = limitWithOrigin(k, accountId);
+    return { key: k, ...LIMIT_LABEL[k], min, max, default: dflt, cell: { value: cell.value, origin: cell.origin }, identity: mine.origin === "identity" ? mine.value : null, effective: { value: mine.value, origin: mine.origin } };
+  });
+  const staffCell = staffQuestWithOrigin(null);
+  const staffMine = staffQuestWithOrigin(accountId);
+  return {
+    ok: true,
+    contract: "agent-config-view@1.0.0",
+    agent_config: cfg.contract,
+    limits,
+    switches: [{ key: STAFF_QUEST_KEY, label: "Nhân sự được giao việc nền nhiều bước", cell: { value: staffCell.value, origin: staffCell.origin }, identity: staffMine.origin === "identity" ? staffMine.value : null, effective: { value: staffMine.value, origin: staffMine.origin } }],
+    purposes: Object.entries(cfg.purposes).map(([purpose, p]) => ({ purpose, model: p.model, origin: p.origin, locked: p.locked })),
+    fixed: Object.entries(AGENT_FIXED).map(([key, f]) => ({ key, value: f.value, why: f.why })),
+  };
+}

@@ -1,0 +1,12 @@
+{
+  "contract": "phase-0145-fixtures/1",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "case-feedback.v1.json": "b91d2a829ca7e91542da288486012011bf09cd160203280c3a7298a1c7d9e49e",
+    "journal-find.v145.json": "944782f9770ad7f7482dd79828ba9d6b4149fef2cc68162df0021b82f20b6898",
+    "journal-pipeline.batch.json": "3bec21bee7a5dab54ae3bc7044a0e4ae669ce74b40015a0fbe766a31f6c8a505",
+    "owner-capture.batch.json": "ab99e23b0f91e1229496a0a63ccb0f534544c29ee54be846fb7ff68f87f04bef",
+    "vault-tags.v1.json": "7cbcf8b3fc2ad9d6887fb0ee21b47698cd8d03dc8e60af8fb83ec62a2d6ea89c"
+  }
+}

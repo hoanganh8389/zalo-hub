@@ -44,7 +44,6 @@ export const DEFAULT_KNOWN_EVENTS = [
   "bot_reply",
   "thread_state",
   "supersede_notify",
-  "memory_upsert",
   "tenant_deleted",
   "session_superseded",
   "session_event",

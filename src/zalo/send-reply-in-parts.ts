@@ -3,6 +3,7 @@ import { enqueueSend } from "../middleware/rate-limiter.js";
 import { createLogger } from "../shared/logger.js";
 import { chiaTheoNganSachByte, demDoanBoDinhDang } from "./split-styled-message.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
+import { membersOf, mentionsFromText } from "./group-member-directory.js"; // [2026-11-12 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-7
 
 /**
  * Gửi câu trả lời của agent xuống Zalo, cắt thành nhiều tin khi quá dài.
@@ -19,8 +20,8 @@ const log = createLogger("send-reply");
  * Câu trả lời khi bot hỏng giữa chừng. Im lặng bỏ treo người nhắn là hành vi
  * tệ nhất: họ không biết nên chờ hay nhắn lại.
  */
-export const TECHNICAL_ERROR_REPLY =
-  "Mình đang gặp trục trặc kỹ thuật nên chưa trả lời được tin này, bạn nhắn lại giúp mình sau ít phút nhé.";
+// [2026-10-19 05:55 PM Johnny Chu - Chu Hoàng Anh] lời chủ (19/10): câu cũ "Mình đang gặp trục trặc kỹ thuật…" nghe như bot hỏng hẳn; câu mới mời nhắn nhắc lại cho tự nhiên.
+export const TECHNICAL_ERROR_REPLY = "Dạ, đợi chút ạ, em đang xử lý, nếu em mải làm, chưa trả lời ngay, plz, nhắn nhắc em nhé ạ.";
 
 /**
  * Câu riêng cho từng loại lỗi provider.
@@ -264,7 +265,11 @@ async function guiReplyInParts(
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i]!;
     try {
-      const msgId = await sendOneCoDuongLui(target, part.text, part.styles, i === 0 ? mentionsDoanDau : undefined);
+      // [2026-11-12 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-7 — "@Tên" model tự viết, khớp danh bạ nhóm ⇒ mention thật (model không cần gọi tag_member chỉ để nhắc tên); danh bạ chỉ có nhóm nên DM không đổi gì
+      const dauDoan = i === 0 ? (mentionsDoanDau ?? []) : [];
+      const tuChu = mentionsFromText(part.text, membersOf(target.threadKey), dauDoan);
+      const mentionsDoan = dauDoan.length + tuChu.length > 0 ? [...dauDoan, ...tuChu] : undefined;
+      const msgId = await sendOneCoDuongLui(target, part.text, part.styles, mentionsDoan);
       delivered.push(part.text);
       if (msgId) sentMsgIds.push(msgId);
       daGuiTungDoan.push({ text: part.text, msgId });

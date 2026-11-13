@@ -1,0 +1,25 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "scenario.status",
+  "notes": [
+    "[2026-10-07 11:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B1 (doc 10 D94-12, doc 50 §3). Hub → cell `GET /wp/packs/automation/status?account_id=` (Bearer cell secret + X-BizCity-Key-Id). Site asks through the Hub relay `GET bizcity/v1/zalo-hub/scenario/status?account_id=` (S94-H1, Bearer site 1API key) to compare `item_rev` per scenario with what it would export.",
+    "Only labels: slug, status, item_rev. Never keywords/inputs (the site has them), never a user hash."
+  ],
+  "request": { "method": "GET", "path": "/wp/packs/automation/status?account_id=1711111111111", "headers": { "Authorization": "Bearer <cell-secret>", "X-BizCity-Key-Id": "123" } },
+  "response": {
+    "ok": true,
+    "account_id": "1711111111111",
+    "version": "v-7c1e09a2",
+    "as_of": "2026-10-07T21:59:00+07:00",
+    "fetched_at": "2026-10-07T21:59:40+07:00",
+    "item_count": 4,
+    "items": [
+      { "slug": "web_post", "status": "not_configured", "item_rev": "7c1e09a2" },
+      { "slug": "fb_post", "status": "usable", "item_rev": "51ab9e30" },
+      { "slug": "tra_don", "status": "usable", "item_rev": "0d93ff12" },
+      { "slug": "astro_van_han", "status": "usable", "item_rev": "c40e1b77" }
+    ],
+    "stale": false
+  },
+  "response_missing": { "ok": true, "account_id": "1711111111111", "version": "", "as_of": "", "fetched_at": "", "item_count": 0, "items": [], "stale": false, "code": "pack_missing" }
+}

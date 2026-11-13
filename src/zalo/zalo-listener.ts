@@ -5,6 +5,25 @@ export type RawMessageHandler = (rawMessage: unknown) => Promise<void> | void;
 
 const MAX_RECONNECT_DELAY_MS = 60_000;
 
+/** zca-js `CloseReason`: 3000 = nick này đã có phiên listener khác, 3003 = bị đá */
+const CLOSE_DUPLICATE = 3000;
+const CLOSE_KICKED = 3003;
+/** Phiên khác đang giữ nick: kết nối lại dồn dập chỉ đá qua đá lại - lùi dài hơn hẳn */
+const CONFLICT_BASE_DELAY_MS = 30_000;
+const MAX_CONFLICT_DELAY_MS = 300_000;
+/** Kết nối sống ít nhất chừng này mới coi là ổn định và đặt lại bộ đếm lùi */
+const STABLE_AFTER_MS = 30_000;
+
+export function isSessionConflictClose(code: number): boolean {
+  return code === CLOSE_DUPLICATE || code === CLOSE_KICKED;
+}
+
+export function reconnectDelayMs(attempt: number, code: number): number {
+  return isSessionConflictClose(code)
+    ? Math.min(MAX_CONFLICT_DELAY_MS, CONFLICT_BASE_DELAY_MS * 2 ** attempt)
+    : Math.min(MAX_RECONNECT_DELAY_MS, 2 ** attempt * 1000);
+}
+
 /**
  * Start listener cho 1 account, tự reconnect với backoff khi bị đóng.
  * Lưu ý: Zalo chỉ cho 1 web listener/account - mở Zalo Web trên trình duyệt
@@ -15,10 +34,13 @@ export function startListener(
   accountId: string,
   api: API,
   onMessage: RawMessageHandler,
+  /** [2026-10-20 10:12 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 — sự kiện nhóm (chủ thêm trợ lý vào nhóm ⇒ tự bật theo dõi) */
+  onGroupEvent?: (ev: unknown) => void | Promise<void>,
 ): () => void {
   const log = createLogger(`listener:${accountId}`);
   let stopped = false;
   let reconnectAttempts = 0;
+  let connectedAt = 0;
 
   api.listener.on("message", (message) => {
     Promise.resolve(onMessage(message)).catch((err) =>
@@ -26,8 +48,16 @@ export function startListener(
     );
   });
 
+  if (onGroupEvent) {
+    api.listener.on("group_event", (ev) => {
+      Promise.resolve(onGroupEvent(ev)).catch((err) => log.warn({ err: String(err) }, "Lỗi xử lý sự kiện nhóm"));
+    });
+  }
+
   api.listener.onConnected(() => {
-    reconnectAttempts = 0;
+    // Không đặt lại bộ đếm ngay: kết nối bị đóng sau vài ms (phiên khác giữ nick)
+    // từng khiến `attempt` luôn = 1 và vòng kết nối lại chạy mỗi ~2 giây mãi mãi
+    connectedAt = Date.now();
     log.info("Listener đã kết nối");
   });
 
@@ -45,12 +75,21 @@ export function startListener(
     log.error({ error }, "Listener báo lỗi");
   });
 
-  api.listener.onClosed(() => {
+  api.listener.onClosed((code: number, reason: string) => {
     if (stopped) return;
-    const backoff = Math.min(MAX_RECONNECT_DELAY_MS, 2 ** reconnectAttempts * 1000);
-    const delay = backoff + Math.floor(Math.random() * 1000);
+    if (connectedAt > 0 && Date.now() - connectedAt >= STABLE_AFTER_MS) reconnectAttempts = 0;
+    connectedAt = 0;
+    const conflict = isSessionConflictClose(code);
+    const delay = reconnectDelayMs(reconnectAttempts, code) + Math.floor(Math.random() * 1000);
     reconnectAttempts += 1;
-    log.warn({ attempt: reconnectAttempts, delayMs: delay }, "Listener bị đóng - sẽ kết nối lại");
+    if (conflict) {
+      log.error(
+        { code, reason, attempt: reconnectAttempts, delayMs: delay },
+        "Listener bị đóng vì nick đang có phiên khác (Zalo Web / cell khác / zca cũ) - tin khách sẽ không về cho tới khi phiên kia dừng",
+      );
+    } else {
+      log.warn({ code, reason, attempt: reconnectAttempts, delayMs: delay }, "Listener bị đóng - sẽ kết nối lại");
+    }
 
     setTimeout(() => {
       if (stopped) return;

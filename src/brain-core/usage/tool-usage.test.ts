@@ -79,9 +79,10 @@ describe("recordToolUsage (Z4.2)", () => {
     assert.ok(!("message_text" in payload) && !("text" in payload), "event Hub không kèm nội dung tin");
 
     // Khớp bộ khoá với fixture C85-2 (Z0) - bỏ khoá nội bộ `event` (không lên wire) và số thời gian
+    // [2026-10-13 02:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B7 — 1.2 chỉ THÊM `tool_kind` + `ledger_seq` (fixture s107/usage-batch.v12.json)
     const fixtureEvent = (s85Body<{ events: Record<string, unknown>[] }>("usage-batch.mixed").events as Record<string, unknown>[]).find((e) => e.type === "tool_usage")!;
     const wireKeys = Object.keys(payload).filter((k) => k !== "event").sort();
-    assert.deepEqual(wireKeys, Object.keys(fixtureEvent).sort(), "hình dạng event tool_usage phải khớp fixture C85-2 (Z0)");
+    assert.deepEqual(wireKeys, [...Object.keys(fixtureEvent), "tool_kind", "ledger_seq", "platform", "channel_ref", "surface"].sort(), "hình dạng event tool_usage = C85-2 (Z0) + phần thêm 1.2");
   });
 
   it("tenant 0 (chủ cell) ⇒ 1 dòng DB, 0 event Hub", async () => {

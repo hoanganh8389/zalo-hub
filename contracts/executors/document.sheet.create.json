@@ -1,0 +1,51 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.sheet.create",
+  "connector": "zalo_personal",
+  "label": "Tạo bảng tính (Excel, CSV)",
+  "group": "document",
+  "domain": "document",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.document.output",
+    "title_from": "file_name"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_excel_file",
+    "create_csv_file"
+  ],
+  "meter": {
+    "label": "bảng tính"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tạo file excel danh sách khách hàng",
+      "tạo file excel danh sách lớp học gồm tên và số điện thoại",
+      "làm bảng tính chi phí tháng này",
+      "xuất excel báo cáo doanh thu",
+      "lập bảng excel lịch trực"
+    ],
+    "keywords": [
+      "file excel",
+      "bảng tính",
+      "excel",
+      "xlsx",
+      "csv",
+      "xuất excel",
+      "tạo file excel"
+    ]
+  }
+}

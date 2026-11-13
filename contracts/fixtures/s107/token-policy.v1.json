@@ -1,0 +1,32 @@
+{
+  "contract": "token-policy@1",
+  "name": "token-policy.v1",
+  "notes": "PHASE-0.107 S107-H35 (owner: the cell's rate is the ONE source of truth). The cell pushes its effective GLOBAL milestone (dashboard Cấu hình › Giá trị tăng token › Mốc chung) to the Hub, which reads its USD→VND rate from it. Route: POST <HUB>/wp-json/bizcity/v1/zalo-hub/token-policy, Bearer = the cell secret (same boundary as usage-ledger). Sent when a global milestone is created and on a timer, so a Hub that was down catches up. The Hub keeps one record; a milestone OLDER than the one it holds is answered 200 {state:'stale'} and ignored, an identical one is {state:'unchanged'}. Only global numbers travel: no tenant, no per-tenant override, no row of the ledger.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/token-policy",
+    "headers": { "Authorization": "Bearer <cell secret>", "Content-Type": "application/json" }
+  },
+  "body": {
+    "contract": "token-policy@1",
+    "cell_id": "zh-hn-1",
+    "global": {
+      "policy_id": 3,
+      "usd_vnd_rate": 26500,
+      "markup_pct": 100,
+      "effective_from": "2026-10-13T09:21:00.000Z"
+    }
+  },
+  "responses": {
+    "stored": { "status": 200, "body": { "ok": true, "state": "stored", "usd_vnd_rate": 26500 } },
+    "unchanged": { "status": 200, "body": { "ok": true, "state": "unchanged", "usd_vnd_rate": 26500 } },
+    "stale": { "status": 200, "body": { "ok": true, "state": "stale", "usd_vnd_rate": 26500 } },
+    "invalid": { "status": 400, "body": { "ok": false, "code": "invalid_payload", "reason_bucket": "invalid_param" } },
+    "unauthorized": { "status": 401, "body": { "ok": false, "code": "unauthorized", "reason_bucket": "service_auth_failed" } }
+  },
+  "rules": {
+    "usd_vnd_rate": "number, 0 < rate < 1,000,000; a cell with no rate does NOT send (the Hub keeps its fallback)",
+    "markup_pct": "number, 0..200 (the bonus % the cell applies)",
+    "effective_from": "ISO-8601 instant of the milestone; the Hub orders by it"
+  }
+}

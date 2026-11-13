@@ -8,6 +8,8 @@ import { downloadFromPublicUrl } from "../../shared/safe-remote-download.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { wrapUntrustedContent } from "./wrap-untrusted-content.js";
 import { getTuning } from "../../config/runtime-tuning-settings.js";
+import { skillUrlSource } from "../../skills/skill-plan.js"; // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B4
+import type { TurnAxis } from "../turn-axis.js";
 
 // HTML 3MB là quá đủ cho trang tin/bài viết; cap TRƯỚC khi parse để trang
 // khổng lồ không ăn RAM. Text trả cho model cap riêng (WEB_FETCH_MAX_CHARS)
@@ -51,7 +53,8 @@ async function fetchDirect(url: string): Promise<FetchedPage | null> {
  * Tầng tự fetch đi qua safe-remote-download nên thừa hưởng toàn bộ guard SSRF.
  * Tầng Jina gửi URL ra bên thứ ba, tắt được bằng WEB_FETCH_FALLBACK_ENABLED.
  */
-export function createWebFetchTool() {
+/** [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B4 — `ctx.axis.skillPinned` (chặn cứng) ⇒ chỉ đọc link thuộc nguồn của skill hoặc link người dùng tự gửi. Harness gọi không ctx. */
+export function createWebFetchTool(ctx?: { axis?: Pick<TurnAxis, "skillPinned"> }) {
   return tool({
     description:
       "Đọc nội dung văn bản của 1 trang web theo URL (http/https công khai). Dùng sau web_search để đọc chi tiết, hoặc khi người dùng gửi link. Trang cần đăng nhập thì không đọc được.",
@@ -59,6 +62,15 @@ export function createWebFetchTool() {
       url: z.string().url().describe("URL đầy đủ, vd https://example.com/bai-viet"),
     }),
     execute: async ({ url }) => {
+      const pin = ctx?.axis?.skillPinned;
+      if (pin && pin.mode === "strict" && pin.sources.length > 0) {
+        const src = skillUrlSource(url, pin);
+        if (src === "blocked") {
+          pin.blockedFetch++;
+          return ketQuaLoi(`Skill "${pin.name}" chỉ cho đọc các trang: ${pin.sources.join(", ")} (và link người dùng tự gửi). Link này nằm ngoài danh sách — bỏ qua, tìm trong các trang trên.`);
+        }
+        if (src === "user") pin.userSourceUsed++; // T102-2: ngoài `sources` của skill nhưng người dùng tự dán — đọc được, đếm cho trace
+      }
       const maxChars = getTuning("WEB_FETCH_MAX_CHARS");
 
       // Đọc lại mỗi lượt - bật/tắt bậc 2 trên dashboard có hiệu lực ngay

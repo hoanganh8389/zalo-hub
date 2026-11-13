@@ -1,0 +1,34 @@
+{
+  "contract": "feedback@1.0.0",
+  "notes": "PHASE-0.127 S127-B16 / C3 / B8 — the owner's 👍 / 👎 / 'sửa…' on a finished job, from a Zalo reply or the Quest Map, ≤ 5 per job in the assemble checkpoint (output.data.feedback). A 👍 leaves no lesson; a 👎 or 'sửa' always does; 'sửa' needs the words. The view (quest-view@1.5) carries the verdicts only.",
+  "valid": [
+    {
+      "open_until": "2026-10-22T15:03:12.000Z",
+      "items": []
+    },
+    {
+      "open_until": "2026-10-21T15:20:00.000Z",
+      "items": [
+        { "contract": "feedback@1.0.0", "verdict": "down", "text": "", "at": "2026-10-21T15:10:00.000Z", "source": "zalo_reply", "lesson": "Việc job_mvi8i501f90458d7b07f: chủ chê (chưa nói lý do)" },
+        { "contract": "feedback@1.0.0", "verdict": "fix", "text": "thiếu bảng liều lượng", "at": "2026-10-21T15:12:00.000Z", "source": "map", "lesson": "Việc job_mvi8i501f90458d7b07f: chủ chê — thiếu bảng liều lượng" }
+      ]
+    },
+    {
+      "open_until": "2026-10-21T15:05:00.000Z",
+      "items": [{ "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "zalo_reply", "lesson": null }]
+    }
+  ],
+  "invalid": [
+    { "why": "👍 mà có bài học", "base": 2, "patch": { "items": [{ "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "zalo_reply", "lesson": "x" }] } },
+    { "why": "sửa mà không có lời", "base": 1, "patch": { "items": [{ "contract": "feedback@1.0.0", "verdict": "fix", "text": "", "at": "2026-10-21T15:12:00.000Z", "source": "map", "lesson": "Việc x: chủ chê" }] } },
+    { "why": "nguồn lạ", "base": 2, "patch": { "items": [{ "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "email", "lesson": null }] } },
+    { "why": "quá 5 phản hồi", "base": 2, "patch": { "items": [
+      { "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "map", "lesson": null },
+      { "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "map", "lesson": null },
+      { "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "map", "lesson": null },
+      { "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "map", "lesson": null },
+      { "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "map", "lesson": null },
+      { "contract": "feedback@1.0.0", "verdict": "up", "text": "", "at": "2026-10-21T15:05:00.000Z", "source": "map", "lesson": null }
+    ] } }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "gmail.list",
+  "connector": "gmail",
+  "label": "Tìm / liệt kê thư Gmail",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "GMAIL_FETCH_EMAILS",
+    "op": "gmail.list"
+  },
+  "status": "coded",
+  "note": "Có mã + test, chưa gọi thật (T113-*): trạng thái giữ planned tới khi có ca thật (T113-1)",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "xem thư gmail mới nhất",
+      "tìm email của công ty abc tuần này",
+      "có email nào chưa đọc không"
+    ],
+    "keywords": [
+      "thư mới",
+      "email mới",
+      "hộp thư gmail",
+      "tìm email",
+      "tìm thư",
+      "thư gmail",
+      "email chưa đọc"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.ocr.read",
+  "connector": "cell",
+  "label": "Đọc chữ trong ảnh / tài liệu",
+  "group": "document",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "document_ocr"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "đọc chữ trong ảnh hoá đơn này",
+      "chép lại số tiền trong ảnh chứng từ"
+    ],
+    "keywords": [
+      "đọc chữ trong ảnh",
+      "chép chữ trong ảnh",
+      "đọc hoá đơn",
+      "chụp hoá đơn"
+    ]
+  }
+}

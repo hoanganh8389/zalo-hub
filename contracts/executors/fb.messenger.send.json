@@ -1,0 +1,53 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.messenger.send",
+  "connector": "fb_composio",
+  "label": "Gửi tin Messenger",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R2",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "reconcile": {
+    "via": "fb.message.list",
+    "match": [
+      "page_id",
+      "recipient_id",
+      "text"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_SEND_MESSAGE",
+    "op": "facebook.send_message"
+  },
+  "status": "verified",
+  "standing": "page_mode_auto",
+  "evidence": "PHASE-0.114 T114-1 (gửi thật, mã tin Meta trả về)",
+  "note": "confirm=always là mặc định; page ở chế độ tự gửi (standing) là sự đồng ý trước của chủ. Điểm trả lời đến từ hàng activity reply_delivered (không phải nhãn việc)",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "intents": {
+    "examples": [
+      "nhắn messenger cho khách xác nhận đơn",
+      "trả lời tin messenger hỏi giá của chị Mai"
+    ],
+    "keywords": [
+      "gửi tin messenger",
+      "nhắn messenger",
+      "trả lời messenger"
+    ]
+  }
+}

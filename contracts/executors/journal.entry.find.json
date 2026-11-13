@@ -1,0 +1,46 @@
+{
+  "contract": "executor-registry@1",
+  "id": "journal.entry.find",
+  "connector": "site",
+  "label": "Sổ cái (Journal Index): tìm / liệt kê đã lưu theo ngày, loại, mã",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "journal.find"
+  },
+  "cell_tools": [],
+  "site_tools": [
+    "journal_find",
+    "journal_get"
+  ],
+  "status": "coded",
+  "note": "R-JOURNAL v1.6 R-JN-28 (2026-10-25): CỬA VÀO bộ nhớ — câu tổng quan / liệt kê / theo thời gian / theo mã về những gì đã lưu đi journal_find TRƯỚC (from/to, layer/kind, q khi có chủ đề). Nội dung bên trong: notebook_search (tìm sâu) / read_document. Đến cell qua site MCP.",
+  "intents": {
+    "examples": [
+      "hợp đồng thuê kho tới đâu rồi",
+      "việc JB-31 đang ở bước nào",
+      "anh đã gửi những gì cho chị Lan tuần này",
+      "trong sổ cái có những việc nào đang chờ duyệt",
+      "tháng này anh đã lưu những tài liệu gì",
+      "tìm cho anh tài liệu gần nhất",
+      "tuần này có file nào mới"
+    ],
+    "keywords": [
+      "tới đâu rồi",
+      "đang ở bước nào",
+      "đã gửi những gì",
+      "sổ cái",
+      "việc nào đang"
+    ]
+  }
+}

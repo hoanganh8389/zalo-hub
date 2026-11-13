@@ -100,7 +100,8 @@ describe("mức bị hạ ⇒ báo rõ cho client (effort_limited)", () => {
     }) as never;
     const frames: Json[] = [];
     await web.runWebTurn(env, { id: "100001", tenantId: 0, ownerAgent: null } as never, (fr) => frames.push(fr), { run });
-    assert.deepEqual(frames.slice(0, 2).map((x) => x.type), ["final_started", "effort_limited"]);
+    // twin_event frames (twin-stream@1) may sit between; the text frames keep their order: final_started, then effort_limited
+    assert.deepEqual(frames.filter((x) => x.type !== "twin_event").slice(0, 2).map((x) => x.type), ["final_started", "effort_limited"]);
     const done = frames.find((x) => x.type === "final_done")!;
     assert.deepEqual(done.reasoning_limit, { code: "effort_model_unsupported", requested: "deep", effective: "fast" });
     assert.equal(done.reasoning_effort, "off");

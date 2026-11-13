@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.group.compile",
+  "connector": "zalo_personal",
+  "label": "Tổng hợp nhóm Zalo thành Excel / Word có nguồn và phiên bản",
+  "group": "zalo_group",
+  "domain": "zalo_group",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.document.output",
+    "title_from": "file_name"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "group_compile"
+  ],
+  "intents": {
+    "examples": [
+      "tổng hợp công nợ khách ABC tháng 10 từ nhóm thành excel",
+      "làm biên bản các quyết định tuần này của nhóm kế toán",
+      "cập nhật bảng công nợ với tin mới trong nhóm"
+    ],
+    "keywords": [
+      "tổng hợp nhóm",
+      "làm excel từ nhóm",
+      "biên bản nhóm",
+      "bảng công nợ nhóm"
+    ]
+  },
+  "status": "coded",
+  "note": "PHASE-0.124 W4 (B14/B15): đọc tin nhóm theo trang ở site, model trích dữ kiện có msg_ref, MÃ khử trùng + cộng tiền (BigInt); R-FILE-VERSION FV-12/13: họ phiên bản theo nhóm, mỗi bản ghi workpack + người yêu cầu; file chủ ⇒ chat riêng, người được giao ⇒ trong nhóm. Có mã + unit, chưa có ca chạy thật."
+}

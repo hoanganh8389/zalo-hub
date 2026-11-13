@@ -57,7 +57,7 @@ export function ResetAllSettingsSection({
           lúc đang lướt qua trang */}
       {/* items-center: nút cao hơn 40px trong khi phần chữ cao 3 dòng, canh
           theo đầu khối làm nút dính sát mép trên trông như bị đẩy lệch */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zalo-100 bg-zalo-50/40 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand-100 bg-brand-50/40 px-5 py-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-[14px] font-semibold text-ink">
             <IconWarning size={16} className="text-amber-500" />
@@ -68,7 +68,7 @@ export function ResetAllSettingsSection({
             động này không thể hoàn tác.
             {soODaDoi === 0 && " Hiện chưa có tham số nào được chỉnh."}
           </p>
-          {xong && <p className="mt-2 text-[13px] text-emerald-600 dark:text-emerald-400">{xong}</p>}
+          {xong && <p className="mt-2 text-[13px] text-emerald-600">{xong}</p>}
         </div>
         <button
           type="button"

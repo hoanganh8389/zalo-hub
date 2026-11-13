@@ -65,19 +65,19 @@ function NavItem({
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={`flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-left transition-colors ${
-        active ? "bg-zalo-50" : "hover:bg-tile/50"
+        active ? "bg-brand-50" : "hover:bg-tile/50"
       }`}
     >
       {/* Icon TRẦN, không có ô vuông bo góc bọc ngoài - ảnh mẫu chỉ có mỗi hình
           icon, thêm khung nền là quay lại kiểu "khối lồng khối" */}
-      <span className={`shrink-0 ${active ? "text-zalo-500" : "text-ink-soft"}`}>{icon}</span>
+      <span className={`shrink-0 ${active ? "text-brand-500" : "text-ink-soft"}`}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className={`block text-[14px] font-semibold ${active ? "text-zalo-700" : "text-ink"}`}>
+        <span className={`block text-[14px] font-semibold ${active ? "text-brand-700" : "text-ink"}`}>
           {title}
         </span>
         <span className="mt-0.5 block truncate text-[12px] text-ink-soft">{hint}</span>
       </span>
-      <IconChevronRight size={16} className={active ? "text-zalo-500" : "text-ink-soft/40"} />
+      <IconChevronRight size={16} className={active ? "text-brand-500" : "text-ink-soft/40"} />
     </button>
   );
 }

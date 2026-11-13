@@ -1,0 +1,13 @@
+{
+  "contract": "phase-0.95/consult",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "advice.sanitize.json": "d724b081e0465be13eae5cbb31da580f4112c8eb8bdc0c421e2c34e566749115",
+    "catalog_map.scope.json": "739072942e4cfe9099aab9dd48d665ed735ef11837defa9eceb3684b7b27f73d",
+    "consult.pick.json": "8cfbefe795672342716aa4c2d1be928a3edc1cbddd13a2c699c24576737f0b06",
+    "consult.product.json": "23256a5a33bdfda1d79a0a498f01cc339f8f35a06da13baffa5e9b0efd1c211a",
+    "guru.profile.consult.json": "56082bf54f0adeda18c174eef69199daad8c8ca9c1e2f0a30caea268826b709f",
+    "search.score.json": "7a9f6ecdc4cf0c2f087a1a5157f929d8a860b2e56fc81e5fc2bff729a0938bed"
+  }
+}

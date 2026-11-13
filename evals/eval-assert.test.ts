@@ -281,3 +281,36 @@ describe("chamCase - goiToolItNhat", () => {
     assert.equal(kq.lyDoHong.length, 0);
   });
 });
+
+// [2026-10-22 11:18 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B21 — the Orchestrator's door is read from agent_turns.meta
+describe("kiemTraMeta - cửa việc nền đọc từ meta của lượt", () => {
+  const moQuest = { kiemTraMeta: { moTa: "decision open_quest", dat: (m: Record<string, unknown> | null) => (m?.request as { decision?: string } | undefined)?.decision === "open_quest" } };
+
+  it("meta đúng quyết định thì đạt; case chỉ khai kiemTraMeta không bị coi là rỗng", () => {
+    const kq = chamCase(caseGoc(moQuest), qs({ meta: { request: { kind: "multi", decision: "open_quest" } } }));
+    assert.equal(kq.dat, true, kq.lyDoHong.join(" "));
+  });
+
+  it("quyết định khác thì hỏng, lý do kể meta.request đã ghi", () => {
+    const kq = chamCase(caseGoc(moQuest), qs({ meta: { request: { kind: "chat", decision: "chat" } } }));
+    assert.equal(kq.dat, false);
+    assert.match(kq.lyDoHong.join(" "), /"decision":"chat"/);
+  });
+
+  it("người chạy không đưa meta ⇒ HỎNG, không im lặng bỏ qua", () => {
+    const kq = chamCase(caseGoc(moQuest), qs());
+    assert.equal(kq.dat, false);
+    assert.match(kq.lyDoHong.join(" "), /không cung cấp/);
+  });
+
+  it("mọi ca agentic có lý do, bật lớp việc nền và chạy như chủ của tenant thử", async () => {
+    const { CASE_AGENTIC } = await import("./eval-cases-agentic.js");
+    assert.ok(CASE_AGENTIC.length >= 3);
+    for (const c of CASE_AGENTIC) {
+      assert.ok(c.lyDo.length > 40, c.ten);
+      assert.equal(c.env?.QUEST, "on", c.ten);
+      assert.ok(c.mcpGia, `${c.ten}: cần chạy như chủ (mcpGia + EVAL_TENANT_ID)`);
+      assert.ok(c.mongDoi.kiemTraMeta, c.ten);
+    }
+  });
+});

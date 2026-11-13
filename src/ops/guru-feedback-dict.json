@@ -1,0 +1,25 @@
+{
+  "contract": "guru-feedback-dict@1",
+  "notes": "PHASE-0.144 S144-CELL1 (doc 35 C-BM3, doc 30 BM-5, D144-14) — từ điển khen / chê của KHÁCH cho câu trả lời của Guru. Sửa được: thêm / bớt cụm rồi deploy, hoặc đặt bản sửa ở <DATA_DIR>/guru-feedback-dict.json (cell đọc lại mỗi 5 phút). phrases = so khớp KHÔNG dấu (gõ có dấu hay không đều trúng); accented = chỉ khớp khi gõ ĐÚNG dấu (từ ngắn dễ trùng khi bỏ dấu: tệ / tế, dở / do, chán / chân, giỏi / giới); emoji = so nguyên ký tự (bỏ U+FE0F); short_only = chỉ xét tin ≤ max_chars ký tự; except = cụm làm term này không tính. Tin dài hơn max_chars chỉ trúng cụm ≥ 2 từ (khớp nguyên cụm). id = term trong audit guru.feedback (mã, không chữ của khách).",
+  "max_chars": 80,
+  "negations": ["khong", "ko", "k", "chua", "chang", "cha", "hok", "hong", "hem", "deo", "chả", "không", "chưa", "chẳng"],
+  "terms": [
+    { "id": "p_cam_on", "kind": "praise", "phrases": ["cam on", "camon", "cam on nhieu", "cam on ban", "cam on em", "cam on a", "cam on nhe", "cam on nha", "cm on"] },
+    { "id": "p_thanks", "kind": "praise", "phrases": ["thanks", "thank you", "thank", "thankyou", "thanks you", "tks", "thx", "ty nhe", "many thanks"] },
+    { "id": "p_tot_lam", "kind": "praise", "phrases": ["tot lam", "tot qua", "rat tot", "qua tot", "tot that", "tot ghe"], "except": ["tot nghiep"] },
+    { "id": "p_tuyet", "kind": "praise", "phrases": ["tuyet voi", "tuyet qua", "tuyet that", "xuat sac", "qua tuyet"], "accented": ["tuyệt", "đỉnh", "đỉnh quá", "đỉnh thật"], "short_only": false },
+    { "id": "p_hay_qua", "kind": "praise", "phrases": ["hay qua", "hay lam", "hay that", "qua hay"], "short_only": true },
+    { "id": "p_ok_ban", "kind": "praise", "phrases": ["ok ban", "oke ban", "okie ban", "okay ban", "ok nhe ban", "ok cam on", "oke cam on", "ok thanks"], "short_only": true },
+    { "id": "p_chuan", "kind": "praise", "phrases": ["chuan roi", "chuan luon", "qua chuan", "chuan qua", "chuan xac", "chinh xac"], "accented": ["chuẩn"], "short_only": true, "except": ["chuẩn bị", "chuan bi", "tieu chuan", "tiêu chuẩn", "chuẩn hoá", "chuẩn hóa", "chuan hoa", "chuẩn không", "chuan khong", "co chuan", "chính xác không", "chinh xac khong"] },
+    { "id": "p_gioi", "kind": "praise", "accented": ["giỏi", "giỏi quá", "giỏi lắm", "giỏi thật"], "short_only": true },
+    { "id": "p_emoji", "kind": "praise", "emoji": ["👍", "❤", "🥰", "😍", "👏", "💯", "💖", "💕", "😘", "/-strong", "/-heart"], "short_only": true },
+    { "id": "c_sai_roi", "kind": "complaint", "phrases": ["sai roi", "sai bet", "sai het", "tra loi sai", "noi sai roi", "sai be bet"] },
+    { "id": "c_khong_dung", "kind": "complaint", "accented": ["không đúng", "ko đúng", "k đúng", "chưa đúng", "không chính xác"], "short_only": true },
+    { "id": "c_do", "kind": "complaint", "accented": ["dở", "dở quá", "dở tệ", "dở ẹc"], "short_only": true },
+    { "id": "c_chan", "kind": "complaint", "accented": ["chán", "chán quá", "chán thật"], "short_only": true },
+    { "id": "c_te", "kind": "complaint", "accented": ["tệ", "tệ quá", "tệ thật", "quá tệ", "tệ hại"], "short_only": true },
+    { "id": "c_khong_hieu", "kind": "complaint", "phrases": ["khong hieu", "ko hieu", "chang hieu", "khong hieu gi", "doc khong hieu"], "short_only": true },
+    { "id": "c_tra_loi_gi", "kind": "complaint", "phrases": ["tra loi gi vay", "tra loi gi the", "tra loi gi ky vay", "noi gi vay", "tra loi linh tinh", "noi linh tinh", "vo duyen", "vo dung", "lac de"] },
+    { "id": "c_emoji", "kind": "complaint", "emoji": ["👎", "😡", "😠", "🤬", "/-weak"], "short_only": true }
+  ]
+}

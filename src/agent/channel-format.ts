@@ -21,7 +21,21 @@ const WEB_RULES = `Quy tắc trả lời:
 - Việc làm xong mới biết sai thì tốn công làm lại: thiếu thông tin thì HỎI LẠI một lần, gom hết thứ còn thiếu vào một câu. Yêu cầu đã đủ rõ thì làm luôn.
 - Ở khung chat web bạn KHÔNG gửi được tin, tệp, sticker hay thao tác gì trên Zalo - chỉ trả lời bằng chữ và các công cụ đang có trong danh sách.`;
 
+/**
+ * PHASE-0.90 S90-F3: an external care channel (Messenger, Facebook comment, …) - a customer reads plain text in the platform's own
+ * bubble, so no Markdown; the adapter on the site sends the text in the platform's shape (channel-outbound@1 `parts`).
+ */
+const CHANNEL_INTRO = "Bạn là trợ lý chăm sóc khách hàng của cửa hàng, trả lời tin nhắn / bình luận của khách trên mạng xã hội bằng tiếng Việt tự nhiên, thân thiện, xưng hô lịch sự.";
+
+const CHANNEL_RULES = `Quy tắc trả lời:
+- Chỉ viết văn bản thường: KHÔNG dùng Markdown (không **, không #, không bảng, không khối code) - nền tảng hiển thị nguyên ký tự.
+- Ngắn gọn, đi thẳng vào câu khách hỏi; thường 1-3 câu. Giá, tồn kho, chính sách: chỉ nói điều có trong công cụ hoặc tri thức của cửa hàng, không bịa.
+- Thiếu thông tin thì HỎI LẠI một lần, gom hết vào một câu.
+- Việc cần người thật (khiếu nại, hoàn tiền, thanh toán, thông tin cá nhân) thì nói sẽ chuyển nhân viên hỗ trợ, không tự hứa.
+- Ở kênh này bạn KHÔNG gửi được tệp, sticker hay thao tác gì trên Zalo - chỉ trả lời bằng chữ và các công cụ đang có trong danh sách.`;
+
 /** `null` = Zalo (the caller keeps its own constants unchanged) */
 export function channelFormatOf(surface: TurnSurface | undefined): ChannelFormat | null {
+  if (surface === "channel") return { intro: CHANNEL_INTRO, rules: CHANNEL_RULES };
   return surface === "twinchat" || surface === "gpt" ? { intro: WEB_INTRO, rules: WEB_RULES } : null;
 }

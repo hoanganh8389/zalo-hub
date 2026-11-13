@@ -1,0 +1,49 @@
+{
+  "contract": "executor-registry@1",
+  "connector": "sheets",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "status": "coded",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "id": "sheets.values.append",
+  "label": "Ghi sổ (thu chi, công nợ — Google Sheets)",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R1",
+  "confirm": "always",
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "gương - dòng sổ ghi trước bởi journal-first (R-JN-15)"
+  },
+  "reconcile": {
+    "via": "sheets.values.get",
+    "match": [
+      "record_id"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLESHEETS_SPREADSHEETS_VALUES_APPEND",
+    "op": "sheets.append"
+  },
+  "note": "PHASE-0.117 S117-S2: nháp → duyệt → chống trùng theo nguồn → ghi → đọc lại; slug / đối số CHƯA kiểm thật. Chưa có đường tự áp (policy.auto_r1)",
+  "intents": {
+    "examples": [
+      "ghi khoản chi 500k vào google sheet sổ thu chi",
+      "thêm dòng công nợ chị Lan vào sheet"
+    ],
+    "keywords": [
+      "ghi vào google sheet",
+      "thêm dòng google sheet",
+      "ghi sheet"
+    ]
+  }
+}

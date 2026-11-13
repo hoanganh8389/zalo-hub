@@ -1,0 +1,56 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.post.create",
+  "connector": "fb_composio",
+  "label": "Đăng bài lên Fanpage",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R2",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "on_done",
+    "kind": "mkt.post.output",
+    "title_from": "title"
+  },
+  "reconcile": {
+    "via": "fb.post.list",
+    "match": [
+      "page_id",
+      "text"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_CREATE_POST",
+    "op": "facebook.create_post"
+  },
+  "status": "coded",
+  "note": "Chỉ khi COMPOSIO_FB_PUBLISH bật; luôn qua người duyệt",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "intents": {
+    "examples": [
+      "đăng bài này lên facebook",
+      "chút nữa đăng lên fanpage nhé",
+      "soạn bài đăng facebook giới thiệu khoá học",
+      "lên bài fanpage về chương trình khuyến mãi"
+    ],
+    "keywords": [
+      "đăng facebook",
+      "lên facebook",
+      "fanpage",
+      "đăng bài",
+      "lên bài",
+      "bài đăng"
+    ]
+  }
+}

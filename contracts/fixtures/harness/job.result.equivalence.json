@@ -1,0 +1,27 @@
+{
+  "contract": "harness-job@1.0.0",
+  "name": "job.result.equivalence",
+  "notes": "kind equivalence@1 (Super MRO, doc 50 §2): ứng viên + spec_match + evidence.",
+  "response": {
+    "status": "done",
+    "kind": "equivalence@1",
+    "result": {
+      "query_item": "SKU-X ống thép mạ kẽm DN50 dày 2,5 mm",
+      "candidates": [
+        {
+          "sku": "OT-50-25",
+          "name": "Ống thép mạ kẽm DN50 2,5 mm (hãng A)",
+          "supplier": "Nhà cung cấp A",
+          "spec_match": [ { "spec": "DN", "ours": "50", "theirs": "50", "ok": true }, { "spec": "độ dày", "ours": "2,5 mm", "theirs": "2,5 mm", "ok": true } ],
+          "confidence": 0.85,
+          "evidence_idx": [0]
+        }
+      ],
+      "handling": "Báo giá OT-50-25; xác nhận chiều dài cây với khách trước khi chốt."
+    },
+    "evidence": [ { "uri": "bizcity://product/OT-50-25", "quote": "DN50, 2.5mm, mạ kẽm", "tool": "commerce.search_products", "at": "2026-10-11T09:05:00Z" } ],
+    "proposal": [ { "kind": "message_draft", "ref": "", "args": { "text": "Dạ bên em có mã OT-50-25 tương đương…" }, "why": "trả lời khách" } ],
+    "candidate_skill": null,
+    "usage": { "steps": 5, "tool_calls": 3, "web_fetch": 1 }
+  }
+}

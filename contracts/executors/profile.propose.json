@@ -1,0 +1,40 @@
+{
+  "contract": "executor-registry@1",
+  "id": "profile.propose",
+  "connector": "cell",
+  "label": "Đề xuất hồ sơ để chủ duyệt",
+  "group": "settings",
+  "domain": "settings",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "nháp hồ sơ Guru - cấu hình"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "profile_propose"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "soạn nháp hồ sơ guru bán mỹ phẩm",
+      "tạo hồ sơ guru mới từ mẫu"
+    ],
+    "keywords": [
+      "soạn hồ sơ guru",
+      "tạo hồ sơ guru",
+      "nháp hồ sơ guru"
+    ]
+  }
+}

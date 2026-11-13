@@ -1,0 +1,25 @@
+{
+  "contract": "executor-registry@1",
+  "id": "cf7.form.list",
+  "connector": "cf7",
+  "label": "Danh sách form liên hệ",
+  "group": "website",
+  "domain": "website",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "cf7.form.list"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L4: chỉ đọc, ≤ 30 form. Có mã + unit; chưa ca thật"
+}

@@ -1,0 +1,66 @@
+{
+  "contract": "file-version@1.0.0",
+  "name": "family.contract-revise",
+  "notes": "R-FILE-VERSION v1 (doc 82 §13). Một họ = một tài liệu qua các lần sửa. v1 = bản chủ gửi (owner_upload); v2 = soạn lại đặt cọc 30% (cell_flow) đã gửi cho Anh Truyền; v3 = sửa hạn thanh toán. Tên: <gốc> - v<n> sửa <yyyymmdd-HHmm>.<đuôi>. Không UID, không SĐT, không đường dẫn.",
+  "record": {
+    "contract": "file-version@1.0.0",
+    "family": "fv_0123456789ab",
+    "root": "hop-dong-thanh-toan-tour-phuong-nam",
+    "ext": "docx",
+    "thread": "1711111111111:8123456789",
+    "created_at": "2026-10-18T09:22:00.000Z",
+    "updated_at": "2026-10-18T09:40:00.000Z",
+    "versions": [
+      {
+        "v": 1,
+        "parent_v": null,
+        "file_name": "hop-dong-thanh-toan-tour-phuong-nam.docx",
+        "sha": "1111111111111111111111111111111111111111111111111111111111111111",
+        "at": "2026-10-18T09:22:00.000Z",
+        "origin": "owner_upload",
+        "request": "bản gốc",
+        "changed": [],
+        "added": [],
+        "removed": [],
+        "kept": "bản gốc",
+        "notes": [],
+        "sent_to": []
+      },
+      {
+        "v": 2,
+        "parent_v": 1,
+        "file_name": "hop-dong-thanh-toan-tour-phuong-nam - v2 sửa 20261018-1624.docx",
+        "sha": "2222222222222222222222222222222222222222222222222222222222222222",
+        "at": "2026-10-18T09:24:00.000Z",
+        "origin": "cell_flow",
+        "request": "soạn lại hợp đồng thanh toán tour Phương Nam sang đặt cọc trước 30%",
+        "changed": [
+          { "label": "Điều khoản", "from": "Bên B đã đặt cọc 50.000.000đ", "to": "Bên B đặt cọc trước 30% tổng giá trị hợp đồng: 45.600.936đ" }
+        ],
+        "added": [],
+        "removed": [],
+        "kept": "giữ nguyên 12 trường (Số hợp đồng, Ngày ký, Tên bên A, Tên bên B, …) và mọi điều khoản khác của v1",
+        "notes": ["Số «45.600.936» trong câu sửa do trợ lý tính - anh/chị kiểm lại giúp em."],
+        "sent_to": [{ "name": "Anh Truyền", "at": "2026-10-18T09:30:00.000Z" }]
+      },
+      {
+        "v": 3,
+        "parent_v": 2,
+        "file_name": "hop-dong-thanh-toan-tour-phuong-nam - v3 sửa 20261018-1640.docx",
+        "sha": "3333333333333333333333333333333333333333333333333333333333333333",
+        "at": "2026-10-18T09:40:00.000Z",
+        "origin": "cell_flow",
+        "request": "sửa: phần còn lại thanh toán trước ngày 16/11/2026",
+        "changed": [
+          { "label": "Điều khoản", "from": "Bên B thanh toán số tiền còn lại theo tiến độ", "to": "Bên B thanh toán số tiền còn lại chậm nhất ngày 16/11/2026" }
+        ],
+        "added": [],
+        "removed": [],
+        "kept": "giữ nguyên 12 trường và mọi điều khoản khác của v2 (gồm đặt cọc 30%)",
+        "notes": [],
+        "sent_to": []
+      }
+    ]
+  },
+  "by_sha": { "3333333333333333333333333333333333333333333333333333333333333333": { "family": "fv_0123456789ab", "v": 3 } }
+}

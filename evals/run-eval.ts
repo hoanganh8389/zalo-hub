@@ -3,6 +3,7 @@ import { dungEvalEnv } from "./eval-env.js";
 import { EVAL_CASES } from "./eval-cases.js";
 import { taoFakeZaloApi } from "./fake-zalo-api.js";
 import { inBang, type KetQuaCase } from "./eval-report.js";
+import { humanRowsOf, levelOfCase, maturityLines, scoreMaturity } from "./knowledge-maturity.js"; // [2026-10-22 05:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.129 W3 (B10)
 import { dungGocNhinDinhDang } from "./eval-formatting-view.js";
 import { chamCase, phatHienLuotHong } from "./eval-assert.js";
 
@@ -32,6 +33,8 @@ import { chamCase, phatHienLuotHong } from "./eval-assert.js";
 
 const ACC = "eval-acc";
 const AGENT = "eval-agent";
+// [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G10 — tenant thử cho ca tư vấn (0 = bỏ qua các ca đó)
+const TENANT_THU = Number(process.env.EVAL_TENANT_ID ?? 0);
 
 async function main(): Promise<void> {
   const env = dungEvalEnv();
@@ -108,6 +111,9 @@ async function main(): Promise<void> {
     "../src/zalo/send-reply-in-parts.js"
   );
   const { STEP_LIMIT_REPLY } = await import("../src/agent/agent-loop.js");
+  // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G10 — cửa test MCP (ca tư vấn)
+  const hubMcp = await import("../src/brain-core/mcp/hub-mcp-client.js");
+  const siteTools = await import("../src/brain-core/mcp/site-tools.js");
 
   await accountStore.createAccount({ id: ACC, label: "Eval" });
   await agentStore.createAgent({ id: AGENT, name: "Agent eval" });
@@ -120,6 +126,11 @@ async function main(): Promise<void> {
     // TUẦN TỰ, không song song: chạy song song vừa đụng rate limit của router
     // vừa làm bảng kết quả khó đọc khi có case đỏ
     for (const c of danhSach) {
+      // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G10 — ca tư vấn cần tenant thử (model mặc định của tenant); thiếu ⇒ bỏ qua có báo, không chạy nửa vời
+      if (c.mcpGia && !(TENANT_THU > 0)) {
+        console.log(`Bỏ qua ${c.ten}: cần EVAL_TENANT_ID=<key tenant thử> (ca tư vấn chạy như chủ của tenant, MCP giả).`);
+        continue;
+      }
       const threadId = `t-${c.ten}`;
       process.stdout.write(`Đang chạy ${c.ten}... `);
 
@@ -156,7 +167,31 @@ async function main(): Promise<void> {
       }
 
       const fake = taoFakeZaloApi();
-      const config = { ...(await accountStore.getAccount(ACC))!, agentId: AGENT };
+      const goc = { ...(await accountStore.getAccount(ACC))!, agentId: AGENT };
+      // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G10 — ca tư vấn: chủ của tenant thử (owner agent bật) + site MCP giả qua cửa test của hub-mcp-client
+      const config = c.mcpGia
+        ? {
+            ...goc,
+            tenantId: TENANT_THU,
+            ownerUserId: "eval-user",
+            ownerAgent: { enabled: true, principal: { userHash: "e7a1".repeat(16), modes: ["stock", "automation", "sales", "orders", "customers", ...(c.soTaiLieu ? ["notebook"] : [])], uidVerifiedAt: null }, capture: { files: false, remember: false }, ownerKnowledgeRef: "", staff: [] },
+          } as typeof goc
+        : goc;
+      if (c.mcpGia) {
+        const gia = c.mcpGia;
+        siteTools.resetSiteToolsCacheForTest();
+        // [2026-10-18 12:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A1-6 — sổ tài liệu của chủ (gói doc_index theo user_hash), qua đúng bộ làm sạch của cell
+        if (c.soTaiLieu) {
+          const packs = await import("../src/brain-core/packs/store.js");
+          const items = await import("../src/brain-core/packs/pack-items.js");
+          await packs.replacePack(TENANT_THU, ACC, { kind: "doc_index", userHash: "e7a1".repeat(16), version: "eval", asOf: new Date().toISOString(), items: items.cleanPackItems("doc_index", c.soTaiLieu) });
+        }
+        hubMcp.setHubMcpFetchForTest((async (_u: string | URL | Request, init?: RequestInit) => {
+          const body = JSON.parse(String(init?.body)) as { method?: string; params?: { name?: string; arguments?: Record<string, unknown> } };
+          const result = body.method === "tools/list" ? { tools: gia.tools } : { structuredContent: { success: true, data: gia.call(body.params?.name ?? "", body.params?.arguments ?? {}) } };
+          return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }), { status: 200, headers: { "content-type": "application/json" } });
+        }) as typeof fetch);
+      }
       const batch = [
         {
           accountId: ACC,
@@ -177,11 +212,19 @@ async function main(): Promise<void> {
 
       const batDau = Date.now();
       let loiChay: string | null = null;
+      // [2026-10-22 11:18 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B21 — env riêng của ca (vd QUEST=on), trả lại như cũ sau lượt
+      const envCu = Object.fromEntries(Object.keys(c.env ?? {}).map((k) => [k, process.env[k]]));
+      for (const [k, v] of Object.entries(c.env ?? {})) process.env[k] = v;
       try {
         // KHÔNG truyền `resolveModel` -> dùng model THẬT
         await processor.processBatch(config, fake.api, batch as never);
       } catch (err) {
         loiChay = err instanceof Error ? err.message : String(err);
+      } finally {
+        for (const [k, v] of Object.entries(envCu)) {
+          if (v === undefined) delete process.env[k];
+          else process.env[k] = v;
+        }
       }
       const giay = (Date.now() - batDau) / 1000;
 
@@ -206,7 +249,18 @@ async function main(): Promise<void> {
           cauLoiHeThong: [TECHNICAL_ERROR_REPLY, STEP_LIMIT_REPLY, ...Object.values(LOI_THEO_LOAI)],
         });
 
+      // S127-B21: what the turn recorded about the Orchestrator's door (agent_turns.meta)
+      let meta: Record<string, unknown> | null = null;
+      if (luot) {
+        const r = await database.getDb().get<{ meta: string | null }>("SELECT meta FROM agent_turns WHERE id = ?", [luot.id]).catch(() => undefined);
+        try {
+          meta = r?.meta ? (JSON.parse(r.meta) as Record<string, unknown>) : null;
+        } catch {
+          meta = null;
+        }
+      }
       const cham = chamCase(c, {
+        meta,
         toolDaGoi,
         toolDaGoiKemArgs,
         traLoi,
@@ -225,6 +279,7 @@ async function main(): Promise<void> {
         traLoi,
       });
       tongLoiGoiApi += fake.loiGoi.length;
+      if (c.mcpGia) hubMcp.setHubMcpFetchForTest(null); // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G10 — trả cửa MCP về như cũ
       console.log(cham.dat ? "ĐẠT" : "HỎNG");
     }
   } finally {
@@ -233,6 +288,24 @@ async function main(): Promise<void> {
   }
 
   inBang(ketQua);
+  // [2026-10-22 05:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.129 W3 (B10) — knowledge cases ran ⇒ the L0–L4 report (machine + the human sheet of KNOWLEDGE_SHEET, if any)
+  if (ketQua.some((r) => levelOfCase(r.ten) !== null)) {
+    const { readFileSync, writeFileSync, mkdirSync } = await import("node:fs");
+    let human: ReturnType<typeof humanRowsOf> = [];
+    if (process.env.KNOWLEDGE_SHEET) {
+      try {
+        human = humanRowsOf(JSON.parse(readFileSync(process.env.KNOWLEDGE_SHEET, "utf8")));
+      } catch (err) {
+        console.log(`KNOWLEDGE_SHEET không đọc được (${err instanceof Error ? err.message : String(err)}) - chỉ chấm lớp máy`);
+      }
+    }
+    const km = scoreMaturity(ketQua.map((r) => ({ ten: r.ten, dat: r.dat })), human, new Date().toISOString(), process.env.EVAL_TENANT_ID ? `tenant:${process.env.EVAL_TENANT_ID}` : undefined);
+    console.log(`\n${maturityLines(km).join("\n")}`);
+    mkdirSync("evals/out", { recursive: true });
+    const file = `evals/out/knowledge-maturity-${km.run_at.slice(0, 19).replace(/[:T]/g, "-")}.json`;
+    writeFileSync(file, JSON.stringify(km, null, 2));
+    console.log(`  báo cáo: ${file} (nhập vào TwinChat › Journal › Bản đồ › Trợ lý biết tới đâu)`);
+  }
   // Bằng chứng cho ràng buộc số 1. Con số này đến từ API GIẢ, nên nó vừa nói
   // "có bấy nhiêu lời gọi Zalo" vừa nói "tất cả đều bị chặn tại đây"
   console.log(`\n${tongLoiGoiApi} lời gọi Zalo, tất cả vào API giả - không tin nào ra Zalo thật.`);

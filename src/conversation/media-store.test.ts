@@ -218,7 +218,7 @@ describe("transcribeBatchVoice", () => {
 
 describe("readBatchDocuments", () => {
   it("đuôi không hỗ trợ -> báo chưa hỗ trợ, KHÔNG gọi tải/trích", async () => {
-    const msg = { documentUrl: "https://z.vn/f", documentFileName: "ghi-chu.txt", text: "" };
+    const msg = { documentUrl: "https://z.vn/f", documentFileName: "nen.zip", text: "" }; // [2026-10-17 12:06 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119: .txt đọc được rồi, đuôi chưa hỗ trợ lấy .zip
     let taiGoi = false;
     await store.readBatchDocuments(
       [msg],
@@ -228,7 +228,7 @@ describe("readBatchDocuments", () => {
       },
       async () => "không tới đây",
     );
-    assert.equal(msg.text, "[File .txt - định dạng chưa hỗ trợ đọc]");
+    assert.equal(msg.text, "[File .zip - định dạng chưa hỗ trợ đọc]");
     assert.equal(taiGoi, false);
   });
 
@@ -300,5 +300,87 @@ describe("readBatchDocuments", () => {
     );
     assert.equal(extGoi, "pptx");
     assert.equal(msg.text, "Slide 1: xin chào");
+  });
+});
+
+describe("audioMagic - định dạng audio thật theo byte đầu (log lỗi STT)", () => {
+  it("nhận ra wav, m4a, aac thô, ogg, amr và báo hex khi không rõ", () => {
+    const wav = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WAVE")]);
+    assert.equal(store.audioMagic(wav), "wav");
+    assert.equal(store.audioMagic(Buffer.concat([Buffer.alloc(4), Buffer.from("ftypM4A ")])), "mp4/m4a");
+    assert.equal(store.audioMagic(Buffer.from([0xff, 0xf1, 0x50, 0x80])), "aac-adts");
+    assert.equal(store.audioMagic(Buffer.from([0xff, 0xfb, 0x90, 0x00])), "mp3");
+    assert.equal(store.audioMagic(Buffer.from("OggS\0\0")), "ogg");
+    assert.equal(store.audioMagic(Buffer.from("#!AMR\n")), "amr");
+    assert.equal(store.audioMagic(Buffer.from([1, 2, 3])), "unknown(010203)");
+  });
+});
+
+describe("ensureAudioFileName - voice Zalo không có đuôi", () => {
+  it("thêm đuôi theo byte đầu khi tên không có đuôi", () => {
+    assert.equal(store.ensureAudioFileName("tep-tai-ve", "mp4/m4a"), "tep-tai-ve.m4a");
+    assert.equal(store.ensureAudioFileName("abc123", "aac-adts"), "abc123.m4a");
+  });
+  it("đổi đuôi .aac (router từ chối) thành .m4a theo byte đầu", () => {
+    assert.equal(store.ensureAudioFileName("7816b69338deda8083cf.aac", "aac-adts"), "7816b69338deda8083cf.m4a");
+  });
+  it("giữ nguyên khi đuôi đã là audio hợp lệ", () => {
+    assert.equal(store.ensureAudioFileName("voice.m4a", "unknown(00)"), "voice.m4a");
+    assert.equal(store.ensureAudioFileName("a.WAV", "wav"), "a.WAV");
+  });
+  it("không nhận ra định dạng thì giữ nguyên tên", () => {
+    assert.equal(store.ensureAudioFileName("tep-tai-ve", "unknown(00)"), "tep-tai-ve");
+  });
+});
+
+describe("transcribeBatchVoice - AAC thô của Zalo qua ffmpeg", () => {
+  const aac = Buffer.from([0xff, 0xf1, 0x50, 0x80, 0x02, 0x1f, 0xfc, 1, 2, 3]);
+  const scopeAgent = (): Parameters<typeof store.transcribeBatchVoice>[0] =>
+    ({ tenantId: 0, agent: { sttEnabled: true, sttBaseUrl: "http://stt", sttModel: "m", sttApiKey: "k" } }) as never;
+
+  it("gửi cho STT bản đã chuyển (m4a) với tên có đuôi .m4a", async () => {
+    const seen: { name: string; data: string }[] = [];
+    const msgs = [{ voiceUrl: "u", text: "", msgId: "1" }];
+    await store.transcribeBatchVoice(
+      scopeAgent(),
+      msgs,
+      async () => ({ data: aac, mediaType: "audio/aac", fileName: "abc.aac" }),
+      async (data, name) => {
+        seen.push({ name, data: data.toString() });
+        return "xin chào";
+      },
+      undefined,
+      async () => ({ data: Buffer.from("M4A!"), ext: "m4a", via: "copy" }),
+    );
+    assert.deepEqual(seen, [{ name: "abc.m4a", data: "M4A!" }]);
+    assert.equal(msgs[0]!.text, "xin chào");
+  });
+
+  it("ffmpeg không chạy được (null) -> vẫn gửi file gốc như cũ", async () => {
+    const seen: string[] = [];
+    await store.transcribeBatchVoice(
+      scopeAgent(),
+      [{ voiceUrl: "u", text: "", msgId: "2" }],
+      async () => ({ data: aac, mediaType: "audio/aac", fileName: "abc.aac" }),
+      async (data) => {
+        seen.push(data.toString("hex"));
+        return "ok";
+      },
+      undefined,
+      async () => null,
+    );
+    assert.deepEqual(seen, [aac.toString("hex")]);
+  });
+});
+
+describe("laAoGiacWhisper - câu bịa quảng cáo của Whisper", () => {
+  it("bắt đúng câu đã đo thật và biến thể", () => {
+    assert.equal(store.laAoGiacWhisper("Các bạn hãy đăng ký kênh LalaSchool để không bỏ lỡ những video hấp dẫn nhé!"), true);
+    assert.equal(store.laAoGiacWhisper("Hãy subscribe cho kênh để không bỏ lỡ video hấp dẫn"), true);
+  });
+  it("không loại nhầm lời nói thật", () => {
+    assert.equal(store.laAoGiacWhisper("Anh muốn đăng ký kênh bán hàng mới cho cửa hàng"), false);
+    assert.equal(store.laAoGiacWhisper("Đúng rồi thì nó gọi như là bây giờ"), false);
+    assert.equal(store.laAoGiacWhisper(""), false);
   });
 });

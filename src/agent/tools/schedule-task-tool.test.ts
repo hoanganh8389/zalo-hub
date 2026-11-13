@@ -97,6 +97,14 @@ function makeCtx(overrides: Partial<ToolContext> = {}): ToolContext {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const run = (ctx: ToolContext, input: unknown): Promise<string> =>
   (toolModule.createScheduleTaskTool(ctx) as any).execute(input, {});
+// [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B9 — cancel / update go through the confirm card: turn 1 returns the token, turn 2 writes
+const tokenOf = (r: unknown): string => /confirm_token="(sch-[0-9a-f]+)"/.exec(String(r))?.[1] ?? "";
+const runConfirmed = async (ctx: ToolContext, input: Record<string, unknown>): Promise<string> => {
+  const card = await run(ctx, input);
+  const token = tokenOf(card);
+  if (!token) return card;
+  return run(ctx, { ...input, confirm_token: token });
+};
 
 describe("schedule_task - action create", () => {
   it("once date+time quy đổi đúng UTC (BOT_TIMEZONE mặc định Asia/Ho_Chi_Minh), không phụ thuộc TZ tiến trình", async () => {
@@ -141,6 +149,35 @@ describe("schedule_task - action create", () => {
     assert.equal(job?.kind, "agent");
     assert.equal(job?.payload, "Tóm tắt tin công nghệ nổi bật hôm nay");
     assert.match(result, new RegExp(job!.id));
+  });
+
+  // [2026-10-09 11:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-W14 — "mỗi sáng 8h đăng bài web" nói trên Zalo ⇒ lịch agent mang kịch bản đăng
+  it("publish_scenario: chủ có mode automation, chat 1-1, kịch bản có trong gói ⇒ lưu kèm kịch bản, chạy như lượt job_due", async () => {
+    const wf = await import("../../scheduler/site-workflow-job.js");
+    const axis = { role: "owner", modes: ["automation"], automationItems: [{ slug: "web_post", name: "Đăng bài web", status: "usable" }, { slug: "fb_post", name: "Đăng FB", status: "not_configured" }] } as never;
+    const ok = makeCtx({ message: msg({ threadId: "t-pub", isGroup: false, threadType: 0 }), axis });
+    const res = await run(ok, { action: "create", name: "Đăng web 8h", kind: "agent", payload: "Viết bài về chăm da rồi đăng.", schedule: { kind: "cron", expr: "0 8 * * *" }, publish_scenario: "web_post" });
+    const [job] = await store.listJobsForThread("acc-1", "t-pub");
+    assert.equal(job?.publishScenario, "web_post");
+    assert.equal(wf.bizcityIsWorkflowAnchorJob(job!), true);
+    assert.match(res, /web_post/);
+
+    const refuse = async (ctx: ToolContext, input: Record<string, unknown>, re: RegExp, thread: string) => {
+      const r = await run(ctx, { action: "create", name: "x", kind: "agent", payload: "x", schedule: { kind: "cron", expr: "0 8 * * *" }, publish_scenario: "web_post", ...input });
+      assert.match(loiCuaTool(r), re);
+      assert.equal((await store.listJobsForThread("acc-1", thread)).length, 0, `no job on ${thread}`);
+    };
+    await refuse(makeCtx({ message: msg({ threadId: "t-pub-msg", isGroup: false }), axis }), { kind: "message" }, /kind='agent'/, "t-pub-msg");
+    await refuse(makeCtx({ message: msg({ threadId: "t-pub-group", isGroup: true }), axis }), {}, /nhóm/, "t-pub-group");
+    await refuse(makeCtx({ message: msg({ threadId: "t-pub-mode", isGroup: false }), axis: { role: "owner", modes: ["notebook"], automationItems: [{ slug: "web_post", name: "Đăng bài web", status: "usable" }] } as never }), {}, /mode automation/, "t-pub-mode"); // [2026-10-26 Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B12: mã ĐÚNG mà thiếu quyền vẫn từ chối
+    // [2026-10-26 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B12 (D141-15, T141-14): mã kịch bản KHÔNG có trên website ⇒ bỏ, lịch vẫn được đặt, có ghi chú
+    const rSlug = await run(makeCtx({ message: msg({ threadId: "t-pub-slug", isGroup: false, threadType: 0 }), axis }), { action: "create", name: "Tin nóng 8h", kind: "agent", payload: "Tìm tin nóng", schedule: { kind: "cron", expr: "0 8,13 * * *" }, publish_scenario: "tin_nong" });
+    assert.match(String(rSlug), /Đã tạo lịch/);
+    assert.match(String(rSlug), /Kịch bản «tin_nong» không có trên website/);
+    const [jSlug] = await store.listJobsForThread("acc-1", "t-pub-slug");
+    assert.equal(jSlug?.publishScenario ?? null, null);
+    assert.equal(jSlug?.cronExpr, "0 8,13 * * *");
+    await refuse(makeCtx({ message: msg({ threadId: "t-pub-off", isGroup: false }), axis }), { publish_scenario: "fb_post" }, /chưa dùng được/, "t-pub-off");
   });
 
   it("job ghim cứng vào (accountId, threadId) của người tạo - không có tham số đích khác", async () => {
@@ -293,7 +330,10 @@ describe("schedule_task - action cancel", () => {
     await run(ctx, { action: "create", name: "x", kind: "message", payload: "p", schedule: { kind: "every", minutes: 30 } });
     const [job] = await store.listJobsForThread("acc-1", "t-cancel-ok");
 
-    const result = await run(ctx, { action: "cancel", id: job!.id });
+    const card = await run(ctx, { action: "cancel", id: job!.id });
+    assert.match(String(card), /CHƯA thay đổi gì/);
+    assert.equal((await store.listJobsForThread("acc-1", "t-cancel-ok")).length, 1, "lượt 1 chỉ hỏi, chưa xoá");
+    const result = await run(ctx, { action: "cancel", id: job!.id, confirm_token: tokenOf(card) });
     assert.match(result, /Đã hủy/);
     assert.equal((await store.listJobsForThread("acc-1", "t-cancel-ok")).length, 0);
   });
@@ -309,8 +349,8 @@ describe("schedule_task - action cancel", () => {
     });
     const [job] = await store.listJobsForThread("acc-1", "t-cancel-chu");
 
-    const ctxKhac = makeCtx({ message: msg({ threadId: "t-cancel-la" }) });
-    const result = await run(ctxKhac, { action: "cancel", id: job!.id });
+    const ctxKhac = makeCtx({ message: msg({ threadId: "t-cancel-la", senderId: "u-2" }) });
+    const result = await runConfirmed(ctxKhac, { action: "cancel", id: job!.id });
 
     assert.match(loiCuaTool(result), /Không tìm thấy/);
     assert.equal((await store.getJob("acc-1", "t-cancel-chu", job!.id))?.id, job!.id, "job của chủ vẫn còn nguyên");
@@ -335,7 +375,7 @@ describe("schedule_task - action update", () => {
     });
     const [job] = await store.listJobsForThread("acc-1", "t-update-ok");
 
-    const result = await run(ctx, {
+    const result = await runConfirmed(ctx, {
       action: "update",
       id: job!.id,
       payload: "nội dung mới",
@@ -343,6 +383,7 @@ describe("schedule_task - action update", () => {
     });
 
     assert.match(result, /Đã cập nhật/);
+    assert.match(result, /read_back: {"before"/);
     const sau = (await store.getJob("acc-1", "t-update-ok", job!.id))!;
     assert.equal(sau.payload, "nội dung mới");
     assert.equal(sau.everyMinutes, 60);
@@ -359,8 +400,8 @@ describe("schedule_task - action update", () => {
     });
     const [job] = await store.listJobsForThread("acc-1", "t-update-chu");
 
-    const ctxKhac = makeCtx({ message: msg({ threadId: "t-update-la" }) });
-    const result = await run(ctxKhac, { action: "update", id: job!.id, payload: "bị đổi trái phép" });
+    const ctxKhac = makeCtx({ message: msg({ threadId: "t-update-la", senderId: "u-2" }) });
+    const result = await runConfirmed(ctxKhac, { action: "update", id: job!.id, payload: "bị đổi trái phép" });
 
     assert.match(loiCuaTool(result), /Không tìm thấy/);
     assert.equal((await store.getJob("acc-1", "t-update-chu", job!.id))?.payload, "nội dung cũ");
@@ -440,5 +481,108 @@ describe("schedule_task - schema đầu vào (đi qua inputSchema thật)", () =
       }).success,
       false,
     );
+  });
+});
+
+// [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B7 — lịch chạy skill (doc 102 §6.5, D102-5)
+describe("schedule_task skill (S102-B7)", () => {
+  it("chủ có mode notebook, chat 1-1, skill đã duyệt ⇒ lưu skill_name, chạy như lượt job_due; sai điều kiện ⇒ từ chối, không tạo lịch", async () => {
+    const wf = await import("../../scheduler/site-workflow-job.js");
+    const axis = { role: "owner", modes: ["notebook"], skillNames: ["nghien-cuu-dinh-duong"] } as never;
+    const res = await run(makeCtx({ message: msg({ threadId: "t-skill", isGroup: false, threadType: 0 }), axis }), {
+      action: "create",
+      name: "Nghiên cứu thứ Hai",
+      kind: "agent",
+      payload: "Nghiên cứu mới về omega-3 và trí nhớ",
+      schedule: { kind: "cron", expr: "0 8 * * 1" },
+      skill: "nghien-cuu-dinh-duong",
+    });
+    const [job] = await store.listJobsForThread("acc-1", "t-skill");
+    assert.equal(job?.skillName, "nghien-cuu-dinh-duong");
+    assert.equal(wf.bizcityIsWorkflowAnchorJob(job!), true, "lượt chủ (không cô lập) như job_due");
+    assert.match(res, /skill «nghien-cuu-dinh-duong»/);
+    const letter = wf.bizcityWorkflowJobDueLetter(job!, 7, 1);
+    assert.equal(letter.job.skill, "nghien-cuu-dinh-duong");
+
+    const refuse = async (ctx: ToolContext, input: Record<string, unknown>, re: RegExp, thread: string) => {
+      const r = await run(ctx, { action: "create", name: "x", kind: "agent", payload: "x", schedule: { kind: "cron", expr: "0 8 * * 1" }, skill: "nghien-cuu-dinh-duong", ...input });
+      assert.match(loiCuaTool(r), re);
+      assert.equal((await store.listJobsForThread("acc-1", thread)).length, 0, `no job on ${thread}`);
+    };
+    await refuse(makeCtx({ message: msg({ threadId: "t-sk-msg", isGroup: false }), axis }), { kind: "message" }, /kind='agent'/, "t-sk-msg");
+    await refuse(makeCtx({ message: msg({ threadId: "t-sk-grp", isGroup: true }), axis }), {}, /nhóm/, "t-sk-grp");
+    await refuse(makeCtx({ message: msg({ threadId: "t-sk-mode", isGroup: false }), axis: { role: "owner", modes: ["automation"], skillNames: ["nghien-cuu-dinh-duong"] } as never }), {}, /chưa có quyền dùng skill/, "t-sk-mode");
+    // [2026-10-26 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B12: skill KHÔNG có trên website ⇒ bỏ, lịch vẫn được đặt
+    const rSk = await run(makeCtx({ message: msg({ threadId: "t-sk-name", isGroup: false, threadType: 0 }), axis }), { action: "create", name: "x", kind: "agent", payload: "x", schedule: { kind: "cron", expr: "0 8 * * 1" }, skill: "khong-co-skill" });
+    assert.match(String(rSk), /Skill «khong-co-skill» không có trên website/);
+    assert.equal((await store.listJobsForThread("acc-1", "t-sk-name")).length, 1);
+  });
+
+  it("lượt job_due không có request_harness (lịch không đẻ việc nền)", async () => {
+    const policy = await import("./job-due-tool-policy.js");
+    assert.equal(policy.bizcityJobDueNativeAllowed("request_harness"), false);
+    assert.equal(policy.bizcityJobDueNativeAllowed("web_search"), true);
+  });
+});
+
+// [2026-10-26 10:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B14/B15 (D141-16, T141-11…13) — action='create_many' + mã lô SB- + huỷ theo lô
+describe("schedule_task create_many (S141-B14)", () => {
+  // the AI SDK parses the model input with the schema before execute(): do the same here (create_many is transformed there)
+  const runMany = async (ctx: ToolContext, input: Record<string, unknown>): Promise<string> => {
+    const { scheduleTaskInputSchema } = await import("./schedule-task-tool-schema.js");
+    return run(ctx, scheduleTaskInputSchema.parse(input));
+  };
+  const hours = (h: number, m = 0) => ({ kind: "cron" as const, expr: `${m} ${h} * * *` });
+  it("3 việc khác nhau ⇒ 3 job, một câu trả lời có mã lô SB-; lịch hỏng được báo, các lịch còn lại vẫn đặt", async () => {
+    const ctx = makeCtx({ message: msg({ threadId: "t-many", isGroup: false, threadType: 0 }) });
+    const res = await runMany(ctx, {
+      action: "create_many",
+      items: [
+        { name: "Uống thuốc", kind: "message", payload: "Anh uống thuốc nhé", schedule: hours(8) },
+        { name: "Ăn trưa", kind: "message", payload: "Anh ăn trưa nhé", schedule: hours(12) },
+        { name: "Hỏng", kind: "message", payload: "x", schedule: { kind: "once", date: "không phải ngày", time: "??" } },
+        { name: "Họp giao ban", kind: "message", payload: "Họp giao ban 9h", schedule: { kind: "cron", expr: "0 9 * * 1" } },
+      ],
+    });
+    const text = String(res);
+    assert.match(text, /Đã đặt 3 lịch \(SB-[A-Z0-9]{4}\)/);
+    assert.match(text, /Chưa đặt:\n- «Hỏng»: /);
+    const jobs = await store.listJobsForThread("acc-1", "t-many");
+    assert.equal(jobs.length, 3);
+    const ref = /\((SB-[A-Z0-9]{4})\)/.exec(text)![1]!;
+    assert.ok(jobs.every((j) => j.name.endsWith(`[${ref}]`)));
+    // T141-13: "huỷ SB-…" huỷ đủ lô
+    const del = await runConfirmed(ctx, { action: "cancel", id: ref });
+    assert.match(String(del), /Đã huỷ 3 lịch của lô/);
+    assert.equal((await store.listJobsForThread("acc-1", "t-many")).length, 0);
+  });
+
+  it("T141-10: cùng một việc 8h và 13h ⇒ gộp thành MỘT cron '0 8,13 * * *'", async () => {
+    const ctx = makeCtx({ message: msg({ threadId: "t-merge", isGroup: false, threadType: 0 }) });
+    const payload = "Tìm 5 tin nóng hôm nay về văn hoá, thể thao, du lịch, ca nhạc, công nghệ, sức khoẻ; mỗi tin một dòng kèm nguồn.";
+    const res = await runMany(ctx, { action: "create_many", items: [{ name: "Tin nóng sáng", kind: "agent", payload, schedule: hours(8) }, { name: "Tin nóng trưa", kind: "agent", payload, schedule: hours(13) }] });
+    assert.match(String(res), /Đã đặt 1 lịch/);
+    assert.match(String(res), /gộp thành MỘT lịch cron/);
+    const jobs = await store.listJobsForThread("acc-1", "t-merge");
+    assert.equal(jobs.length, 1);
+    assert.equal(jobs[0]?.cronExpr, "0 8,13 * * *");
+  });
+
+  it("lịch giống hệt lịch đang bật ⇒ bỏ, nói đã có; không có item nào hợp lệ ⇒ lỗi rõ", async () => {
+    const ctx = makeCtx({ message: msg({ threadId: "t-dup", isGroup: false, threadType: 0 }) });
+    const it = { name: "Uống thuốc", kind: "message", payload: "Anh uống thuốc", schedule: hours(8) };
+    await runMany(ctx, { action: "create_many", items: [it] });
+    const again = await runMany(ctx, { action: "create_many", items: [it] });
+    assert.match(loiCuaTool(again), /đã có lịch id/);
+    assert.equal((await store.listJobsForThread("acc-1", "t-dup")).length, 1);
+    const none = await runMany(ctx, { action: "create_many", items: [{ name: "x", kind: "message", payload: "x", schedule: { kind: "once", date: "x", time: "y" } }] });
+    assert.match(loiCuaTool(none), /Chưa đặt được lịch nào/);
+  });
+
+  it("action='create_many' thiếu items ⇒ schema từ chối; trần 10 item", async () => {
+    const { scheduleTaskInputSchema } = await import("./schedule-task-tool-schema.js");
+    assert.equal(scheduleTaskInputSchema.safeParse({ action: "create_many" }).success, false);
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ name: `n${i}`, kind: "message", payload: "p", schedule: hours(8, i) }));
+    assert.equal(scheduleTaskInputSchema.safeParse({ action: "create_many", items: eleven }).success, false);
   });
 });

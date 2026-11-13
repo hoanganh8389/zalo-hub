@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "order.status",
+  "connector": "site",
+  "label": "Trạng thái đơn hàng",
+  "group": "commerce",
+  "domain": "commerce",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "order.status"
+  },
+  "status": "coded",
+  "note": "Cell: biz_orders (CANONICAL_MCP_TOOLS); chưa có ca thật. Dùng làm đối soát của order.place",
+  "cell_tools": [
+    "biz_orders",
+    "biz_query"
+  ],
+  "mode": "orders",
+  "intents": {
+    "examples": [
+      "xem các đơn hàng gần đây",
+      "đơn 1234 đang ở trạng thái nào"
+    ],
+    "keywords": [
+      "đơn hàng",
+      "đơn gần đây",
+      "trạng thái đơn",
+      "đơn mới"
+    ]
+  }
+}

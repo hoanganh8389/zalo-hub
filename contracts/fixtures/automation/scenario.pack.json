@@ -1,0 +1,33 @@
+{
+  "contract": "automation-scenario@1.0.0",
+  "name": "scenario.pack",
+  "status": "design — exporter is PHASE-0.92 (AX-A); this fixture freezes the shape the cell will read",
+  "notes": [
+    "[2026-10-05 10:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.91-AX-LOC — automation-scenario@1 §3 + §9 item 2. projection-pack@1 kind `automation`, mode `automation`, audience owner_agent (never a base / customer audience).",
+    "Stored once per number in the cell (user_hash = SITE_PACK_HASH); filtered per person IN THE CELL by roles[] (the site still guards the call). Keywords are already normalised by the site (remove_accents + lowercase + collapse spaces).",
+    "Never carries graph, prompt, business data or internal links (R-MEMORY-5-95). Cap 60 scenarios / 24 KB ⇒ stats.truncated. Cards not_configured / hil / read_only are not exported.",
+    "Source of the cards: sibling plugin bizcity-automation (BizCity_Automation_Cell_Catalog), outside bizcity-twin-ai (CANON v1.138).",
+    "[2026-10-06 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-BC-5 (automation-scenario@1.2.0) — items also carry `audience` (owner_agent|guest) and `effects[]` (closed list, same as scenario.list.json effects_closed_list). The cell cleaner (zalo-hub src/brain-core/packs/pack-items.ts) keeps exactly: slug, name, one_line (≤160), keywords (≤12 × ≤40), inputs[{name,required}] (≤8), roles, audience, effects, reply, eta_seconds; ≤60 items."
+  ],
+  "pack": {
+    "kind": "automation",
+    "mode": "automation",
+    "audience": "owner_agent",
+    "items": [
+      {
+        "slug": "fb_post",
+        "name": "Đăng bài lên Facebook",
+        "one_line": "Đăng một bài lên Fanpage đã chọn của cửa hàng.",
+        "keywords": ["dang facebook", "dang bai len page", "dang fanpage", "post facebook"],
+        "inputs": [ { "name": "content", "required": true } ],
+        "roles": ["owner"],
+        "audience": "owner_agent",
+        "effects": ["publish_shop"],
+        "reply": "verbatim",
+        "eta_seconds": 60
+      }
+    ],
+    "stats": { "count": 1, "truncated": false }
+  },
+  "forbidden_in_item": ["graph", "graph_json", "prompt", "trigger_config", "standing_auth", "workflow_id", "fix_url"]
+}

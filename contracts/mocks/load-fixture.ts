@@ -18,7 +18,6 @@ export const FIXTURE_NAMES = [
   "thread_state",
   "usage",
   "supersede_notify",
-  "memory_upsert",
   "tenant_deleted",
   "config_bundle",
   "openai.chat.stream",

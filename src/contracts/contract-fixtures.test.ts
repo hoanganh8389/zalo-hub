@@ -5,7 +5,6 @@ import { CONTRACT, FIXTURE_NAMES, loadFixture, type JsonObject } from "../../con
 import { sseBody } from "../../contracts/mocks/mock-hub/index.js";
 import type {
   BotReplyEvent,
-  MemoryUpsertEvent,
   SupersedeNotifyEvent,
   TenantDeletedEvent,
   ThreadStateEvent,
@@ -20,7 +19,7 @@ import { cleanupTestEnv, setupTestEnv } from "../shared/test-env-setup.js";
  * (fixture không được thiếu khoá cell gửi), response thì cell ⊇ fixture.
  *
  * Literal của các event không có module thuần (bot_reply, thread_state, usage,
- * supersede, memory_upsert, tenant_deleted) được CHÉP đúng cách mã nguồn dựng
+ * supersede, tenant_deleted) được CHÉP đúng cách mã nguồn dựng
  * và gõ kiểu bằng `events.ts` - TypeScript bắt thiếu/thừa khoá so với kiểu,
  * test bắt lệch giữa kiểu và fixture. Sửa một trong ba nơi mà quên nơi kia ⇒ đỏ.
  */
@@ -267,12 +266,6 @@ describe("event cell → Hub (01 §5.3) khớp fixture", () => {
     assert.equal(hubClient.eventUrl("supersede_notify"), "http://hub.test/wp-json/bizcity/v1/zalo-personal-bridge/superseded");
     assert.equal(hubClient.eventUrl("inbound_forward"), "http://hub.test/wp-json/bizcity/v1/zalo-personal-bridge/inbound");
     assert.equal(hubClient.eventUrl("usage"), hubClient.inboundUrl());
-  });
-
-  it("memory_upsert (routes/brain.ts DELETE /brain/memories/:id)", () => {
-    const fx = loadFixture("memory_upsert").event!;
-    const ev: MemoryUpsertEvent = { event: "memory_upsert", account_id: ACCOUNT_ID, bridge_instance_id: CELL_ID, from_user_id: "", fact_id: 7, text: "", op: "delete" };
-    assertSameShape(ev, fx);
   });
 
   it("tenant_deleted (routes/tenants.ts) mang account_id (Hub đòi > 0)", () => {

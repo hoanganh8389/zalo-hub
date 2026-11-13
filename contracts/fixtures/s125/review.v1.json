@@ -1,0 +1,183 @@
+{
+  "contract": "review@1.0.0",
+  "notes": "PHASE-0.125 Q0 — fixture dùng chung cho cell (zod `src/jobs/quest-contracts.ts`) và site (soi gương). Hai small win của Q1 (D125-4): sw1 = research → Word → gửi (ca 22:06), sw2 = viết bài → ảnh → đăng FB → trả link. invalid[].patch: đường dẫn chấm → giá trị ({\"$delete\":true} = xoá); code `schema` = lược đồ từ chối, còn lại = mã lỗi hàm kiểm phải trả. Soát chỉ ở bước có sản phẩm còn sửa được + một lần trước khi ghép (D125-8); sửa = từng file (R-FILE-VERSION). valid[i].job_id trỏ job-contract.v1.1.json.",
+  "valid": [
+    {
+      "contract": "review@1.0.0",
+      "review_id": "rvw_sw1_word_r1",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "target": {
+        "step_id": "viet_word",
+        "artifact_ref": "fv:fv_3a9c0d1e2f4b:v4",
+        "version": 4
+      },
+      "round": 1,
+      "model": {
+        "purpose": "review",
+        "name": "luna-pro"
+      },
+      "checks": [
+        {
+          "id": "giu_noi_dung_cu",
+          "ask": "Bản mới còn đủ 6 mục của bản v3 không?",
+          "result": "pass",
+          "note": "đủ 6 mục"
+        },
+        {
+          "id": "co_tieu_duong",
+          "ask": "Có mục riêng cho người bệnh tiểu đường, dựa trên nguồn bước 1?",
+          "result": "pass",
+          "note": "mục 7, 5 nguồn"
+        }
+      ],
+      "verdict": "pass",
+      "fixes": [],
+      "at": "2026-10-19T23:13:51+07:00"
+    },
+    {
+      "contract": "review@1.0.0",
+      "review_id": "rvw_sw2_img_r1",
+      "job_id": "job_01JB125SW2FBPOST",
+      "target": {
+        "step_id": "tao_anh",
+        "artifact_ref": "media:cm_4b0c1d2e3f4a5b6c7d8e9f0a",
+        "version": null
+      },
+      "round": 1,
+      "model": {
+        "purpose": "review",
+        "name": "luna-pro"
+      },
+      "checks": [
+        {
+          "id": "khop_bai",
+          "ask": "Ảnh có đúng các món trong bài không?",
+          "result": "pass",
+          "note": "4/4 món"
+        },
+        {
+          "id": "chinh_ta",
+          "ask": "Chữ trên ảnh đúng chính tả tiếng Việt?",
+          "result": "fail",
+          "note": "«tiểu đườg» thiếu chữ n"
+        }
+      ],
+      "verdict": "fix",
+      "fixes": [
+        {
+          "kind": "rerun_step",
+          "step_id": "tao_anh",
+          "artifact_ref": null,
+          "executor": null,
+          "group": null,
+          "instruction": "Tạo lại ảnh, giữ bố cục, sửa chữ thành «Thực đơn cho người tiểu đường»"
+        }
+      ],
+      "at": "2026-10-19T23:24:30+07:00"
+    },
+    {
+      "contract": "review@1.0.0",
+      "review_id": "rvw_sw2_img_r2",
+      "job_id": "job_01JB125SW2FBPOST",
+      "target": {
+        "step_id": "tao_anh",
+        "artifact_ref": "media:cm_5c1d2e3f4a5b6c7d8e9f0a1b",
+        "version": null
+      },
+      "round": 2,
+      "model": {
+        "purpose": "review",
+        "name": "luna-pro"
+      },
+      "checks": [
+        {
+          "id": "chinh_ta",
+          "ask": "Chữ trên ảnh đúng chính tả tiếng Việt?",
+          "result": "pass",
+          "note": "đúng"
+        }
+      ],
+      "verdict": "pass",
+      "fixes": [],
+      "at": "2026-10-19T23:26:58+07:00"
+    },
+    {
+      "contract": "review@1.0.0",
+      "review_id": "rvw_sw2_asm_r1",
+      "job_id": "job_01JB125SW2FBPOST",
+      "target": {
+        "step_id": "assemble",
+        "artifact_ref": "fb_post:309638961896174_1234567890",
+        "version": null
+      },
+      "round": 1,
+      "model": {
+        "purpose": "review",
+        "name": "luna-pro"
+      },
+      "checks": [
+        {
+          "id": "link_mo_duoc",
+          "ask": "Link bài đăng mở được và đúng bài vừa duyệt?",
+          "result": "pass",
+          "note": "khớp nội dung đã duyệt"
+        }
+      ],
+      "verdict": "pass",
+      "fixes": [],
+      "at": "2026-10-19T23:31:20+07:00"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "đạt mà còn ô trượt",
+      "base": 1,
+      "patch": {
+        "verdict": "pass",
+        "fixes": []
+      },
+      "code": "pass_with_fail"
+    },
+    {
+      "why": "vòng 2 vẫn đòi sửa (phải đạt hoặc hỏi chủ)",
+      "base": 1,
+      "patch": {
+        "round": 2
+      },
+      "code": "last_round_must_pass_or_ask_owner"
+    },
+    {
+      "why": "sửa file không chỉ đúng một file có phiên bản",
+      "base": 1,
+      "patch": {
+        "fixes.0.kind": "revise_file"
+      },
+      "code": "revise_file_needs_one_fv_ref"
+    },
+    {
+      "why": "soát bước R2 (không được)",
+      "base": 3,
+      "patch": {
+        "target.step_id": "dang_fb"
+      },
+      "code": "review_not_allowed_on_step",
+      "job": 1
+    },
+    {
+      "why": "lập lại kế hoạch mà không thêm/đổi bước",
+      "base": 1,
+      "patch": {
+        "verdict": "replan"
+      },
+      "code": "replan_needs_step_change"
+    },
+    {
+      "why": "vòng 3",
+      "base": 2,
+      "patch": {
+        "round": 3
+      },
+      "code": "schema"
+    }
+  ]
+}

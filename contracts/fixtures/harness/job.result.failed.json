@@ -1,0 +1,11 @@
+{
+  "contract": "harness-job@1.0.0",
+  "name": "job.result.failed",
+  "notes": "Kết cục không phải done: harness tự từ chối (refused), JSON sai schema ⇒ cell gán partial/schema_invalid, không phải JSON ⇒ failed, HTTP lỗi ⇒ failed/upstream_error. Cell KHÔNG gọi lại (doc 20 §5: 0 lần thử lại).",
+  "cases": [
+    { "name": "refused", "final_message": "{\"status\":\"refused\",\"reason\":\"không có tool đọc được dữ liệu này\"}", "job": { "status": "refused", "error_code": "refused" } },
+    { "name": "schema_invalid", "final_message": "{\"kind\":\"analysis@1\",\"result\":{\"summary\":\"x\"}}", "job": { "status": "partial", "error_code": "schema_invalid" } },
+    { "name": "not_json", "final_message": "Mình chưa tìm được gì.", "job": { "status": "failed", "error_code": "failed" } },
+    { "name": "http_502", "http_status": 502, "job": { "status": "failed", "error_code": "upstream_error" } }
+  ]
+}

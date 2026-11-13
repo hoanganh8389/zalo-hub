@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "util.time.read",
+  "connector": "cell",
+  "label": "Xem ngày giờ hiện tại",
+  "group": "schedule",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "get_datetime"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "bây giờ là mấy giờ rồi",
+      "hôm nay là thứ mấy, ngày bao nhiêu",
+      "cho anh biết ngày giờ hiện tại"
+    ],
+    "keywords": [
+      "mấy giờ",
+      "thứ mấy",
+      "ngày bao nhiêu",
+      "ngày giờ hiện tại",
+      "hôm nay ngày"
+    ]
+  }
+}

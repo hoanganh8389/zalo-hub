@@ -362,3 +362,60 @@ describe("scheduleOf", () => {
     assert.deepEqual(schedule, { kind: "cron", expr: "0 7 * * *", timeZone: "Asia/Ho_Chi_Minh" });
   });
 });
+
+// PHASE-0.91 R-CLIENT-TREE (doc 61 §1): kênh của job + kênh đích
+describe("createJob - kênh (R-CLIENT-TREE)", () => {
+  it("số Zalo: platform zalo, channel_ref = số; không có đích", async () => {
+    const j = await taoJob({ accountId: ACC });
+    assert.equal(j.platform, "zalo");
+    assert.equal(j.channelRef, ACC);
+    assert.equal(j.targetPlatform, null);
+  });
+
+  it("web home: platform wp", async () => {
+    const j = await taoJob({ accountId: "web-12", threadId: "web:gpt:1" });
+    assert.equal(j.platform, "wp");
+  });
+
+  it("job làm việc trên fanpage mang kênh đích", async () => {
+    const j = await taoJob({ target: { platform: "fb", channelRef: "page-8841" } });
+    assert.equal(j.targetPlatform, "fb");
+    assert.equal(j.targetChannelRef, "page-8841");
+  });
+});
+
+// PHASE-0.91 Q91-17 (doc 61 SP-C): dọn lịch "một lần" đã xong
+describe("purgeFinishedOnceJobs", () => {
+  it("chỉ xoá lịch once đã xong và cũ hơn mốc; lịch lặp / lịch tắt tay / chưa chạy thì giữ", async () => {
+    const { getDb } = await import("../db/index.js");
+    const old = "2026-01-01T00:00:00.000Z";
+    const done = await taoJob({ threadId: "purge-1", schedule: ONCE });
+    await store.markRun(done.id, "ok"); // once: chạm max_runs ⇒ enabled 0, next_run_at NULL
+    const fresh = await taoJob({ threadId: "purge-2", schedule: ONCE });
+    await store.markRun(fresh.id, "ok");
+    const every = await taoJob({ threadId: "purge-3", schedule: EVERY_30 });
+    await store.markRun(every.id, "ok");
+    const offByHand = await taoJob({ threadId: "purge-4", schedule: ONCE });
+    await store.setEnabled(ACC, "purge-4", offByHand.id, false);
+    await getDb().run("UPDATE scheduled_jobs SET updated_at = ? WHERE id IN (?, ?, ?)", [old, done.id, every.id, offByHand.id]);
+
+    const n = await store.purgeFinishedOnceJobs("2026-06-01T00:00:00.000Z");
+    assert.equal(n, 1);
+    assert.equal(await store.getJobUnscoped(done.id), undefined);
+    assert.ok(await store.getJobUnscoped(fresh.id), "mới xong - chưa quá hạn");
+    assert.ok(await store.getJobUnscoped(every.id), "lịch lặp không bao giờ bị dọn");
+    assert.ok(await store.getJobUnscoped(offByHand.id), "tắt tay, chưa chạy - giữ");
+  });
+});
+
+// [2026-10-06 11:11 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-SC-11 — migration 020: origin mặc định 'cell'; job site mang site_event_id/site_rev; unique (tenant, site_event_id)
+describe("origin / site_event_id (S92-SC-11)", () => {
+  it("chat job ⇒ origin cell, no site fields; site job ⇒ fields kept and found by (tenant, site_event_id)", async () => {
+    const chat = await taoJob({ threadId: "t-origin-cell" });
+    assert.deepEqual([chat.origin, chat.siteEventId, chat.siteRev], ["cell", null, null]);
+    const site = await taoJob({ threadId: "t-origin-site", schedule: ONCE, origin: "site", siteEventId: 4464, siteRev: 2 });
+    assert.deepEqual([site.origin, site.siteEventId, site.siteRev], ["site", 4464, 2]);
+    assert.equal((await store.bizcityGetJobBySiteEvent(0, 4464))?.id, site.id);
+    await assert.rejects(taoJob({ threadId: "t-origin-dup", schedule: ONCE, origin: "site", siteEventId: 4464, siteRev: 1 }), "one site row = one job");
+  });
+});

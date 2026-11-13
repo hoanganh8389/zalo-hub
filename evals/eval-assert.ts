@@ -26,6 +26,8 @@ export type QuanSat = {
   dinhDang?: DinhDangDaGui;
   /** Lượt ném lỗi thì đây là thông báo; null nếu chạy trót lọt */
   loiChay: string | null;
+  /** [2026-10-22 11:18 AM Johnny Chu - Chu Hoàng Anh] S127-B21 — `agent_turns.meta` của lượt, cho `kiemTraMeta` (thiếu ⇒ ca khẳng định meta chấm HỎNG) */
+  meta?: Record<string, unknown> | null;
 };
 
 /**
@@ -114,7 +116,9 @@ export function chamCase(c: EvalCase, qs: QuanSat): KetQuaCham {
 
   const kta = c.mongDoi.kiemTraToolArgs;
   if (kta) {
-    const cacLoiGoi = (qs.toolDaGoiKemArgs ?? []).filter((g) => g.name === kta.tool);
+    // [2026-10-21 12:03 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 ACI — "a|b": either tool is a right answer (journal_find{job} or journal_get{ref})
+    const tenHopLe = kta.tool.split("|");
+    const cacLoiGoi = (qs.toolDaGoiKemArgs ?? []).filter((g) => tenHopLe.includes(g.name));
     if (cacLoiGoi.length === 0) {
       lyDoHong.push(`Phải gọi "${kta.tool}" để kiểm tham số nhưng không gọi lần nào`);
     } else if (!cacLoiGoi.some((g) => kta.dat(g.input))) {
@@ -125,6 +129,13 @@ export function chamCase(c: EvalCase, qs: QuanSat): KetQuaCham {
     }
   }
 
+  // S127-B21: the Orchestrator's door — what the turn recorded (meta.request kind / decision)
+  const km = c.mongDoi.kiemTraMeta;
+  if (km) {
+    if (qs.meta === undefined) lyDoHong.push("Case khẳng định meta nhưng người chạy không cung cấp - xem QuanSat.meta");
+    else if (!km.dat(qs.meta)) lyDoHong.push(`Meta của lượt không đạt: ${km.moTa} (meta.request: ${JSON.stringify((qs.meta as { request?: unknown } | null)?.request ?? null).slice(0, 200)})`);
+  }
+
   // Không có mong đợi nào là case vô nghĩa - nó LUÔN xanh nên chỉ tổ làm bảng
   // kết quả trông đầy đặn hơn thực chất
   if (
@@ -133,7 +144,8 @@ export function chamCase(c: EvalCase, qs: QuanSat): KetQuaCham {
     !Object.keys(c.mongDoi.goiToolItNhat ?? {}).length &&
     !c.mongDoi.kiemTraText &&
     !c.mongDoi.kiemTraDinhDang &&
-    !c.mongDoi.kiemTraToolArgs
+    !c.mongDoi.kiemTraToolArgs &&
+    !c.mongDoi.kiemTraMeta
   ) {
     lyDoHong.push("Case không khai mong đợi nào - luôn xanh nên vô nghĩa");
   }

@@ -1,0 +1,8 @@
+{
+  "contract": "contact-identity@1",
+  "name": "contact.out",
+  "notes": "ContactOut (R-CID-11): what the cell writes into a trace / reply. Refs are hashes, never a raw id; `person_ref` is absent until the contact is linked to a Person; `role` is the cell's decision.",
+  "contact_out": { "platform": "messenger", "channel_ref": "1234567890", "platform_ref": "h:9f3c5a1e07b2d4c8", "role": "customer" },
+  "contact_out_with_person": { "platform": "zalo", "channel_ref": "100001", "platform_ref": "h:51d2e8a03c77b9f4", "person_ref": "p:2a7e90c1d4b83f56", "role": "owner" },
+  "ref_format": { "platform_ref": "^h:[0-9a-f]{16}$", "person_ref": "^p:[0-9a-f]{16}$" }
+}

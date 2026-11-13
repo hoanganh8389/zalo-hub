@@ -1,0 +1,203 @@
+{
+  "contract": "bizcity-guru-context/1.0",
+  "name": "guru.profile.consult",
+  "status": "frozen — PHASE-0.95 S95-F13/G4 (site BizCity_Guru_Context_Resolver) + S95-G4b (cell)",
+  "notes": "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-D95-18/20 — customer_tools filtered by GROUP: knowledge.* needs notebooks · commerce.search_products needs Woo · automation.* needs nothing; order of the allowed list kept; unknown tools dropped; product_cat_ids only existing product_cat ids and [] without Woo; consult defaults enabled true / min_score 60, clamped 40–90.,[2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.98 Q98-M2 — + site.content.search (group content, needs nothing, default on). [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.95 S95-F20: default with Woo + automation.list_scenarios/run_scenario (guest scenarios such as Khách đặt hàng); a list saved before customer_tools_rev 2 that has commerce.search_products gets them once.",
+  "allowed": [
+    "knowledge.search",
+    "knowledge.get_passage",
+    "knowledge.list_notebooks",
+    "commerce.search_products",
+    "site.content.search",
+    "automation.list_scenarios",
+    "automation.run_scenario"
+  ],
+  "cases": [
+    {
+      "name": "mặc định, có Woo, không notebook",
+      "raw": {},
+      "has_woo": true,
+      "has_notebooks": false,
+      "existing_cat_ids": [
+        30,
+        31
+      ],
+      "expect": {
+        "customer_tools": [
+          "commerce.search_products",
+          "site.content.search",
+          "automation.list_scenarios",
+          "automation.run_scenario"
+        ],
+        "product_cat_ids": [],
+        "consult": {
+          "enabled": true,
+          "min_score": 60
+        }
+      }
+    },
+    {
+      "name": "có notebook + Woo, chọn đủ",
+      "raw": {
+        "customer_tools": [
+          "knowledge.search",
+          "knowledge.get_passage",
+          "knowledge.list_notebooks",
+          "commerce.search_products",
+          "automation.list_scenarios",
+          "automation.run_scenario",
+          "order.create"
+        ],
+        "product_cat_ids": [
+          30,
+          99
+        ],
+        "consult_min_score": 75
+      },
+      "has_woo": true,
+      "has_notebooks": true,
+      "existing_cat_ids": [
+        30,
+        31
+      ],
+      "expect": {
+        "customer_tools": [
+          "knowledge.search",
+          "knowledge.get_passage",
+          "knowledge.list_notebooks",
+          "commerce.search_products",
+          "automation.list_scenarios",
+          "automation.run_scenario"
+        ],
+        "product_cat_ids": [
+          30
+        ],
+        "consult": {
+          "enabled": true,
+          "min_score": 75
+        }
+      }
+    },
+    {
+      "name": "không Woo ⇒ bỏ tool sản phẩm + danh mục",
+      "raw": {
+        "customer_tools": [
+          "commerce.search_products",
+          "automation.run_scenario"
+        ],
+        "product_cat_ids": [
+          30
+        ]
+      },
+      "has_woo": false,
+      "has_notebooks": false,
+      "existing_cat_ids": [],
+      "expect": {
+        "customer_tools": [
+          "automation.run_scenario"
+        ],
+        "product_cat_ids": [],
+        "consult": {
+          "enabled": true,
+          "min_score": 60
+        }
+      }
+    },
+    {
+      "name": "ngưỡng kẹp 40–90, tắt tư vấn",
+      "raw": {
+        "consult_enabled": false,
+        "consult_min_score": 20
+      },
+      "has_woo": true,
+      "has_notebooks": true,
+      "existing_cat_ids": [],
+      "expect": {
+        "customer_tools": [
+          "knowledge.search",
+          "knowledge.get_passage",
+          "commerce.search_products",
+          "site.content.search",
+          "automation.list_scenarios",
+          "automation.run_scenario"
+        ],
+        "product_cat_ids": [],
+        "consult": {
+          "enabled": false,
+          "min_score": 40
+        }
+      }
+    },
+    {
+      "name": "ngưỡng 95 ⇒ 90",
+      "raw": {
+        "consult_min_score": 95
+      },
+      "has_woo": true,
+      "has_notebooks": true,
+      "existing_cat_ids": [],
+      "expect": {
+        "customer_tools": [
+          "knowledge.search",
+          "knowledge.get_passage",
+          "commerce.search_products",
+          "site.content.search",
+          "automation.list_scenarios",
+          "automation.run_scenario"
+        ],
+        "product_cat_ids": [],
+        "consult": {
+          "enabled": true,
+          "min_score": 90
+        }
+      }
+    },
+    {
+      "name": "S95-F20 · danh sách lưu trước rev 2, có Woo + tìm sản phẩm ⇒ mở kịch bản cho khách một lần",
+      "raw": {
+        "customer_tools": [
+          "commerce.search_products",
+          "site.content.search"
+        ]
+      },
+      "has_woo": true,
+      "has_notebooks": false,
+      "existing_cat_ids": [],
+      "expect": {
+        "customer_tools": [
+          "commerce.search_products",
+          "site.content.search",
+          "automation.list_scenarios",
+          "automation.run_scenario"
+        ],
+        "product_cat_ids": [],
+        "consult": {
+          "enabled": true,
+          "min_score": 60
+        }
+      }
+    },
+    {
+      "name": "S95-F20 · rev 2 (chủ đã chọn trên ô mới) ⇒ giữ nguyên, không tự mở",
+      "raw": {
+        "customer_tools": [
+          "commerce.search_products"
+        ],
+        "customer_tools_rev": 2
+      },
+      "has_woo": true,
+      "has_notebooks": false,
+      "existing_cat_ids": [],
+      "expect": {
+        "customer_tools": [
+          "commerce.search_products"
+        ],
+        "product_cat_ids": [],
+        "consult": {
+          "enabled": true,
+          "min_score": 60
+        }
+      }
+    }
+  ]
+}

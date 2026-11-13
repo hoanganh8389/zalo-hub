@@ -1,0 +1,977 @@
+{
+  "contract": "consult-score@1.0.0",
+  "name": "search.score",
+  "status": "frozen — PHASE-0.95 S95-F6 (site BizCity_Commerce_Consult_Score) and the cell must reproduce every `expect` exactly",
+  "notes": [
+    "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F6 — D95-16 + Q95-10 (thiếu meta ⇒ suy từ thuộc tính, mẫu số giữ nguyên). Generated from one reference implementation.",
+    "norm(s) = lowercase → NFD → strip U+0300–U+036F → đ→d → collapse spaces → trim (PHP: remove_accents + mb_strtolower).",
+    "hasTerm(text, t, synonyms): norm(text) contains norm(t); or a synonym pair 'a=b' where norm(t) equals one side and text contains the other.",
+    "Ages compare in months (year × 12). Advice range wins over product.age_range_months.",
+    "aud = 0.5·ageV + 0.5·forV with V ∈ {1 match, 0 no, 0.5 unknown}; need field empty ⇒ 0.5 + gap.",
+    "goal = hits / |need.goals| matched against advice.goals (joined) when advice has goals, else against name+short+categories+attrs; empty ⇒ 0.5 + gap 'goals'.",
+    "facet = hits / |need.facets| (attrs[k] contains value); none asked ⇒ 0.5, no gap.",
+    "budget: none ⇒ 0.5 + gap; price null ⇒ 0.5; ≤ max ⇒ 1; ≤ 1.15·max ⇒ 0.5; else 0.",
+    "stock instock 1 · low 0.5 · out 0; pop given 0..1; tier strategic 1 · core .6 · clearance .4 · normal/none 0.",
+    "SUM IN THIS ORDER: 35·aud + 25·goal + 15·facet + 10·budget + 5·stock + 5·pop + 5·tier, then round half up.",
+    "excluded_by = need.constraints matching advice.avoid_for (either direction) ⇒ score 0.",
+    "reasons codes in this order: age_fit, audience_fit, goal:<norm>…, facet:<norm key>…, budget_fit, in_stock, strategic. gaps order: age, for_whom, goals, budget_max.",
+    "[2026-10-11 Johnny Chu - Chu Hoàng Anh] D95-16 v1.1 (ca thật Ostelin 234k): (a) no advice audience ⇒ forV = 1 if the product text names the person, else 0.5 (unknown, not 0); a declared audience still gives 1/0. (b) goal partial credit 0.5 when the goal has ≥ 2 content words (norm, ≥ 3 letters) and ≥ half of them appear as whole words in the haystack; no reason code for a partial hit. (c) advice age range may have one side only (missing min = 0, missing max = ∞).",
+    "[2026-10-11 Johnny Chu - Chu Hoàng Anh] D95-16 v1.1b: (d) declared audience without a hit but ageV = 1 ⇒ forV 0.5 (wording mismatch, age confirms); (e) goal haystack = advice.goals joined + ' | ' + name+short+categories+attrs (meta never covers every wording); (f) a constraint whose norm starts with a negation (khong|ko|k|chua tung|chua|no|not|without) never excludes."
+  ],
+  "cases": [
+    {
+      "name": "có meta, khớp đủ, chiến lược",
+      "input": {
+        "product": {
+          "ref": "product:412",
+          "name": "Sữa bột A 1-3 tuổi 800g",
+          "short": "Có chất xơ GOS hỗ trợ tiêu hoá",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi",
+            "dung tích": "800g"
+          },
+          "price": 545000,
+          "stock": "instock",
+          "pop": 0.8
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "trẻ em",
+            "bé hay táo bón"
+          ],
+          "age_min": 1,
+          "age_max": 3,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu",
+            "tăng cân",
+            "đề kháng"
+          ],
+          "avoid_for": [
+            "dị ứng đạm sữa bò"
+          ]
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 92,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "goal:de tieu",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "có meta, khớp đủ trừ nhu cầu",
+      "input": {
+        "product": {
+          "ref": "product:587",
+          "name": "Sữa bột B 1-3 tuổi 900g",
+          "short": "Bổ sung DHA",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi"
+          },
+          "price": 459000,
+          "stock": "instock",
+          "pop": 0.6
+        },
+        "advice": {
+          "tier": "normal",
+          "audience": [
+            "trẻ em"
+          ],
+          "age_min": 1,
+          "age_max": 3,
+          "age_unit": "year",
+          "goals": [
+            "tăng cân"
+          ],
+          "avoid_for": []
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 61,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "budget_fit",
+          "in_stock"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "có meta, vượt ngân sách > 15 %",
+      "input": {
+        "product": {
+          "ref": "product:233",
+          "name": "Sữa bột C thuỷ phân",
+          "short": "Đạm thuỷ phân",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "0-3 tuổi"
+          },
+          "price": 690000,
+          "stock": "low",
+          "pop": 0.4
+        },
+        "advice": {
+          "tier": "core",
+          "audience": [
+            "trẻ em"
+          ],
+          "age_min": 0,
+          "age_max": 36,
+          "age_unit": "month",
+          "goals": [
+            "dễ tiêu",
+            "dị ứng đạm sữa bò"
+          ],
+          "avoid_for": []
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 80,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "goal:de tieu"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "thiếu meta ⇒ suy từ thuộc tính + mô tả (Q95-10)",
+      "input": {
+        "product": {
+          "ref": "product:801",
+          "name": "Sữa bột D cho bé 1-3 tuổi",
+          "short": "Dễ tiêu, bổ sung chất xơ",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi"
+          },
+          "price": 520000,
+          "stock": "instock",
+          "pop": 0.5,
+          "age_range_months": [
+            12,
+            36
+          ]
+        },
+        "advice": null,
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 85,
+        "basis": "attrs",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "goal:de tieu",
+          "budget_fit",
+          "in_stock"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "sai đối tượng + sai tuổi",
+      "input": {
+        "product": {
+          "ref": "product:905",
+          "name": "Sữa tươi E 1L",
+          "short": "Ít đường",
+          "categories": [
+            "Sữa tươi"
+          ],
+          "attrs": {},
+          "price": 38000,
+          "stock": "instock",
+          "pop": 0.9
+        },
+        "advice": {
+          "tier": "normal",
+          "audience": [
+            "người lớn"
+          ],
+          "age_min": 3,
+          "age_max": 99,
+          "age_unit": "year",
+          "goals": [
+            "bổ sung canxi"
+          ],
+          "avoid_for": []
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 27,
+        "basis": "advice",
+        "reasons": [
+          "budget_fit",
+          "in_stock"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "chống chỉ định ⇒ loại, điểm 0",
+      "input": {
+        "product": {
+          "ref": "product:412",
+          "name": "Sữa bột A 1-3 tuổi 800g",
+          "short": "Có chất xơ GOS hỗ trợ tiêu hoá",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi",
+            "dung tích": "800g"
+          },
+          "price": 545000,
+          "stock": "instock",
+          "pop": 0.8
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "trẻ em",
+            "bé hay táo bón"
+          ],
+          "age_min": 1,
+          "age_max": 3,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu",
+            "tăng cân",
+            "đề kháng"
+          ],
+          "avoid_for": [
+            "dị ứng đạm sữa bò"
+          ]
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [
+            "dị ứng đạm sữa bò"
+          ],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 0,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "goal:de tieu",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": [
+          "dị ứng đạm sữa bò"
+        ]
+      }
+    },
+    {
+      "name": "nhu cầu trống ⇒ 0.5 + gaps",
+      "input": {
+        "product": {
+          "ref": "product:412",
+          "name": "Sữa bột A 1-3 tuổi 800g",
+          "short": "Có chất xơ GOS hỗ trợ tiêu hoá",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi",
+            "dung tích": "800g"
+          },
+          "price": 545000,
+          "stock": "instock",
+          "pop": 0.8
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "trẻ em",
+            "bé hay táo bón"
+          ],
+          "age_min": 1,
+          "age_max": 3,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu",
+            "tăng cân",
+            "đề kháng"
+          ],
+          "avoid_for": [
+            "dị ứng đạm sữa bò"
+          ]
+        },
+        "need": {
+          "for_whom": "",
+          "age": null,
+          "goals": [],
+          "constraints": [],
+          "budget_max": null,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 57,
+        "basis": "advice",
+        "reasons": [
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [
+          "age",
+          "for_whom",
+          "goals",
+          "budget_max"
+        ],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "từ đồng nghĩa nhóm (khó tiêu = táo bón)",
+      "input": {
+        "product": {
+          "ref": "product:801",
+          "name": "Sữa bột D cho bé 1-3 tuổi",
+          "short": "Dễ tiêu, bổ sung chất xơ",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi"
+          },
+          "price": 520000,
+          "stock": "instock",
+          "pop": 0.5,
+          "age_range_months": [
+            12,
+            36
+          ]
+        },
+        "advice": null,
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "táo bón"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 60,
+        "basis": "attrs",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "budget_fit",
+          "in_stock"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "facet khớp 1/2",
+      "input": {
+        "product": {
+          "ref": "product:412",
+          "name": "Sữa bột A 1-3 tuổi 800g",
+          "short": "Có chất xơ GOS hỗ trợ tiêu hoá",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi",
+            "dung tích": "800g"
+          },
+          "price": 545000,
+          "stock": "instock",
+          "pop": 0.8
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "trẻ em",
+            "bé hay táo bón"
+          ],
+          "age_min": 1,
+          "age_max": 3,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu",
+            "tăng cân",
+            "đề kháng"
+          ],
+          "avoid_for": [
+            "dị ứng đạm sữa bò"
+          ]
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {
+            "độ tuổi": "1-3 tuổi",
+            "dung tích": "900g"
+          }
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 92,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "goal:de tieu",
+          "facet:do tuoi",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "chiến lược không vượt món phù hợp hơn: món thường khớp đủ nhu cầu",
+      "input": {
+        "product": {
+          "ref": "product:587",
+          "name": "Sữa bột B 1-3 tuổi 900g",
+          "short": "Bổ sung DHA",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi"
+          },
+          "price": 459000,
+          "stock": "instock",
+          "pop": 0.6
+        },
+        "advice": {
+          "tier": "normal",
+          "audience": [
+            "trẻ em"
+          ],
+          "age_min": 1,
+          "age_max": 3,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu",
+            "tăng cân"
+          ],
+          "avoid_for": []
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 86,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "goal:de tieu",
+          "budget_fit",
+          "in_stock"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "cùng món, chỉ đổi hạng sang chiến lược ⇒ đúng +5",
+      "input": {
+        "product": {
+          "ref": "product:587",
+          "name": "Sữa bột B 1-3 tuổi 900g",
+          "short": "Bổ sung DHA",
+          "categories": [
+            "Sữa bột trẻ em"
+          ],
+          "attrs": {
+            "độ tuổi": "1-3 tuổi"
+          },
+          "price": 459000,
+          "stock": "instock",
+          "pop": 0.6
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "trẻ em"
+          ],
+          "age_min": 1,
+          "age_max": 3,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "avoid_for": []
+        },
+        "need": {
+          "for_whom": "trẻ em",
+          "age": 1,
+          "age_unit": "year",
+          "goals": [
+            "dễ tiêu"
+          ],
+          "constraints": [],
+          "budget_max": 600000,
+          "facets": {}
+        },
+        "synonyms": [
+          "tao bon=kho tieu",
+          "tang can=map len"
+        ]
+      },
+      "expect": {
+        "score": 91,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "audience_fit",
+          "goal:de tieu",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "v1.1 ca thật 2026-10-11: món mới, meta chỉ có hạng + tuổi, ngân sách 300k ⇒ đạt ngưỡng 60",
+      "input": {
+        "product": {
+          "ref": "product:7195",
+          "name": "Ostelin Calcium & Vitamin D3",
+          "short": "Bổ sung canxi và vitamin D3 giúp xương chắc khoẻ, hỗ trợ phát triển chiều cao cho trẻ từ 13 tuổi và người lớn.",
+          "categories": [
+            "Thực phẩm chức năng"
+          ],
+          "attrs": {},
+          "price": 234000,
+          "stock": "instock",
+          "pop": 0
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [],
+          "age_min": 13,
+          "age_unit": "year",
+          "goals": [],
+          "avoid_for": []
+        },
+        "need": {
+          "for_whom": "bé",
+          "age": 15,
+          "age_unit": "year",
+          "goals": [
+            "còi xương"
+          ],
+          "constraints": [],
+          "facets": {},
+          "budget_max": 300000
+        },
+        "synonyms": []
+      },
+      "expect": {
+        "score": 66,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "v1.1 ca thật 2026-10-11: cùng món, ngân sách 200k (234k = 117%) ⇒ dưới ngưỡng, cell nêu là món gần nhất vượt ngân sách",
+      "input": {
+        "product": {
+          "ref": "product:7195",
+          "name": "Ostelin Calcium & Vitamin D3",
+          "short": "Bổ sung canxi và vitamin D3 giúp xương chắc khoẻ, hỗ trợ phát triển chiều cao cho trẻ từ 13 tuổi và người lớn.",
+          "categories": [
+            "Thực phẩm chức năng"
+          ],
+          "attrs": {},
+          "price": 234000,
+          "stock": "instock",
+          "pop": 0
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [],
+          "age_min": 13,
+          "age_unit": "year",
+          "goals": [],
+          "avoid_for": []
+        },
+        "need": {
+          "for_whom": "bé",
+          "age": 15,
+          "age_unit": "year",
+          "goals": [
+            "còi xương"
+          ],
+          "constraints": [],
+          "facets": {},
+          "budget_max": 200000
+        },
+        "synonyms": []
+      },
+      "expect": {
+        "score": 56,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "v1.1b ca thật 13:45: meta đã khai, mô tả nhắc chiều cao, ràng buộc phủ định ⇒ không loại, đạt ngưỡng",
+      "input": {
+        "product": {
+          "ref": "product:7195",
+          "name": "Ostelin Calcium & Vitamin D3",
+          "short": "Bổ sung canxi và vitamin D3, hỗ trợ xương chắc khoẻ và phát triển chiều cao.",
+          "categories": [
+            "Thực phẩm chức năng"
+          ],
+          "attrs": {},
+          "price": 234000,
+          "stock": "instock",
+          "pop": 0
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "Thanh thiếu niên từ 13 tuổi và người lớn"
+          ],
+          "age_min": 13,
+          "age_max": 70,
+          "age_unit": "year",
+          "goals": [
+            "Bổ sung canxi và vitamin D3"
+          ],
+          "avoid_for": [
+            "Người tăng canxi huyết hoặc tăng canxi niệu",
+            "Người có sỏi thận, sỏi tiết niệu",
+            "Người mẫn cảm với thành phần sản phẩm"
+          ]
+        },
+        "need": {
+          "for_whom": "bé",
+          "age": 15,
+          "age_unit": "year",
+          "goals": [
+            "phát triển chiều cao"
+          ],
+          "constraints": [
+            "không tăng canxi máu",
+            "không sỏi thận"
+          ],
+          "budget_max": 300000,
+          "facets": {}
+        },
+        "synonyms": []
+      },
+      "expect": {
+        "score": 79,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "goal:phat trien chieu cao",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "v1.1b ca thật 13:45: mô tả không nhắc chiều cao ⇒ dưới ngưỡng (cell nêu là món gần đạt)",
+      "input": {
+        "product": {
+          "ref": "product:7195",
+          "name": "Ostelin Calcium & Vitamin D3",
+          "short": "Bổ sung canxi và vitamin D3, giúp xương chắc khoẻ.",
+          "categories": [
+            "Thực phẩm chức năng"
+          ],
+          "attrs": {},
+          "price": 234000,
+          "stock": "instock",
+          "pop": 0
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "Thanh thiếu niên từ 13 tuổi và người lớn"
+          ],
+          "age_min": 13,
+          "age_max": 70,
+          "age_unit": "year",
+          "goals": [
+            "Bổ sung canxi và vitamin D3"
+          ],
+          "avoid_for": [
+            "Người tăng canxi huyết hoặc tăng canxi niệu",
+            "Người có sỏi thận, sỏi tiết niệu",
+            "Người mẫn cảm với thành phần sản phẩm"
+          ]
+        },
+        "need": {
+          "for_whom": "bé",
+          "age": 15,
+          "age_unit": "year",
+          "goals": [
+            "phát triển chiều cao"
+          ],
+          "constraints": [
+            "không tăng canxi máu",
+            "không sỏi thận"
+          ],
+          "budget_max": 300000,
+          "facets": {}
+        },
+        "synonyms": []
+      },
+      "expect": {
+        "score": 54,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": []
+      }
+    },
+    {
+      "name": "v1.1b: ràng buộc KHẲNG ĐỊNH (khách có sỏi thận) ⇒ loại, điểm 0",
+      "input": {
+        "product": {
+          "ref": "product:7195",
+          "name": "Ostelin Calcium & Vitamin D3",
+          "short": "Bổ sung canxi và vitamin D3.",
+          "categories": [
+            "Thực phẩm chức năng"
+          ],
+          "attrs": {},
+          "price": 234000,
+          "stock": "instock",
+          "pop": 0
+        },
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "Thanh thiếu niên từ 13 tuổi và người lớn"
+          ],
+          "age_min": 13,
+          "age_max": 70,
+          "age_unit": "year",
+          "goals": [
+            "Bổ sung canxi và vitamin D3"
+          ],
+          "avoid_for": [
+            "Người tăng canxi huyết hoặc tăng canxi niệu",
+            "Người có sỏi thận, sỏi tiết niệu",
+            "Người mẫn cảm với thành phần sản phẩm"
+          ]
+        },
+        "need": {
+          "for_whom": "bé",
+          "age": 15,
+          "age_unit": "year",
+          "goals": [
+            "phát triển chiều cao"
+          ],
+          "constraints": [
+            "sỏi thận"
+          ],
+          "budget_max": 300000,
+          "facets": {}
+        },
+        "synonyms": []
+      },
+      "expect": {
+        "score": 0,
+        "basis": "advice",
+        "reasons": [
+          "age_fit",
+          "budget_fit",
+          "in_stock",
+          "strategic"
+        ],
+        "gaps": [],
+        "excluded_by": [
+          "sỏi thận"
+        ]
+      }
+    }
+  ]
+}

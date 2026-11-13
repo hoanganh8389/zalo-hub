@@ -1,0 +1,25 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.site.info",
+  "connector": "self_wp",
+  "label": "Thông tin website",
+  "group": "website",
+  "domain": "website",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.site.info"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L4: chỉ đọc; model thấy trực tiếp qua tools/list (mode content). Có mã + unit; chưa ca thật"
+}

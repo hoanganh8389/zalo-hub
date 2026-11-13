@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
     ...init,
     headers: { "content-type": "application/json", ...init.headers },
@@ -26,8 +26,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (window.location.pathname !== "/login") window.location.assign("/login");
     throw new ApiError(401, "Chưa đăng nhập");
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? `Lỗi ${res.status}`);
+  const data = (await res.json().catch(() => ({}))) as { error?: string | { message?: string; hint?: string } };
+  // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U5 — R-ERROR-UX envelope {error:{message,hint}} shows message + hint instead of "[object Object]"
+  if (!res.ok) {
+    const e = data.error;
+    const text = typeof e === "string" ? e : e && e.message ? (e.hint ? `${e.message} ${e.hint}` : e.message) : `Lỗi ${res.status}`;
+    throw new ApiError(res.status, text);
+  }
   return data as T;
 }
 
@@ -60,6 +65,8 @@ export type OverviewData = {
   timezone: string;
   /** Số ngày của cửa sổ biểu đồ ĐANG hiệu lực (server đã kẹp về giá trị hợp lệ) */
   days: number;
+  /** [2026-10-13 03:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C1 — hôm nay theo sổ cái token (vắng ở cell cũ) */
+  ledgerToday?: import("./ledger-api-client").LedgerTotals;
 };
 
 export type ThreadItem = {
@@ -93,6 +100,24 @@ export type ContactItem = {
   lastSeen: string;
   messageCount: number;
 };
+
+// [2026-10-17 01:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 S120-C1 - giữ KHỚP TAY với src/outreach/ui-shape.ts (dashboard build riêng)
+export type OutreachDirectoryRow = { name: string; kind: "friend" | "group"; hasMessaged: boolean; uid: string; members: number };
+export type OutreachLogItem = {
+  code: string;
+  status: string;
+  requestedBy: string;
+  recipients: { name: string; uid: string; kind: "friend" | "group"; body: string }[];
+  body: string;
+  signature: string;
+  attachment: string;
+  sendAt: string;
+  results: { name: string; uid: string; status: string; reason: string; at: string }[];
+  errorCode: string;
+  createdAt: string;
+  decidedAt: string;
+};
+export type OutreachSettings = { signatureName: string; signatureEnabled: boolean; ownerConfigured: boolean; maxPerDay: number };
 
 export type ExportedMemoryFact = {
   subjectId: string;
@@ -171,6 +196,17 @@ export const api = {
       { method: "POST" },
     ),
 
+  outreach: {
+    directory: (accountId: string) =>
+      request<{ enabled: boolean; syncedAt: string; items: OutreachDirectoryRow[] }>(`/api/outreach/directory?accountId=${encodeURIComponent(accountId)}`),
+    sync: (accountId: string) =>
+      request<{ ok: true; friends: number; groups: number; syncedAt: string }>(`/api/outreach/directory/sync?accountId=${encodeURIComponent(accountId)}`, { method: "POST" }),
+    log: (accountId: string) => request<{ items: OutreachLogItem[] }>(`/api/outreach/log?accountId=${encodeURIComponent(accountId)}`),
+    settings: (accountId: string) => request<OutreachSettings>(`/api/outreach/settings?accountId=${encodeURIComponent(accountId)}`),
+    saveSettings: (accountId: string, patch: { signatureName?: string; signatureEnabled?: boolean }) =>
+      request<{ ok: true }>(`/api/outreach/settings?accountId=${encodeURIComponent(accountId)}`, { method: "PUT", body: JSON.stringify(patch) }),
+  },
+
   contacts: (accountId: string, q: string, page: number) =>
     request<{ items: ContactItem[]; hasMore: boolean }>(
       `/api/contacts?accountId=${encodeURIComponent(accountId)}&q=${encodeURIComponent(q)}&page=${page}`,
@@ -223,6 +259,16 @@ export const api = {
       request<{ groups: TuningGroup[]; defs: Record<string, TuningDef>; values: TuningValue[] }>("/api/tuning"),
     save: (values: Record<string, number | boolean | string | null>) =>
       request<{ values: TuningValue[] }>("/api/tuning", { method: "PUT", body: JSON.stringify({ values }) }),
+    /** Z8-7: nhóm "documents" đè riêng cho một account - trần kích thước file/giờ */
+    accountGet: (accountId: string) =>
+      request<{ accountId: string; group: string; defs: Record<string, TuningDef>; items: AccountTuningItem[] }>(
+        `/api/tuning/account/${encodeURIComponent(accountId)}`,
+      ),
+    accountSave: (accountId: string, values: Record<string, number | boolean | string | null>) =>
+      request<{ accountId: string; group: string; items: AccountTuningItem[] }>(
+        `/api/tuning/account/${encodeURIComponent(accountId)}`,
+        { method: "PUT", body: JSON.stringify({ values }) },
+      ),
   },
 
   agentsAdmin: {
@@ -366,6 +412,8 @@ export const api = {
     request<{ items: MemoryFactItem[]; hasMore: boolean }>(
       `/api/memories?accountId=${encodeURIComponent(accountId)}&q=${encodeURIComponent(q)}&page=${page}`,
     ),
+  // [2026-10-08 07:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H4
+  memorySiteStatus: (accountId: string) => request<MemorySiteStatus>(`/api/memories/site-status?accountId=${encodeURIComponent(accountId)}`),
   deleteMemory: (accountId: string, id: number) =>
     request<{ ok: true }>(`/api/memories/${id}?accountId=${encodeURIComponent(accountId)}`, {
       method: "DELETE",
@@ -375,6 +423,19 @@ export const api = {
     request<{ items: ToolCatalogItem[]; search: SearchSettings; fetch: FetchSettings }>(
       "/api/tools",
     ),
+  // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1 — khung phạm vi: lĩnh vực (thứ tự second brain) · luồng (trần) · vai
+  scopeFrame: () =>
+    request<{
+      domains: { id: string; label: string }[];
+      flows: { id: string; cap: number; domains: string[] | "*"; role_cut?: unknown }[];
+      roles: { id: string; domains: string[] | null }[];
+    }>("/api/tools/scope-frame"),
+  // [2026-10-24 01:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-C2 — cửa Journal của website cho một số (đọc cache cell; refresh = đọc lại tools/list)
+  journalDoor: (accountId: string, refresh = false) =>
+    request<JournalDoorView>(`/api/tools/journal-door?account=${encodeURIComponent(accountId)}${refresh ? "&refresh=1" : ""}`),
+  // [2026-10-24 01:35 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-C3 — 7 ngày lời gọi Brain API của một số (sheet chi tiết)
+  journalUsage: (accountId: string) =>
+    request<{ ok: true; account_id: string; usage: JournalUsageView }>(`/api/tools/journal-usage?account=${encodeURIComponent(accountId)}`),
   updateSearchSettings: (update: {
     provider?: "duckduckgo" | "brave";
     braveApiKey?: string;
@@ -400,6 +461,13 @@ export const api = {
   tenantPersona: {
     get: () => request<TenantPersonaState>("/api/tenant-persona"),
     save: (value: TenantPersonaValue) => request<TenantPersonaState>("/api/tenant-persona", { method: "PUT", body: JSON.stringify(value) }),
+  },
+  // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B7 — thẻ Tools → Harness
+  harness: {
+    status: () => request<HarnessState>("/api/harness"),
+    resume: () => request<{ ok: true; status: string }>("/api/harness/resume", { method: "POST" }),
+    tenants: () => request<{ since: string; tenants: HarnessTenantRow[] }>("/api/harness/tenants"), // [2026-10-11 06:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B25
+    tryRun: (accountId: string) => request<{ ok: boolean; job_id?: string; code?: string; message?: string; hint?: string }>("/api/harness/try", { method: "POST", body: JSON.stringify({ account_id: accountId }) }),
   },
   vision: () => request<VisionSettings>("/api/vision"),
   updateVision: (update: {
@@ -448,7 +516,8 @@ export const api = {
         before ? `?before=${before}` : ""
       }`,
     ),
-  traceSteps: (turnId: number) => request<{ steps: TraceStep[] }>(`/api/traces/turn/${turnId}`),
+  // [2026-10-08 11:38 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-C8 — kèm `meta` (gợi ý kịch bản, gói đã đọc, thang tóm tắt); null với lượt cũ
+  traceSteps: (turnId: number) => request<{ steps: TraceStep[]; meta?: TraceTurnMeta | null }>(`/api/traces/turn/${turnId}`),
 
   imageGen: () => request<ImageGenSettings>("/api/image-gen"),
   updateImageGen: (update: { baseUrl?: string; model?: string; apiKey?: string }) =>
@@ -464,14 +533,30 @@ export const api = {
   clearImageGen: () => request<ImageGenSettings & { ok: true }>("/api/image-gen", { method: "DELETE" }),
 
   // PHASE-0.85 §Z1.7 - cấu hình nhà cung cấp nền tảng cho TTS/STT/nhạc/video/Apify khi phục vụ tenant
-  platformMedia: () => request<PlatformMediaView>("/api/platform-media"),
-  updatePlatformMedia: (section: PlatformMediaSection, update: Record<string, string>) =>
-    request<PlatformMediaView & { ok: true }>(`/api/platform-media/${section}`, {
+  // S107-C11 — `piapi` đi route riêng (GET /api/platform-media/piapi) để không đổi hợp đồng fixture; client gộp lại thành một view
+  // [2026-10-13 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — thêm `astrology` (route riêng /astrology như piapi)
+  platformMedia: async (): Promise<PlatformMediaView> => ({ ...(await request<Omit<PlatformMediaView, "piapi" | "astrology">>("/api/platform-media")), ...(await request<Pick<PlatformMediaView, "piapi">>("/api/platform-media/piapi")), ...(await request<Pick<PlatformMediaView, "astrology">>("/api/platform-media/astrology")) }),
+  toolKeys: () => request<{ rows: ToolKeyRow[] }>("/api/tool-keys"), // [2026-10-13 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+  platformGatewayStatus: () => request<{ areas: GatewayAreaStatus[] }>("/api/platform-media/gateway-status"), // S107-C11
+  updatePlatformMedia: async (section: PlatformMediaSection, update: Record<string, string>) => {
+    const r = await request<Omit<PlatformMediaView, "piapi" | "astrology"> & { ok: true; piapi?: PlatformMediaView["piapi"]; astrology?: PlatformMediaView["astrology"] }>(`/api/platform-media/${section}`, {
       method: "PATCH",
       body: JSON.stringify(update),
+    });
+    return { ...r, piapi: r.piapi ?? (await request<Pick<PlatformMediaView, "piapi">>("/api/platform-media/piapi")).piapi, astrology: r.astrology ?? (await request<Pick<PlatformMediaView, "astrology">>("/api/platform-media/astrology")).astrology } as PlatformMediaView & { ok: true };
+  },
+  clearPlatformMedia: async (section: PlatformMediaSection) => {
+    const r = await request<Omit<PlatformMediaView, "piapi" | "astrology"> & { ok: true; piapi?: PlatformMediaView["piapi"]; astrology?: PlatformMediaView["astrology"] }>(`/api/platform-media/${section}`, { method: "DELETE" });
+    return { ...r, piapi: r.piapi ?? (await request<Pick<PlatformMediaView, "piapi">>("/api/platform-media/piapi")).piapi, astrology: r.astrology ?? (await request<Pick<PlatformMediaView, "astrology">>("/api/platform-media/astrology")).astrology } as PlatformMediaView & { ok: true };
+  },
+  // D85-10 Z8-2/Z8-3 - tạo THẬT 1 mẫu bằng cấu hình nền tảng ĐÃ LƯU. Tốn tiền +
+  // chậm (nhạc 40-60 giây, video vài phút) - UI phải nói trước.
+  // TTS: đọc 1 câu ngắn (phí theo ký tự). STT: phiên âm 1 giây im lặng sinh tại
+  // chỗ (phí 1 giây audio). Apify: chỉ kiểm token + actor MIỄN PHÍ, không chạy actor.
+  testPlatformMedia: (section: PlatformMediaSection) =>
+    request<PlatformMediaTestResult>(`/api/platform-media/${section}/test`, {
+      method: "POST",
     }),
-  clearPlatformMedia: (section: PlatformMediaSection) =>
-    request<PlatformMediaView & { ok: true }>(`/api/platform-media/${section}`, { method: "DELETE" }),
 
   schedule: {
     list: (accountId: string) =>
@@ -556,11 +641,36 @@ export type ManagedAccount = {
   autoKickFloodEnabled: boolean;
 };
 
+// [2026-10-24 01:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-C2 — GET /api/tools/journal-door
+export type JournalDoorState = "ready" | "missing" | "old" | "unread";
+export type JournalDoorView = {
+  ok: true;
+  account_id: string;
+  owner_agent: boolean;
+  door: { state: JournalDoorState; reason: string | null; as_of: string | null; from_site: boolean };
+  say: string;
+  jobs_7d: number;
+  checked_at: string;
+};
+
+// [2026-10-24 01:35 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-C3 — GET /api/tools/journal-usage
+export type JournalUsageView = {
+  days: number;
+  turns: number;
+  by_fn: Record<string, { calls: number; refused: number; from_pack: number; rows: number; avg_ms: number }>;
+  last_error: { fn: string; code: string | null; door: string; at: string } | null;
+  truncated: boolean;
+};
+
 export type ToolCatalogItem = {
   key: string;
   label: string;
   description: string;
-  group: "read" | "action";
+  group: "read" | "action" | "journal"; // [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8
+  /** [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8 — brain-api@1 function of a journal tool (Tìm · Đọc · Ghi · Nối) */
+  journalRole?: "find" | "get" | "record" | "link";
+  // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-U1 — tool-scope@1 view (null = tool chưa có phạm vi)
+  scope?: { domain: string; domainLabel: string; flows: string[]; surfaces: string[]; skills: string[] } | null;
   /** Có nút Settings mở modal chuỗi nguồn không */
   hasSettings: boolean;
   /** Hạ tầng đã sẵn sàng chưa (khác bật/tắt per account) - false = model không nhận được tool */
@@ -596,6 +706,8 @@ export type TuningDef = {
   group: string;
   label: string;
   hint: string;
+  /** [2026-10-24 03:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-C1 — shown, never written from the dashboard (TURN_CONTEXT_DIAG_REDACT v1) */
+  readOnly?: boolean;
 } & (
   | { kind: "number"; min: number; max: number; unit?: string }
   | { kind: "boolean" }
@@ -615,8 +727,21 @@ export type TuningValue = {
   fromEnv: boolean;
 };
 
+/** Z8-7: một tham số nhóm "documents", hiệu lực RIÊNG cho một account */
+export type AccountTuningItem = {
+  key: string;
+  /** Giá trị cell-wide hiện tại (trang Cấu hình chung), dùng khi account không đè */
+  cellValue: number | boolean | string;
+  /** Giá trị hiệu lực của account này (= cellValue nếu không đè) */
+  value: number | boolean | string;
+  overridden: boolean;
+};
+
 export type ManagedAgent = {
   id: string;
+  /** exact key_id chủ agent; 0 = agent của cell. > 0 = agent của tenant - nhạc/video/TTS
+   *  của agent này đọc cấu hình NỀN TẢNG (trang Tools), không đọc các mục riêng (D85-10) */
+  tenantId: number;
   icon: string;
   name: string;
   persona: string;
@@ -687,6 +812,18 @@ export type MemoryFactItem = {
   learnedInThreadId: string;
   learnedInGroup: boolean;
   createdAt: string;
+  /** [2026-10-08 07:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H4 — chờ đẩy lên website */
+  pendingPush?: boolean;
+};
+
+/** [2026-10-08 07:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H4 — trạng thái ghi nhớ dài hạn ở website của một số */
+export type MemorySiteStatus = {
+  ownerAgent: boolean;
+  uidVerified: boolean;
+  listing: "ok" | "failed" | "no_owner";
+  tools: { save: boolean; recall: boolean; forget: boolean };
+  pending: number;
+  onCell: number;
 };
 
 export type ProviderSettings = {
@@ -695,6 +832,35 @@ export type ProviderSettings = {
   model: string;
   apiKeyMasked: string;
   hasOverride: boolean;
+};
+
+// [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B7 — /api/harness (không bao giờ có giá trị bí mật, chỉ cờ "đã đặt")
+// [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B14 — reason (lý do partial).
+export type HarnessRunView = { job_id: string; account_id?: string; kind?: string; mode?: string; status: string; ladder?: string; error_code?: string; code?: string | null; cap_reason?: string; reason?: string | null; created_at?: string; duration_s?: number; tool_calls?: number; cost_usd?: number; case_id?: string };
+// [2026-10-11 06:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B25 — bảng theo doanh nghiệp (số liệu hôm nay)
+export type HarnessTenantRow = {
+  tenant_id: number;
+  jobs: Record<string, number>;
+  cost_usd: number;
+  tokens: { in: number; out: number };
+  duration_s: { p50: number | null; p95: number | null };
+  top_errors: { code: string; n: number }[];
+  queue: { running: number; queued: number };
+  paused_until: string | null;
+  limits: { jobs_per_day: number; cost_per_day_usd: number; source: "cell" | "plan" };
+};
+export type HarnessState = {
+  status: "ready" | "paused" | "off";
+  enabled: boolean;
+  runner: boolean;
+  runner_kind?: "native" | "openclaw"; // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B14 (D101-17)
+  ops_paused_until: string | null;
+  container: { base_url_set: boolean; gateway_token_set: boolean; mcp_token_set: boolean; model: string };
+  queue: { running: number; queued: number; concurrency: number; queue_max: number };
+  // [2026-10-11 04:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B18 — + trần gốc theo tenant (gói Hub chỉ hạ thấp hơn)
+  caps: { jobs_per_day: number; job_timeout_s: number; cost_per_job_usd: number; cost_per_day_usd: number; vps_fails_per_hour: number; tenant_jobs_per_day?: number; tenant_cost_per_day_usd?: number };
+  vps_fails_last_hour: number;
+  recent: HarnessRunView[];
 };
 
 export type VisionSettings = {
@@ -798,13 +964,31 @@ export type ImageGenSettings = {
  * cấp riêng). Khác các mục Agents (khoá theo từng "nhân sự"), đây là MỘT bộ
  * khoá dùng chung cho MỌI tenant - chỉ chủ cell (trang dashboard này) sửa được.
  */
-export type PlatformMediaSection = "tts" | "stt" | "music" | "video" | "apify";
+/** Kết quả nút Test ở Settings dòng tool (D85-10) - trường nào có tuỳ mục */
+export type PlatformMediaTestResult = {
+  ok: boolean;
+  kb?: number;
+  ext?: string;
+  error?: string;
+  /** STT: transcript (rỗng là hợp lệ với mẫu im lặng) */
+  text?: string;
+  /** Apify: tài khoản của token */
+  username?: string;
+  actors?: { platform: string; actorId: string; ok: boolean; status: number }[];
+};
+
+// [2026-10-13 07:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C11 — khoá PiAPI + bảng trạng thái cổng cell
+export type PlatformMediaSection = "tts" | "stt" | "music" | "video" | "piapi" | "apify" | "astrology"; // [2026-10-13 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+
+export type GatewayAreaStatus = { area: string; label: string; ready: boolean; fill: string };
 
 export type PlatformMediaView = {
   tts: { provider: string; baseUrl: string; model: string; voice: string; format: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
   stt: { baseUrl: string; model: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
   music: { provider: string; model: string; voice: string; format: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
   video: { model: string; apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
+  piapi: { apiKeyMasked: string; hasApiKey: boolean; configured: boolean };
+  astrology: { faa2ApiKeyMasked: string; hasFaa2ApiKey: boolean; faaApiKeyMasked: string; hasFaaApiKey: boolean; hasApiKey: boolean; configured: boolean }; // [2026-10-13 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
   apify: { tokenMasked: string; hasToken: boolean; actorFacebook: string; actorTiktok: string; actorYoutube: string; actorShopee: string; configured: boolean };
 };
 
@@ -857,4 +1041,202 @@ export type ScheduledJobRunItem = {
   deliveredChars: number;
   startedAt: string;
   finishedAt: string | null;
+};
+
+// ===== [2026-10-08 11:38 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-C1…C8 — Client & MCP (khớp tay với src/server/routes/client-mcp-routes.ts) =====
+
+/** Meta một lượt cho trang Trace (S94-C8) - không nội dung, không id */
+export type TraceTurnMeta = {
+  // [2026-10-11 06:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B23 — việc nghiên cứu sâu lượt này đã mở
+  harness_jobs?: { job_id: string; status: string; kind: string | null; code: string | null }[];
+  scenario_hint?: { pack_version: string; would: string; publish_intent: boolean; channels: string[]; matches: { slug: string; score: number; strength: string; status: string }[] };
+  ladder?: { chars: number; levels: Record<string, boolean>; dropped: string[] };
+  packs_read?: { kind: string; version: string; as_of: string }[];
+  scenario_pack?: { version: string; fetched_at: string | null; site_newer_after_turn: boolean; site_newer_at: string | null };
+  /** [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-CU2 — bước "Tư vấn" (meta.consult) */
+  consult?: TraceConsultMeta;
+};
+
+/** [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-CU2 — khớp tay với ConsultMetaTrace (src/brain-core/trace/turn-meta.ts) */
+export type TraceConsultMeta = {
+  domain: string;
+  step_reached: number;
+  questions_asked: number;
+  restated: boolean;
+  tool: string;
+  ms: number;
+  candidates: { ref: string; score: number; basis: string; excluded: boolean }[];
+  threshold: number;
+  picked: string[];
+  next_tool: string;
+};
+
+export type ClientMcpNumber = { account_id: string; platform: "zalo" | "wp"; group: string; label: string };
+export type ClientMcpAttention = "site_newer" | "mcp_error" | "capped" | "owner_mismatch" | "not_configured" | "pack_error";
+export type ClientMcpRow = {
+  tenant_id: number;
+  client: { domain: string; key: string; key_id: number; plan: string };
+  numbers: ClientMcpNumber[];
+  mcp: { ok: boolean | null; tools: number | null; last_list_at: string | null; last_error_code: string | null; failures_5m: number };
+  packs: { ok: boolean | null; total: number; bytes: number; cap: number; capped: boolean };
+  scenarios: { count: number; not_configured: number; compare: "site_newer" | "match" | "none" };
+  last_sync_at: string | null;
+  attention: ClientMcpAttention[];
+};
+export type ClientMcpList = {
+  totals: { clients: number; numbers: number; mcp_5m: number; failures_5m: number; timeouts_5m: number; packs: number; pack_bytes: number; pack_cap: number; scenarios: number; not_configured: number; attention: number };
+  clients: ClientMcpRow[];
+};
+export type ClientMcpDetail = {
+  tenant_id: number;
+  client: ClientMcpRow["client"];
+  numbers: ClientMcpNumber[];
+  account: ClientMcpNumber;
+  owner: { has_principal: boolean; staff: number };
+  totals: {
+    mcp: { calls_5m: number; failures_5m: number; timeouts_5m: number; list_failures_5m: number; /** [2026-10-08 07:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-G-11 — chỉ số này */ number?: { calls_5m: number; failures_5m: number; timeouts_5m: number; last_error_code: string | null } };
+    tools: { owner: number | null; system: number; guest: number; listed_at: string | null; reachable: boolean | null; last_error_code: string | null };
+    packs: { count: number; bytes: number; cap: number };
+    scenarios: { count: number; not_configured: number; version: string; site_newer: boolean };
+    matches_24h: { total: number; ran: number; ignored: number };
+  };
+  last: { invalidate: string | null; pack_sync: string | null; tools_list: string | null };
+};
+export type ClientMcpPrincipal = "owner" | "staff" | "guest";
+// [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-CU1 — + group (knowledge/action), roles (vai site khai), input_schema
+export type ClientMcpTool = { name: string; title: string; kind: "read" | "write"; visible: "model" | "system"; params: { name: string; required: boolean }[]; calls_24h: number; confirm: string; can_test: boolean; group?: string; roles?: string[]; input_schema?: Record<string, unknown> };
+export type ClientMcpTools = { principal: ClientMcpPrincipal; available: boolean; reason?: string; ok: boolean | null; code?: string; listed_at: string | null; cached: boolean; ttl_ms?: number; tools: ClientMcpTool[] };
+export type ClientMcpPackStatus = "ok" | "not_modified" | "capped" | "owner_mismatch" | "hub_unreachable" | "site_has_no_source" | "site_newer" | "never_pulled";
+// [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-CU1 — + cap (trần riêng của loại, catalog_map 32 KB)
+export type ClientMcpPack = { kind: string; mode: string; scope: "number" | "owner" | "person" | "base"; version: string; as_of: string; fetched_at: string; items: number; bytes: number; status: ClientMcpPackStatus; cap?: number };
+export type ClientMcpPacks = { cap_bytes: number; tenant_bytes: number; last_sync_at: string | null; items: ClientMcpPack[]; missing: { kind: string; mode: string; status: ClientMcpPackStatus }[] };
+export type ClientMcpScenario = {
+  slug: string;
+  name: string;
+  one_line: string;
+  status: "usable" | "not_configured";
+  missing: { key: string; label: string; who_fixes: string }[];
+  roles: string[];
+  audience: string;
+  keywords: string[];
+  inputs: { name: string; required: boolean; label?: string; type?: string; source?: string; ask?: string }[];
+  effects: string[];
+  item_rev: string;
+  target: { kind: string; label: string } | null;
+  matches_24h: number;
+};
+export type ClientMcpScenarios = { pack: { version: string; as_of: string; fetched_at: string; stale: boolean } | null; site_newer: boolean; items: ClientMcpScenario[]; code?: string };
+export type ClientMcpDryRun = {
+  ok: boolean;
+  account_id: string;
+  pack: { version: string; as_of: string };
+  publish_intent: boolean;
+  channels: string[];
+  matches: { slug: string; score: number; strength: string; status: string; target: string | null }[];
+  would: string;
+  asks: string[];
+  hint_block: string;
+  say: string;
+  code?: string;
+};
+export type ClientMcpLogKind = "invalidate" | "pack_sync" | "tools_list" | "job_result" | "job_due" | "scenario_match"; // [2026-10-08 07:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-G-11
+export type ClientMcpLogRow = { at: string; kind: ClientMcpLogKind; ok: boolean; detail: Record<string, unknown> };
+export type ClientMcpLog = { tenant_id: number; client: string; account_id: string; kind: string; kinds: ClientMcpLogKind[]; items: ClientMcpLogRow[] };
+
+const accQ = (accountId?: string) => (accountId ? `account_id=${encodeURIComponent(accountId)}` : "");
+
+export const clientMcpApi = {
+  list: () => request<ClientMcpList>("/api/client-mcp"),
+  detail: (tenantId: number, accountId?: string) => request<ClientMcpDetail>(`/api/client-mcp/${tenantId}?${accQ(accountId)}`),
+  pull: (tenantId: number, accountId: string) =>
+    request<{ ok: boolean; report: { code: string; pulled: string[]; unchanged: string[]; errors: { kind: string; code: string }[]; capped: boolean }; tools_invalidated: number }>(
+      `/api/client-mcp/${tenantId}/pull`,
+      { method: "POST", body: JSON.stringify({ account_id: accountId }) },
+    ),
+  tools: (tenantId: number, accountId: string, principal: ClientMcpPrincipal, refresh = false) =>
+    request<ClientMcpTools>(`/api/client-mcp/${tenantId}/tools?${accQ(accountId)}&principal=${principal}${refresh ? "&refresh=1" : ""}`),
+  callTest: (tenantId: number, accountId: string, name: string, args: Record<string, unknown>, principal: ClientMcpPrincipal) =>
+    request<{ ok: boolean; ms: number; code?: string; message?: string; result?: unknown; redacted?: boolean; bytes?: number }>(`/api/client-mcp/${tenantId}/tools/call-test`, {
+      method: "POST",
+      body: JSON.stringify({ account_id: accountId, name, args, principal }),
+    }),
+  packs: (tenantId: number, accountId: string) => request<ClientMcpPacks>(`/api/client-mcp/${tenantId}/packs?${accQ(accountId)}`),
+  packSample: (tenantId: number, accountId: string, kind: string) =>
+    request<{ kind: string; version: string; total: number; redacted: boolean; items: unknown[] }>(`/api/client-mcp/${tenantId}/packs/${encodeURIComponent(kind)}/sample?${accQ(accountId)}`),
+  scenarios: (tenantId: number, accountId: string) => request<ClientMcpScenarios>(`/api/client-mcp/${tenantId}/scenarios?${accQ(accountId)}`),
+  dryRun: (tenantId: number, accountId: string, text: string, role: ClientMcpPrincipal) =>
+    request<ClientMcpDryRun>(`/api/client-mcp/${tenantId}/dry-run`, { method: "POST", body: JSON.stringify({ account_id: accountId, text, role }) }),
+  log: (tenantId: number, accountId: string, kind: ClientMcpLogKind | "", limit = 100) =>
+    request<ClientMcpLog>(`/api/client-mcp/${tenantId}/log?${accQ(accountId)}${kind ? `&kind=${kind}` : ""}&limit=${limit}`),
+  // [2026-10-12 01:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P26/P27 — lần gọi gần nhất · lượt gần đây · việc MPR
+  calls: (tenantId: number, accountId: string, tool?: string) =>
+    request<ClientMcpCalls>(`/api/client-mcp/${tenantId}/calls?${accQ(accountId)}${tool ? `&tool=${encodeURIComponent(tool)}` : ""}`),
+  turns: (tenantId: number, accountId: string, limit = 20) => request<ClientMcpTurns>(`/api/client-mcp/${tenantId}/turns?${accQ(accountId)}&limit=${limit}`),
+  deepJobs: (tenantId: number, accountId: string) => request<ClientMcpDeepJobs>(`/api/client-mcp/${tenantId}/deep-jobs?${accQ(accountId)}`),
+};
+
+// [2026-10-12 01:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P26/P27
+export type ClientMcpCall = {
+  at: string; tool: string; turnId: string; guest: boolean; ms: number;
+  args: Record<string, string | number | boolean | number[] | string[] | null>;
+  result: { ok: boolean; code?: string; items?: number; bytes: number; as_of?: string };
+  sample?: string; redacted: boolean;
+};
+export type ClientMcpCalls = { account_id: string; tool: string | null; samples_enabled: boolean; max: number; items: ClientMcpCall[] };
+export type ClientMcpTurn = {
+  id: number; at: string; thread: string; role: string;
+  chain: { tool: string; input: string; output: string; hong: boolean }[];
+  mcp_calls: { tool: string; ms: number; ok: boolean; degraded: boolean; args?: Record<string, unknown>; items?: number; bytes?: number; code?: string; as_of?: string }[];
+};
+export type ClientMcpTurns = { account_id: string; items: ClientMcpTurn[] };
+export type ClientMcpDeepJob = {
+  jobId: string; tenantId: number; accountId: string; vertical: string; question: string; notebookIds: number[]; routeRule: string; via: string;
+  status: "queued" | "done" | "failed" | "cancelled" | "lost"; traceId: string; citations: number; answerChars: number; durationS: number; errorCode: string;
+  createdAt: string; finishedAt: string | null; overdue: boolean; waitingS: number;
+};
+export type ClientMcpDeepJobs = { account_id: string; overdue_s: number; summary: { queued: number; done: number; failed: number; cancelled: number; lost: number; overdue: number }; items: ClientMcpDeepJob[] };
+
+// ===== [2026-10-08 11:38 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-10 — trang Memory theo cây client › kênh › tầng =====
+
+export type MemoryScopeKey = "client" | "channel" | "group" | "thread" | "person";
+export type MemoryLevelCount = Record<MemoryScopeKey, { rows: number; bytes: number }>;
+export type MemoryCellBytes = { chunks: number; memories: number; packs: number; summaries: number; ladder: number; mcpCache: number; total: number };
+export type MemorySummaryTiles = {
+  tenants: number;
+  ladder: { rows: number; bytes: number };
+  facts: number;
+  packBytes: number;
+  grounded24h: { grounded: number; total: number; percent: number | null };
+  guidePercent: number;
+  maxChars: Record<MemoryScopeKey, number>;
+};
+export type MemoryTenantRow = { tenantId: number; client?: { tenantId: number; key: string; domain: string; label: string }; channels: number; cell: MemoryCellBytes; ladder: MemoryLevelCount };
+export type MemoryChannelRow = { accountId: string; label: string; platform: string; levels: MemoryLevelCount; facts: number; threads: { total: number; summarized: number; bytes: number } };
+export type MemoryLadderItem = { scope: MemoryScopeKey; scopeLabel: string; chars: number; cap: number; asOf: string; updatedAt: string; summary: string; redacted: boolean };
+export type MemoryAllocation = { tenantId: number; cell: MemoryCellBytes; ladder: MemoryLevelCount; guidePercent: number; siteBytes?: number | null; percent?: number | null; overGuide?: boolean };
+
+export const memoryTreeApi = {
+  summary: () => request<MemorySummaryTiles>("/api/memories/summary"),
+  tenants: (page = 0) => request<{ items: MemoryTenantRow[]; hasMore: boolean; total: number }>(`/api/memories/tenants?page=${page}`),
+  channels: (tenantId: number) =>
+    request<{ client?: MemoryTenantRow["client"]; groups: { group: string; label: string; channels: MemoryChannelRow[] }[] }>(`/api/memories/channels?tenantId=${tenantId}`),
+  ladder: (accountId: string) => request<{ items: MemoryLadderItem[] }>(`/api/memories/ladder?accountId=${encodeURIComponent(accountId)}`),
+  allocation: (tenantId: number, site = false) => request<MemoryAllocation>(`/api/memories/allocation?tenantId=${tenantId}${site ? "&site=1" : ""}`),
+};
+
+// [2026-10-13 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — dòng của bảng Cấu hình › Khoá công cụ (khớp ToolKeyRow ở src/llm-gateway/ops/tool-keys-overview.ts)
+export type ToolKeyEditor =
+  | { kind: "link"; to: string }
+  | { kind: "search" }
+  | { kind: "image" }
+  | { kind: "vision" }
+  | { kind: "platform"; tab: PlatformMediaSection };
+export type ToolKeyRow = {
+  id: string;
+  label: string;
+  configured: boolean;
+  masked: string[];
+  areas: GatewayAreaStatus[];
+  note: string;
+  editor: ToolKeyEditor;
 };

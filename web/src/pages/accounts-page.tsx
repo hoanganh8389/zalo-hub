@@ -166,7 +166,7 @@ export function AccountsPage() {
         aside={
           <button
             onClick={() => setCreating(true)}
-            className="rounded-lg bg-zalo-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-zalo-600"
+            className="rounded-lg bg-brand-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-brand-600"
           >
             Thêm account
           </button>
@@ -177,10 +177,10 @@ export function AccountsPage() {
         <p
           className={`mb-4 text-[13px] ${
             notice.tone === "red"
-              ? "text-red-600 dark:text-red-400"
+              ? "text-red-600"
               : notice.tone === "green"
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-amber-600 dark:text-amber-400"
+                ? "text-emerald-600"
+                : "text-amber-600"
           }`}
         >
           {notice.text}
@@ -218,7 +218,7 @@ export function AccountsPage() {
                 <button
                   onClick={() => toggleEnabled(acc)}
                   className={`relative h-5 w-9 rounded-full transition-colors ${
-                    acc.enabled ? "bg-zalo-500" : "bg-slate-300 dark:bg-slate-600"
+                    acc.enabled ? "bg-brand-500" : "bg-neutral-300"
                   }`}
                   title={acc.enabled ? "Đang bật - bấm để tắt" : "Đang tắt - bấm để bật"}
                 >
@@ -230,7 +230,7 @@ export function AccountsPage() {
                 </button>
                 <button
                   onClick={() => setQrAccount(acc)}
-                  className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-zalo-600 hover:bg-zalo-50"
+                  className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-brand-600 hover:bg-brand-50"
                 >
                   Login QR
                 </button>
@@ -266,7 +266,7 @@ export function AccountsPage() {
                 </button>
                 <button
                   onClick={() => remove(acc)}
-                  className="rounded-lg px-3 py-1.5 text-[13px] text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                  className="rounded-lg px-3 py-1.5 text-[13px] text-red-600 hover:bg-red-50"
                 >
                   Xóa
                 </button>

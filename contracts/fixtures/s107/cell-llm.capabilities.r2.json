@@ -1,0 +1,27 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.capabilities.r2",
+  "notes": "PHASE-0.107 vòng 6 (74) wave R2 - S107-B50..B53. GET /wp/llm/v1/capabilities is EXTENDED ADDITIVELY: every key of cell-llm.capabilities.json stays (contract, cell_id, areas, ready, limits, config) with the same meaning; wave 2 only ADDS keys inside `areas`, `ready` and `limits`. `areas.<name>` = the cell executes this area; `ready.<name>` = a usable key/model/tool config exists RIGHT NOW (no provider call): rerank = LLM key + (rerank or chat model); vision = LLM key + `vision` purpose primary, OR the cell vision sidecar settings; ocr = the same with `ocr` then `vision` purpose; transcribe = LLM key + `transcribe` purpose primary, OR platform STT settings (audio only); images = cell image tool settings (base URL + model + key). A Hub in `auto` mode routes an area to the cell only when areas.<name> is true AND ready.<name> is true; an older cell (wave 1) simply lacks the keys => the Hub keeps its own path for those areas (deploy Hub before cell stays safe). Wave 3 (search / video / piapi) adds more keys the same way. `limits` additions let the Hub validate before relaying (the cell still enforces them with 422). Never returns a key, a key suffix or a base URL.",
+  "request": { "method": "GET", "path": "/wp/llm/v1/capabilities", "headers": { "Authorization": "Bearer <cell_secret>" } },
+  "response": {
+    "status": 200,
+    "body_additions": {
+      "areas": { "rerank": true, "vision": true, "ocr": true, "transcribe": true, "images": true },
+      "ready": { "rerank": true, "vision": true, "ocr": true, "transcribe": true, "images": true },
+      "limits": {
+        "rerank_max_candidates": 50,
+        "rerank_max_text_chars": 1500,
+        "vision_max_images": 4,
+        "image_max_bytes": 8388608,
+        "media_max_bytes": 18874368,
+        "images_max_n": 4,
+        "images_max_prompt_chars": 4000,
+        "images_max_input_images": 4
+      }
+    }
+  },
+  "variants": {
+    "no_vision_transcribe_image_config": { "ready": { "rerank": true, "vision": false, "ocr": false, "transcribe": false, "images": false }, "note": "LLM key + chat model only" },
+    "no_llm_key": { "ready": { "rerank": false, "vision": false, "ocr": false, "transcribe": false, "images": false }, "note": "unless the vision sidecar / platform STT / image tool are configured on their own" }
+  }
+}

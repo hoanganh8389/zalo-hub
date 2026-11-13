@@ -13,6 +13,7 @@ import { createSearchStackExchangeTool } from "./search-stackexchange-tool.js";
 import { createSearchWikipediaTool } from "./search-wikipedia-tool.js";
 import { agentCoApify, createScrapeSocialTool } from "./scrape-social-tool.js";
 import type { ToolDefinition } from "./tool-catalog-types.js";
+import { bizcitySiteSearchOffered } from "./site-search-gate.js"; // [2026-10-11 11:15 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G3 fix
 import { createWebFetchTool } from "./web-fetch-tool.js";
 import { createWebSearchTool } from "./web-search-tool.js";
 
@@ -46,7 +47,7 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     description: "Đọc nội dung 1 URL công khai (đã chặn IP nội bộ chống SSRF)",
     group: "read",
     hasSettings: true,
-    build: () => createWebFetchTool(),
+    build: (ctx) => createWebFetchTool(ctx), // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B4 — cổng nguồn skill
   },
   {
     key: "read_image",
@@ -69,7 +70,8 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     label: "Tra giá sản phẩm",
     description: "Tra giá, tình trạng còn hàng và link sản phẩm trong danh mục của shop",
     group: "read",
-    turnAvailable: (t) => t.catalog === true,
+    // [2026-10-11 11:15 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G3 fix — có tool tìm của website thì rút tool cũ (đòi đúng tên món, nói "không có" sai)
+    turnAvailable: (t) => t.catalog === true && !bizcitySiteSearchOffered(t),
     build: (ctx) => createProductLookupTool(ctx),
   },
   {
@@ -153,8 +155,10 @@ export const READ_TOOL_DEFINITIONS: ToolDefinition[] = [
     // khi agent đó có token + ít nhất 1 actor - scope không truyền (trang Tools
     // hỏi hạ tầng chung) thì coi là "được" để dòng tool vẫn hiện, badge thật do
     // client tự tính theo agent của account đang chọn.
+    // D85-10 Z8-6: Settings ở trang Tools = Apify NỀN TẢNG (platform_apify_*), nguồn duy nhất của agent tenant
+    hasSettings: true,
     available: (scope) => (scope ? agentCoApify({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
-    unavailableHint: "Cấu hình Apify token + Actor ID cho agent này ở trang Agents",
+    unavailableHint: "Agent của tenant: Tools → Cào dữ liệu mạng xã hội → Settings. Agent của cell: mục Apify ở trang Agents",
     build: (ctx) => createScrapeSocialTool(ctx),
   },
 ];

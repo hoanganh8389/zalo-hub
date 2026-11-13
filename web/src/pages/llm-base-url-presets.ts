@@ -47,6 +47,31 @@ export const BASE_URL_PRESETS: BaseUrlPreset[] = [
   // https://console.groq.com/docs/openai
   { label: "Groq", baseUrl: "https://api.groq.com/openai/v1" },
   { label: "Ollama (máy nhà)", baseUrl: "http://localhost:11434/v1" },
+  // [2026-10-13 07:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C12 — thêm hãng, mỗi URL đã tra tài liệu gốc 2026-10-13
+  // https://docs.together.ai/docs/openai-api-compatibility
+  { label: "Together AI", baseUrl: "https://api.together.ai/v1" },
+  // https://docs.fireworks.ai/tools-sdks/openai-compatibility
+  { label: "Fireworks AI", baseUrl: "https://api.fireworks.ai/inference/v1" },
+  // https://inference-docs.cerebras.ai/resources/openai
+  { label: "Cerebras", baseUrl: "https://api.cerebras.ai/v1" },
+  // https://docs.sambanova.ai/docs/en/get-started/api-keys-urls
+  { label: "SambaNova", baseUrl: "https://api.sambanova.ai/v1" },
+  // https://docs.api.nvidia.com/nim/reference/llm-apis - tài liệu ghi host + POST /v1/chat/completions
+  { label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1" },
+  // https://docs.deepinfra.com/chat/overview
+  { label: "DeepInfra", baseUrl: "https://api.deepinfra.com/v1/openai" },
+  // https://huggingface.co/docs/inference-providers/index
+  { label: "Hugging Face (router)", baseUrl: "https://router.huggingface.co/v1" },
+  // https://docs.tokenfactory.nebius.com/api-reference/introduction (tài liệu ghi kèm gạch cuối, đã cắt)
+  { label: "Nebius Token Factory", baseUrl: "https://api.tokenfactory.nebius.com/v1" },
+  // https://docs.siliconflow.com/en/api-reference/chat-completions/chat-completions (siliconflow.com = quốc tế)
+  { label: "SiliconFlow", baseUrl: "https://api.siliconflow.com/v1" },
+  // https://platform.minimax.io/docs/api-reference/text-openai-api (quốc tế)
+  { label: "MiniMax", baseUrl: "https://api.minimax.io/v1" },
+  // https://platform.stepfun.ai/docs/api-reference/chat/chat-completion-create
+  { label: "StepFun", baseUrl: "https://api.stepfun.ai/v1" },
+  // https://lmstudio.ai/docs/developer/openai-compat - cổng mặc định 1234, đổi được trong app
+  { label: "LM Studio (máy nhà)", baseUrl: "http://localhost:1234/v1" },
 ];
 
 /** Giá trị của mục "Tự nhập" - chuỗi rỗng để không đụng vào base URL đang có */
@@ -61,6 +86,21 @@ export const TU_NHAP = "";
  */
 export function laUrlGemini(baseUrl: string): boolean {
   return /generativelanguage\.googleapis\.com/i.test(baseUrl.trim());
+}
+
+/**
+ * [2026-10-13 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B57 — base URL đã nhập mà KHÔNG phải OpenRouter ⇒ hãng không trả giá từng lượt
+ * (`usage.cost`), sổ cái ghi giá 0 nếu cell không có bảng giá tay. Để trống thì không nhắc (chưa chọn hãng nào).
+ */
+export function canBangGiaTay(baseUrl: string): boolean {
+  const u = baseUrl.trim();
+  if (!u) return false;
+  try {
+    const h = new URL(u).hostname.toLowerCase();
+    return !(h === "openrouter.ai" || h.endsWith(".openrouter.ai"));
+  } catch {
+    return false;
+  }
 }
 
 /**

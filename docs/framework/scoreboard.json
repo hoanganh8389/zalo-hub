@@ -1,0 +1,26 @@
+{
+  "contract": "brain-scoreboard@1",
+  "written_at": "2026-10-21T14:34:02.381Z",
+  "metrics": {
+    "test_files": 647,
+    "test_cases": 5986,
+    "contract_sets": 20,
+    "contract_fixtures": 197,
+    "real_payloads": 1,
+    "executors": 127,
+    "executors_with_intents": 28,
+    "executors_with_group": 127,
+    "executors_verified": 8,
+    "catalog_tools": 102,
+    "tools_without_executor": 0,
+    "tools_taught": 46,
+    "eval_cases": 47,
+    "migrations": 60,
+    "agentic_flags": 3,
+    "tool_drop_reasons": 14,
+    "gate_codes": 5,
+    "contracts_agentic_schema": 3,
+    "orch_kinds": 5,
+    "agentic_flags_untested": 0
+  }
+}

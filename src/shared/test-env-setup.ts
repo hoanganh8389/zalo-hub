@@ -52,6 +52,13 @@ export function setupTestEnv(overrides: Record<string, string> = {}): string {
     TAVILY_API_KEY: "",
     EXA_API_KEY: "",
     LINKUP_API_KEY: "",
+    // [2026-10-15 02:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.113 — Composio tắt trong test trừ khi test tự bật (không gọi mạng thật)
+    COMPOSIO_API_KEY: "",
+    COMPOSIO_ENABLED: "auto",
+    COMPOSIO_POLL: "off", // [2026-10-15 06:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 — the poller never starts by itself in a test; a test drives bizcityPollTick()
+    COMPOSIO_AUTO_SEND: "false",
+    COMPOSIO_COMMENTS: "off", // [2026-10-15 06:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-B13 — a test that exercises comments turns it on for itself
+    COMPOSIO_DEFAULT_MODE: "manual", // [2026-10-15 05:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-B11 — a test selects pages and expects them untouched unless it asks for the default
 
     ...overrides,
   };

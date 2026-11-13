@@ -1,0 +1,64 @@
+{
+	"folders": [
+		{
+			"path": "../../bizcity-llm-router"
+		},
+		{
+			"path": ".."
+		},
+		{
+			"path": "../../../mu-plugins/bizcity-market-plugin"
+		},
+		{
+			"path": "../../bizgpt-custom-flows"
+		},
+		{
+			"path": "../../bizgpt-oauth-client-new"
+		},
+		{
+			"path": "../../bizgpt-oauth-server-new"
+		},
+		{
+			"path": "../../login-with-google"
+		},
+		{
+			"path": "../../../mu-plugins/bizcity-wallet"
+		},
+		{
+			"path": "../../../db-multisite"
+		},
+		{
+			"path": "../../../mu-plugins/bizcity-dashboard"
+		},
+		{
+			"path": "../../../mu-plugins/bizcity-web"
+		},
+		{
+			"path": "../../../mu-plugins/bizcity-openrouter"
+		},
+		{
+			"path": "../../mabel-wheel-of-fortune"
+		},
+		{
+			"path": "../../bizgpt-vi-voucher"
+		},
+		{
+			"path": "../../bizgpt-tgs-tichdiem"
+		},
+		{
+			"path": "../../bizgpt-dino-tichdiem"
+		},
+		{
+			"path": "../../bizcity-automation"
+		},
+		{
+			"path": "../../bizcity-twin-crm"
+		}
+	],
+	"settings": {
+		"powershell.cwd": "bizcity-llm-router",
+		"chat.tools.terminal.autoApprove": {
+			"&": true
+		}
+	}
+}

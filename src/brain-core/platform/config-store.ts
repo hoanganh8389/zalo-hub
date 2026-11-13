@@ -3,6 +3,8 @@ import { env } from "../../config/env.js";
 import { readSetting, writeSetting } from "../../config/settings-cache.js";
 import { PROVIDER_PLANE_CONTRACT } from "../entitlement/schema.js";
 import { brainLogger } from "../log.js";
+// [2026-10-13 06:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B43 — cấu hình theo mục đích thuộc cell (Q107-44)
+import { PURPOSE_READ_ALIAS, configSource, readCellLlmConfig } from "../../llm-gateway/cell-llm-config.js";
 
 const log = brainLogger("platform-config");
 
@@ -56,8 +58,8 @@ const PULL_TIMEOUT_MS = 5_000;
 let parsedFor: string | undefined;
 let parsed: PlatformConfig | null = null;
 
-/** Bản đang giữ (đồng bộ). Parse lại chỉ khi chuỗi trong settings đổi. */
-export function getPlatformConfig(): PlatformConfig | null {
+/** Bản C-2 đã KÉO / đẩy từ Hub (thô, đồng bộ). Parse lại chỉ khi chuỗi trong settings đổi. */
+export function getPulledPlatformConfig(): PlatformConfig | null {
   const raw = readSetting(SETTING_KEY);
   if (raw === parsedFor) return parsed;
   parsedFor = raw;
@@ -74,17 +76,46 @@ export function getPlatformConfig(): PlatformConfig | null {
   return parsed;
 }
 
+// [2026-10-13 06:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B43 — getPlatformConfig() = bản HIỆU LỰC: mục đích + provider_prefs lấy từ cấu hình cell khi nguồn là `cell` và cell đã có bản
+// (chưa nhập thì rơi về bản C-2 đã kéo ⇒ kết quả y hệt trước khi nhập); persona vẫn là của C-2. Nguồn `hub` ⇒ bản C-2 thô như cũ (đường lùi).
+let effFor: string | undefined;
+let eff: PlatformConfig | null = null;
+export function getPlatformConfig(): PlatformConfig | null {
+  const pulled = getPulledPlatformConfig();
+  const cell = configSource() === "hub" ? null : readCellLlmConfig();
+  if (!cell) return pulled;
+  const key = `${readSetting(SETTING_KEY) ?? ""}|${cell.version}:${cell.updated_at}`;
+  if (key === effFor && eff) return eff;
+  effFor = key;
+  eff = {
+    contract: PROVIDER_PLANE_CONTRACT,
+    version: pulled?.version ?? 1,
+    updated_at: pulled?.updated_at ?? cell.updated_at,
+    tenant_default_persona: pulled?.tenant_default_persona ?? null,
+    ...(pulled ?? {}),
+    purposes: cell.purposes as PlatformConfig["purposes"],
+    provider_prefs: cell.provider_prefs,
+  } as PlatformConfig;
+  return eff;
+}
+
+/** Version của bản C-2 Hub đẩy (Hub dùng để biết cell đã nhận) - KHÔNG phải `config_version` của cell */
 export function platformConfigVersion(): number {
-  return getPlatformConfig()?.version ?? 0;
+  return getPulledPlatformConfig()?.version ?? 0;
 }
 
 export function purposeConfig(purpose: string): PurposeConfig | null {
-  return getPlatformConfig()?.purposes[purpose] ?? null;
+  const all = getPlatformConfig()?.purposes;
+  const own = all?.[purpose] ?? null;
+  // [2026-10-21 11:27 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B18a — an empty "plan" box reads the old "planner" box (PURPOSE_READ_ALIAS): the gateway, planModelOverride and the ledger all see the same model
+  const alias = PURPOSE_READ_ALIAS[purpose];
+  if (alias && !(own?.primary ?? "").trim()) return all?.[alias] ?? own;
+  return own;
 }
 
 /** Idempotent theo version: version ≤ bản đang giữ ⇒ `stale`, không ghi. */
 export async function putPlatformConfig(cfg: PlatformConfig): Promise<{ applied: boolean; version: number; reason?: "stale" }> {
-  const held = getPlatformConfig();
+  const held = getPulledPlatformConfig();
   if (held && cfg.version <= held.version) return { applied: false, version: held.version, reason: "stale" };
   await writeSetting(SETTING_KEY, JSON.stringify(cfg));
   log.info({ version: cfg.version, purposes: Object.keys(cfg.purposes) }, "Đã nhận platform config");
@@ -117,4 +148,6 @@ export async function pullPlatformConfig(deps: { fetch?: typeof fetch } = {}): P
 export function resetPlatformConfigMemo(): void {
   parsedFor = undefined;
   parsed = null;
+  effFor = undefined;
+  eff = null;
 }

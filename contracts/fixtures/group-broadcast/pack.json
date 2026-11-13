@@ -1,0 +1,64 @@
+{
+  "contract": "group-broadcast@1",
+  "name": "group-broadcast.pack",
+  "notes": [
+    "PHASE-0.146 S146-B1/L5 (doc 21 §3). Gói dạng dây: snapshot trong thư `job_upsert` và kết quả MCP site `broadcast.pack` (`BizCity_Broadcast_MCP_Tools`). `thread_id` = uid Zalo thật (server <=> server, KHÔNG vào log / UI); `conv_ref` = id hội thoại CRM dạng chuỗi. Cell đọc bằng `broadcastPackFromWire()`; `quiet_hours` chỉ để hiện cảnh báo (D146-10)."
+  ],
+  "response": {
+    "pack": {
+      "contract": "group-broadcast@1",
+      "broadcast_ref": "BC-2f81a0",
+      "rev": 3,
+      "account_ref": "100001",
+      "title": "Bảng giá tuần",
+      "variants": [
+        "Chào {ten_nhom}, bảng giá tuần này đính kèm."
+      ],
+      "attachments": [
+        {
+          "url": "https://site.example/wp-content/uploads/2026/10/bang-gia.jpg",
+          "mime": "image/jpeg",
+          "size": 412331,
+          "name": "bang-gia.jpg",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "url": "https://site.example/wp-content/uploads/2026/10/chinh-sach.pdf",
+          "mime": "application/pdf",
+          "size": 88213,
+          "name": "chinh-sach.pdf"
+        }
+      ],
+      "recipients": [
+        {
+          "thread_id": "8812345",
+          "kind": "group",
+          "display": "Nhóm A",
+          "conv_ref": "11"
+        },
+        {
+          "thread_id": "5521000",
+          "kind": "user",
+          "display": "Chị Lan",
+          "conv_ref": "12"
+        }
+      ],
+      "quiet_hours": {
+        "from": "21:00",
+        "to": "07:00",
+        "tz": "Asia/Ho_Chi_Minh"
+      }
+    }
+  },
+  "limits": {
+    "attachments_max": 5,
+    "variants_max": 3,
+    "text_max": 2000,
+    "recipients_max": 1000
+  },
+  "errors": {
+    "rev_mismatch": {
+      "code": "broadcast_rev_mismatch"
+    }
+  }
+}

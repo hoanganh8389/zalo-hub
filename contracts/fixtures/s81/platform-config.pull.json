@@ -1,11 +1,14 @@
 {
   "contract": "bizcity-provider-plane/1.0",
   "name": "platform-config.pull",
-  "notes": "C-2 pull. On start (or when it lost its copy) the cell calls `GET <HUB_BASE_URL>/zalo-hub/platform-config` (Bearer cell secret + X-BizCity-Cell-Id), timeout 5 s. The route is registered by the mu-plugin (ops console owns the data) and answers the SAME body as the push. Error/timeout => the cell keeps the copy stored in runtime_settings.platform_config.",
+  "notes": "C-2 pull. On start (or when it lost its copy) the cell calls `GET <HUB_BASE_URL>/zalo-hub/platform-config` (Bearer cell secret + X-BizCity-Cell-Id), timeout 5 s. The route is registered by the mu-plugin (ops console owns the data) and answers the SAME body as the push. Error/timeout => the cell keeps the copy stored in runtime_settings.platform_config. [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101 S101-H5: + purpose harness_job (nghiên cứu sâu, runner native D101-17); cell cũ bỏ qua khoá lạ, cell mới rơi về bot_zalo khi Hub chưa đẩy.",
   "request": {
     "method": "GET",
     "path": "/wp-json/bizcity/v1/zalo-hub/platform-config",
-    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Cell-Id": "zh-test-1" }
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Cell-Id": "zh-test-1"
+    }
   },
   "response": {
     "status": 200,
@@ -14,12 +17,55 @@
       "version": 17,
       "updated_at": "2026-09-27T12:00:00Z",
       "purposes": {
-        "chat": { "primary": "openai/gpt-5.6-luna", "fallback": ["deepseek/deepseek-chat"], "no_fallback": false, "reasoning": "medium", "max_tokens": null },
-        "bot_zalo": { "primary": "openai/gpt-4o-mini", "fallback": ["deepseek/deepseek-chat"], "no_fallback": false, "reasoning": "low", "max_tokens": 1500 },
-        "summary": { "primary": "openai/gpt-4o-mini", "fallback": [], "no_fallback": true, "reasoning": "off", "max_tokens": 1024 },
-        "vision": { "primary": "google/gemini-2.0-flash-001", "fallback": ["anthropic/claude-3.5-sonnet"], "no_fallback": false, "reasoning": "off", "max_tokens": null }
+        "chat": {
+          "primary": "openai/gpt-5.6-luna",
+          "fallback": [
+            "deepseek/deepseek-chat"
+          ],
+          "no_fallback": false,
+          "reasoning": "medium",
+          "max_tokens": null
+        },
+        "bot_zalo": {
+          "primary": "openai/gpt-4o-mini",
+          "fallback": [
+            "deepseek/deepseek-chat"
+          ],
+          "no_fallback": false,
+          "reasoning": "low",
+          "max_tokens": 1500
+        },
+        "summary": {
+          "primary": "openai/gpt-4o-mini",
+          "fallback": [],
+          "no_fallback": true,
+          "reasoning": "off",
+          "max_tokens": 1024
+        },
+        "vision": {
+          "primary": "google/gemini-2.0-flash-001",
+          "fallback": [
+            "anthropic/claude-3.5-sonnet"
+          ],
+          "no_fallback": false,
+          "reasoning": "off",
+          "max_tokens": null
+        },
+        "harness_job": {
+          "primary": "openai/gpt-5.6-luna",
+          "fallback": [
+            "anthropic/claude-sonnet-4.5"
+          ],
+          "no_fallback": false,
+          "reasoning": "medium",
+          "max_tokens": null
+        }
       },
-      "provider_prefs": { "openrouter": { "sort": "latency" } },
+      "provider_prefs": {
+        "openrouter": {
+          "sort": "latency"
+        }
+      },
       "tenant_default_persona": null
     }
   }

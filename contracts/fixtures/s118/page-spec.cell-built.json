@@ -1,0 +1,244 @@
+{
+  "contract": "page-spec@1",
+  "note": "PHASE-0.118 — page-spec@1 exactly as the cell tool create_landing_page builds it (input of cases below in create-landing-page-tool.test.ts). The site compiler (core/mcp/includes/actions/class-selfwp-page-compiler.php) must accept every case. [2026-10-16 11:36 PM Johnny Chu - Chu Hoàng Anh]",
+  "cases": {
+    "full": {
+      "input": {
+        "title": "Kem X — ưu đãi tháng 10",
+        "headline": "Da sáng sau 14 ngày",
+        "subheadline": "Giảm 20% đến hết tháng 10",
+        "benefits": [
+          {
+            "title": "Dịu nhẹ",
+            "text": "Không cồn"
+          },
+          {
+            "title": "Thấm nhanh",
+            "text": "Không nhờn"
+          }
+        ],
+        "body": "Dòng một.\nDòng hai.",
+        "cta_label": "Đặt ngay",
+        "cta_phone": "0901 234 567",
+        "form": {
+          "enabled": true,
+          "fields": [
+            {
+              "type": "text",
+              "name": "your-name",
+              "label": "Họ tên",
+              "required": true
+            }
+          ]
+        }
+      },
+      "form_id": 57,
+      "spec": {
+        "title": "Kem X — ưu đãi tháng 10",
+        "kind": "landing",
+        "sections": [
+          {
+            "type": "hero",
+            "headline": "Da sáng sau 14 ngày",
+            "sub": "Giảm 20% đến hết tháng 10",
+            "cta": {
+              "label": "Đặt ngay",
+              "target": "#form"
+            }
+          },
+          {
+            "type": "benefits",
+            "items": [
+              {
+                "title": "Dịu nhẹ",
+                "text": "Không cồn"
+              },
+              {
+                "title": "Thấm nhanh",
+                "text": "Không nhờn"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "body": "Dòng một.\nDòng hai."
+          },
+          {
+            "type": "form",
+            "form_ref": "cf7:57",
+            "anchor": "form"
+          },
+          {
+            "type": "cta",
+            "headline": "Da sáng sau 14 ngày",
+            "button": {
+              "label": "Đặt ngay",
+              "tel": "0901234567"
+            }
+          }
+        ]
+      }
+    },
+    "noform": {
+      "input": {
+        "title": "Kem X — ưu đãi tháng 10",
+        "headline": "Da sáng sau 14 ngày",
+        "subheadline": "Giảm 20% đến hết tháng 10",
+        "benefits": [
+          {
+            "title": "Dịu nhẹ",
+            "text": "Không cồn"
+          },
+          {
+            "title": "Thấm nhanh",
+            "text": "Không nhờn"
+          }
+        ],
+        "body": "Dòng một.\nDòng hai.",
+        "cta_label": "Đặt ngay",
+        "cta_phone": "0901 234 567"
+      },
+      "form_id": null,
+      "spec": {
+        "title": "Kem X — ưu đãi tháng 10",
+        "kind": "landing",
+        "sections": [
+          {
+            "type": "hero",
+            "headline": "Da sáng sau 14 ngày",
+            "sub": "Giảm 20% đến hết tháng 10",
+            "cta": {
+              "label": "Đặt ngay",
+              "target": "tel:0901234567"
+            }
+          },
+          {
+            "type": "benefits",
+            "items": [
+              {
+                "title": "Dịu nhẹ",
+                "text": "Không cồn"
+              },
+              {
+                "title": "Thấm nhanh",
+                "text": "Không nhờn"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "body": "Dòng một.\nDòng hai."
+          },
+          {
+            "type": "cta",
+            "headline": "Da sáng sau 14 ngày",
+            "button": {
+              "label": "Đặt ngay",
+              "tel": "0901234567"
+            }
+          }
+        ]
+      }
+    },
+    "minimal": {
+      "input": {
+        "title": "T",
+        "headline": "H"
+      },
+      "form_id": null,
+      "spec": {
+        "title": "T",
+        "kind": "landing",
+        "sections": [
+          {
+            "type": "hero",
+            "headline": "H",
+            "cta": {
+              "label": "Đặt ngay",
+              "target": "#"
+            }
+          }
+        ]
+      }
+    },
+    "slug": {
+      "input": {
+        "title": "Kem X — ưu đãi tháng 10",
+        "headline": "Da sáng sau 14 ngày",
+        "subheadline": "Giảm 20% đến hết tháng 10",
+        "benefits": [
+          {
+            "title": "Dịu nhẹ",
+            "text": "Không cồn"
+          },
+          {
+            "title": "Thấm nhanh",
+            "text": "Không nhờn"
+          }
+        ],
+        "body": "Dòng một.\nDòng hai.",
+        "cta_label": "Đặt ngay",
+        "cta_phone": "0901 234 567",
+        "form": {
+          "enabled": true,
+          "fields": [
+            {
+              "type": "text",
+              "name": "your-name",
+              "label": "Họ tên",
+              "required": true
+            }
+          ]
+        },
+        "slug": "kem-x"
+      },
+      "form_id": 57,
+      "spec": {
+        "title": "Kem X — ưu đãi tháng 10",
+        "slug": "kem-x",
+        "kind": "landing",
+        "sections": [
+          {
+            "type": "hero",
+            "headline": "Da sáng sau 14 ngày",
+            "sub": "Giảm 20% đến hết tháng 10",
+            "cta": {
+              "label": "Đặt ngay",
+              "target": "#form"
+            }
+          },
+          {
+            "type": "benefits",
+            "items": [
+              {
+                "title": "Dịu nhẹ",
+                "text": "Không cồn"
+              },
+              {
+                "title": "Thấm nhanh",
+                "text": "Không nhờn"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "body": "Dòng một.\nDòng hai."
+          },
+          {
+            "type": "form",
+            "form_ref": "cf7:57",
+            "anchor": "form"
+          },
+          {
+            "type": "cta",
+            "headline": "Da sáng sau 14 ngày",
+            "button": {
+              "label": "Đặt ngay",
+              "tel": "0901234567"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

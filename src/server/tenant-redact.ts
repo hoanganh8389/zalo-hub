@@ -39,7 +39,9 @@ export function redactMemory<T extends { accountId: string; content: string; sub
 
 export function redactContact<T extends { accountId: string; displayName: string; userId: string }>(c: T): T & { redacted?: true } {
   if (!anCuaAccount(c.accountId)) return c;
-  return { ...c, displayName: AN_TEN, userId: "", redacted: true };
+  // PHASE-0.90 (R-CID-11): the identity columns carry the same raw UID / person id - hide them with userId
+  const id = "platformUid" in c ? { platformUid: "", personId: null } : {};
+  return { ...c, displayName: AN_TEN, userId: "", ...id, redacted: true };
 }
 
 /** Dòng danh sách lượt (có `displayName` của thread) */
@@ -66,4 +68,14 @@ export function redactSteps(accountId: string | undefined, steps: StepTrace[]): 
 export function redactJob<T extends { accountId: string; name: string; payload: string }>(j: T): T & { redacted?: true } {
   if (!anCuaAccount(j.accountId)) return j;
   return { ...j, name: AN_NOI_DUNG, payload: AN_NOI_DUNG, redacted: true };
+}
+
+/**
+ * PHASE-0.91 Q91-21 (doc 81 §2) - label of a session row: role + the last 4 characters of the thread id. Tells rows apart
+ * and lets ops match a client's report, without the customer's name or full id.
+ */
+export function sessionLabel(role: string, threadId: string, isGroup: boolean): string {
+  const tail = threadId.replace(/[^0-9A-Za-z]/g, "").slice(-4);
+  const who = role === "owner" ? "Chủ" : role === "staff" ? "Người phụ trách" : isGroup ? "Nhóm khách" : "Khách";
+  return tail ? `${who} · …${tail}` : who;
 }

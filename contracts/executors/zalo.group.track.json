@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.group.track",
+  "connector": "zalo_personal",
+  "label": "Ghi việc của nhóm Zalo vào sổ sau khi xác nhận",
+  "group": "zalo_group",
+  "domain": "zalo_group",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "task.todo",
+    "title_from": "what"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "group_track"
+  ],
+  "intents": {
+    "examples": [
+      "ghi việc đó vào sổ",
+      "ok ghi 3 việc vào sổ giúp anh"
+    ],
+    "keywords": [
+      "ghi vào sổ",
+      "ghi việc"
+    ]
+  },
+  "status": "coded",
+  "note": "PHASE-0.124 W4 (B16, Q124-7): chỉ sau khi chủ / người được giao xác nhận; site kiểm việc trỏ về tin của đúng nhóm, khoá gt:<blog>:<gid>:<msg_ref> (một việc một dòng). Có mã + unit, chưa có ca chạy thật."
+}

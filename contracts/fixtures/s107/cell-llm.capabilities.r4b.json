@@ -1,0 +1,26 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.capabilities.r4b",
+  "notes": "PHASE-0.107 vòng 6 (74) W-R4b · S107-B61 - ADDITIVE to cell-llm.capabilities.r4.json (all earlier keys unchanged; the R4a list is a PREFIX of the new list). ops.astrology now lists EVERY astrology route the cell serves (the same paths the Hub serves under /bizcity/v1/astrology/<op>): the 7 R4a paths + 16 R4b paths. astrology_tools gains astro_compat (final set of 4). The Hub relays a route to the cell only when its path is in ops.astrology AND ready.astrology is true; a path NOT listed (an older cell) keeps being served by the Hub itself. Per-route provider family (a missing key of THAT family = 503 astro_not_ready even if the other family has a key; the Hub forces one provider on all these routes, no fallback): FAA2 = western/transit-range, western/chart-svg, western/synastry, western/composite, western/solar-return, western/lunar-return, match/ashtakoot-score, vedic/faa2/{planets,extended,navamsa,full}; FAA = western/transits/timeline, vedic/calculate, vedic/dasha, vedic/gochar, chinese/bazi. Route with a chain (natal, transit) or both families (geo-search): see cell-llm.astrology.json. Never returns a key, a key suffix or a base URL.",
+  "request": { "method": "GET", "path": "/wp/llm/v1/capabilities", "headers": { "Authorization": "Bearer <cell_secret>" } },
+  "response": {
+    "status": 200,
+    "body": {
+      "areas": { "astrology": true },
+      "ready": { "astrology": true },
+      "ops": {
+        "astrology": [
+          "natal", "transit", "western/natal", "western/transits", "utilities/geo-search", "utilities/moon-phase", "utilities/moon-month",
+          "western/transits/timeline", "western/transit-range", "western/chart-svg", "western/synastry", "western/composite", "western/solar-return", "western/lunar-return",
+          "vedic/faa2/planets", "vedic/faa2/extended", "vedic/faa2/navamsa", "vedic/faa2/full",
+          "vedic/calculate", "vedic/dasha", "vedic/gochar", "chinese/bazi", "match/ashtakoot-score"
+        ]
+      },
+      "astrology_tools": ["astro_chart", "astro_transit", "astro_compat", "astro_geo"]
+    }
+  },
+  "provider_family": {
+    "faa2": ["natal", "transit", "western/natal", "western/transits", "western/transit-range", "western/chart-svg", "western/synastry", "western/composite", "western/solar-return", "western/lunar-return", "match/ashtakoot-score", "vedic/faa2/planets", "vedic/faa2/extended", "vedic/faa2/navamsa", "vedic/faa2/full", "utilities/geo-search (fallback when no FAA key)"],
+    "faa": ["natal (fallback)", "transit (fallback, needs birth data)", "western/transits/timeline", "vedic/calculate", "vedic/dasha", "vedic/gochar", "chinese/bazi", "utilities/geo-search", "utilities/moon-phase", "utilities/moon-month"]
+  }
+}

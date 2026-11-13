@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "web.page.fetch",
+  "connector": "cell",
+  "label": "Đọc một trang web",
+  "group": "research",
+  "domain": "research",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "web_fetch"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "đọc giúp anh trang web này",
+      "link này viết gì vậy"
+    ],
+    "keywords": [
+      "đọc trang web",
+      "đọc link",
+      "mở link",
+      "trang này viết gì"
+    ]
+  }
+}

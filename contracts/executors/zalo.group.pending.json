@@ -1,0 +1,34 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.group.pending",
+  "connector": "zalo_personal",
+  "label": "Xem người chờ duyệt vào nhóm",
+  "group": "zalo_group",
+  "domain": "zalo_group",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "list_pending_group_members"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "xem ai đang chờ duyệt vào nhóm",
+      "danh sách chờ duyệt của nhóm"
+    ],
+    "keywords": [
+      "chờ duyệt",
+      "người chờ vào nhóm",
+      "danh sách chờ"
+    ]
+  }
+}

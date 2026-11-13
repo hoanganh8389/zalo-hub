@@ -71,3 +71,13 @@ describe("inbound_forward giữ inbox CRM đầy đủ", () => {
     assert.equal(t.message_text, "xin chào");
   });
 });
+
+// [2026-10-20 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 — tên nhóm thật đi kèm tin forward để CRM site hiện đúng tên nhóm
+describe("inbound_forward mang tên nhóm", () => {
+  it("nhóm có tên ⇒ group_name; chưa có tên / chat riêng ⇒ không có trường (site giữ tên cũ)", () => {
+    const g = { ...base, isGroup: true, threadId: "900000001" } as never;
+    assert.equal(fwd.buildInboundForward(acc, g, "customer", "", "Kế toán ABC").group_name, "Kế toán ABC");
+    assert.equal("group_name" in fwd.buildInboundForward(acc, g, "customer", ""), false);
+    assert.equal("group_name" in fwd.buildInboundForward(acc, base as never, "customer", "", "Kế toán ABC"), false, "chat riêng không bao giờ có group_name");
+  });
+});

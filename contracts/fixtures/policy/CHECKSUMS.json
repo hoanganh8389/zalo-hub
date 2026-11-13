@@ -1,0 +1,8 @@
+{
+  "contract": "phase-0.100/policy",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "understanding.json": "f2eb75e73ae5f5ef60dfeefe70ad5013765bdf61b29fee0241041ecaebaa1e7b"
+  }
+}

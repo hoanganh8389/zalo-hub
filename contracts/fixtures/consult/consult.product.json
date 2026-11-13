@@ -1,0 +1,111 @@
+{
+  "contract": "consult-result@1.0.0",
+  "name": "consult.product",
+  "status": "frozen — PHASE-0.95 S95-G1: shape of commerce.search_products output (site) = input of the cell consult module",
+  "notes": [
+    "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G1 — items ≤ 5, sorted by match.score desc; whole payload ≤ 3 KB; advice/pitch/compliance are DATA (cell wraps them as untrusted)."
+  ],
+  "example": {
+    "contract": "consult-result@1.0.0",
+    "domain": "product",
+    "items": [
+      {
+        "ref": "product:412",
+        "title": "Sữa bột A 1-3 tuổi 800g",
+        "facts": {
+          "price": 545000,
+          "regular_price": 590000,
+          "currency": "VND",
+          "stock": "instock",
+          "group": "Sữa bột trẻ em",
+          "attrs": {
+            "độ tuổi": "1-3 tuổi",
+            "dung tích": "800g"
+          },
+          "short": "Có chất xơ GOS hỗ trợ tiêu hoá"
+        },
+        "media": {
+          "image_url": "https://shop.example/wp-content/uploads/412-600x600.jpg",
+          "gallery": []
+        },
+        "link": "https://shop.example/san-pham/412",
+        "advice": {
+          "tier": "strategic",
+          "audience": [
+            "trẻ em",
+            "bé hay táo bón"
+          ],
+          "goals": [
+            "dễ tiêu",
+            "tăng cân",
+            "đề kháng"
+          ],
+          "avoid_for": [
+            "dị ứng đạm sữa bò"
+          ],
+          "pitch": "Có chất xơ GOS hỗ trợ tiêu hoá, phù hợp bé hay táo bón.",
+          "pair_with": [
+            587
+          ]
+        },
+        "match": {
+          "score": 92,
+          "basis": "advice",
+          "reasons": [
+            "age_fit",
+            "audience_fit",
+            "goal:de tieu",
+            "budget_fit",
+            "in_stock",
+            "strategic"
+          ],
+          "gaps": [],
+          "excluded_by": []
+        },
+        "next_tool": "order",
+        "compliance": ""
+      },
+      {
+        "ref": "product:801",
+        "title": "Sữa bột D cho bé 1-3 tuổi",
+        "facts": {
+          "price": 520000,
+          "regular_price": null,
+          "currency": "VND",
+          "stock": "instock",
+          "group": "Sữa bột trẻ em",
+          "attrs": {
+            "độ tuổi": "1-3 tuổi"
+          },
+          "short": "Dễ tiêu, bổ sung chất xơ"
+        },
+        "media": {
+          "image_url": "https://shop.example/wp-content/uploads/801-600x600.jpg",
+          "gallery": []
+        },
+        "link": "https://shop.example/san-pham/801",
+        "advice": null,
+        "match": {
+          "score": 85,
+          "basis": "attrs",
+          "reasons": [
+            "age_fit",
+            "audience_fit",
+            "goal:de tieu",
+            "budget_fit",
+            "in_stock"
+          ],
+          "gaps": [],
+          "excluded_by": []
+        },
+        "next_tool": "order",
+        "compliance": ""
+      }
+    ],
+    "ask_next": [
+      "Bé có hay táo bón không?"
+    ],
+    "as_of": "2026-10-09T09:00:00+07:00",
+    "truncated": false
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "contract": "brain-standing@1",
+  "name": "brain-standing.v1",
+  "notes": "PHASE-0.108 S108-B3/H2 (Q108-R5/R7/R8 owner-approved 2026-10-13). What the CELL measured, per tenant (= client domain key), once a day — the only trustworthy source for a PUBLIC domain title (a site's own database is the site owner's to edit). The Hub turns these numbers into a title and a public board; the cell knows neither. Route: POST <HUB>/wp-json/bizcity/v1/zalo-hub/brain-standing, Bearer = cell secret (same boundary as usage-ledger / token-policy). The Hub keeps ONE row per (tenant_id, day): re-sending a day replaces it. Counting rule cap20_customer_only@1: customer LLM turns only (never the owner, staff or tools), at most 20 turns per (customer, day), customers = distinct contact_ref, groups = distinct Zalo group threads with customer traffic. No phone number, contact, message text or money travels.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/brain-standing",
+    "headers": { "Authorization": "Bearer <cell secret>", "Content-Type": "application/json" }
+  },
+  "body": {
+    "contract": "brain-standing@1",
+    "cell_id": "zh-hn-1",
+    "day": "2026-10-13",
+    "tenants": [
+      {
+        "tenant_id": 42,
+        "key_id": 42,
+        "numbers_total": 27,
+        "numbers_active_7d": 25,
+        "customer_turns_30d": 88410,
+        "customers_30d": 31400,
+        "groups_active_30d": 48,
+        "tool_calls_ok_30d": 2210,
+        "active_streak_days": 61,
+        "first_active_day": "2026-08-13",
+        "metric_rules": "cap20_customer_only@1"
+      }
+    ]
+  },
+  "responses": {
+    "stored": { "status": 200, "body": { "ok": true, "state": "stored", "tenants": 1 } },
+    "unchanged": { "status": 200, "body": { "ok": true, "state": "unchanged", "tenants": 1 } },
+    "invalid": { "status": 400, "body": { "ok": false, "code": "invalid_payload", "reason_bucket": "invalid_param" } },
+    "unauthorized": { "status": 401, "body": { "ok": false, "code": "unauthorized", "reason_bucket": "service_auth_failed" } }
+  },
+  "rules": {
+    "tenant_id": "the ledger tenant = the client's 1API key id; tenant 0 (no Hub client) and tenants with no number are never sent",
+    "numbers_active_7d": "numbers with at least one customer LLM turn in the last 7 days — 300 numbers created and left idle count as 0",
+    "day": "the cell's BOT_TIMEZONE date the measurement was taken; the Hub keeps the latest push of that day",
+    "metric_rules": "a Hub that does not know this label must refuse the body (400), not guess"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "contract": "executor-registry@1",
+  "id": "social.data.scrape",
+  "connector": "cell",
+  "label": "Thu thập dữ liệu mạng xã hội",
+  "group": "research",
+  "domain": "social",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "scrape_social_data"
+  ],
+  "status": "coded",
+  "note": "Chi phí nặng (heavy) theo channel-audience; chỉ nhân sự / chủ. Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "cào dữ liệu video tiktok của đối thủ",
+      "lấy dữ liệu sản phẩm trên shopee"
+    ],
+    "keywords": [
+      "cào dữ liệu",
+      "lấy dữ liệu tiktok",
+      "dữ liệu shopee",
+      "dữ liệu mạng xã hội"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.capabilities.r3",
+  "notes": "PHASE-0.107 vòng 6 (74) W-R3 · S107-B54..B56 - ADDITIVE to cell-llm.capabilities.json (all wave-1 keys unchanged; wave R2 adds rerank, vision, ocr, transcribe, images the same way). GET /wp/llm/v1/capabilities now also returns: areas.search / areas.video / areas.piapi (true = the cell implements the area), ready.search = a Tavily key is configured, ready.video = a PiAPI key OR the cell's platform OpenRouter video (model + key) is configured, ready.piapi = a PiAPI key is configured; plus two NEW top-level keys: `ops` (the operations of each W-R3 area, so the Hub can route per op: search ⇒ POST /wp/llm/v1/search/<op>, video ⇒ POST /wp/llm/v1/video/<op> + GET video/status/:task_id, piapi ⇒ POST /wp/llm/v1/piapi/<op> + GET piapi/status/:task_id) and `video_providers` ({piapi, openrouter} booleans, flags only). `auto` Hub mode sends an area to the cell only when areas[<area>] AND ready[<area>] are true; an old cell without these keys ⇒ the Hub keeps its own path. Never returns a key, a key suffix or a base URL.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/llm/v1/capabilities",
+    "headers": { "Authorization": "Bearer <cell_secret>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "areas": { "search": true, "video": true, "piapi": true },
+      "ready": { "search": true, "video": true, "piapi": true },
+      "ops": {
+        "search": ["query", "search", "extract", "crawl"],
+        "video": ["generate", "faceswap", "kling-vto"],
+        "piapi": ["faceswap", "kling-vto", "image-task"]
+      },
+      "video_providers": { "piapi": true, "openrouter": false }
+    }
+  },
+  "variants": {
+    "no_keys": { "ready": { "search": false, "video": false, "piapi": false }, "video_providers": { "piapi": false, "openrouter": false } },
+    "openrouter_video_only": { "ready": { "search": false, "video": true, "piapi": false }, "video_providers": { "piapi": false, "openrouter": true } }
+  }
+}

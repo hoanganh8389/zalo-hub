@@ -1,0 +1,43 @@
+{
+  "contract": "executor-registry@1",
+  "id": "media.voice.create",
+  "connector": "zalo_personal",
+  "label": "Tạo giọng nói",
+  "group": "media",
+  "domain": "media",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.audio.output"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_voice"
+  ],
+  "meter": {
+    "label": "giọng nói"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "đọc đoạn thông báo này thành giọng nói",
+      "tạo file giọng đọc cho video"
+    ],
+    "keywords": [
+      "đọc thành giọng",
+      "tạo giọng nói",
+      "chuyển thành giọng đọc",
+      "file giọng"
+    ]
+  }
+}

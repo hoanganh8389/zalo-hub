@@ -57,9 +57,15 @@ export type ToolAvailabilityScope = {
  * action không kéo theo phải đọc/hiểu nhóm read).
  */
 
+/** PHASE-0.90 S90-T2: see the metadata block of `ToolDefinition` */
+export type ToolTier = "cell" | "channel";
+export type ToolScopeLevel = "thread" | "channel" | "tenant";
+
 /** Bối cảnh 1 lượt xử lý. PHASE-0.87 BC-7: tool KHÔNG cầm zca `API` - chỉ `port` (phiên Zalo nằm ở `port.zalo`, xem channel-port.ts) */
 export type ToolContext = {
   port: ChannelPort;
+  /** [2026-10-21 09:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B3: collects why each tool was left out of this turn (tool-registry listAvailableTools) */
+  toolDrops?: import("./tool-registry.js").ToolDrop[];
   account: AccountConfig;
   /**
    * Agent đang chạy lượt này. BẮT BUỘC (không optional) vì nó là một trong hai
@@ -103,6 +109,8 @@ export type ToolContext = {
    * Danh sách tool và schema giữ y hệt lượt thật để câu trả lời thử sát câu trả lời thật.
    */
   simulate?: { record: (key: string, input: unknown) => void };
+  /** [2026-11-13 08:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 7 — tool cũ đã gộp mà người của lượt VẪN qua đủ mọi cổng (mode, gói, tắt…); tool gộp tên mới (vd biz_query) chỉ mở đúng các nhánh này */
+  coreMergedOk?: ReadonlySet<string>;
   /**
    * PHASE-0.85 §Z4.1 (S85-A6) - id của `agent_turns` đang chạy, gắn vào
    * `request_id` khi tool ghi usage (`brain-core/usage/tool-usage.ts`).
@@ -125,7 +133,10 @@ export type ToolContext = {
  * tool "đọc"): read = tra cứu, không tác động ra ngoài; action = gửi/sửa
  * thứ gì đó trên Zalo. UI trang Tools nhóm theo đây.
  */
-export type ToolGroup = "read" | "action";
+// [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8 (D131-5) — "journal": the tools of the Journal door (Tìm · Đọc · Ghi · Nối) — a third group on /tools; book_* moved here from "action"
+export type ToolGroup = "read" | "action" | "journal";
+/** [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8 — which of the four logical functions of brain-api@1 a tool stands for (doc 30 A2); absent = not a journal tool */
+export type JournalRole = "find" | "get" | "record" | "link";
 
 /** Ngữ cảnh lượt mà `turnAvailable` được xem (không có dữ liệu, chỉ sự kiện) */
 export type TurnToolContext = {
@@ -143,6 +154,8 @@ export type ToolDefinition = {
   label: string;
   description: string;
   group: ToolGroup;
+  /** [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8 — the brain-api@1 function this tool is the door of (shown as the sub-row Tìm / Đọc / Ghi / Nối of "Sổ ghi chép") */
+  journalRole?: JournalRole;
   /**
    * Có nút Settings trên dòng tool ở dashboard không. Tool nào đi theo CHUỖI
    * nhiều nguồn thì có, để người dùng xem thứ tự thử và bật/tắt từng bậc
@@ -218,7 +231,7 @@ export type ToolDefinition = {
    *   owner_dm  - UID chủ nhắn riêng (`cross-thread-gate`: list_threads, read_thread, undo_message)
    *   owner_any - UID chủ, kể cả ngay trong nhóm (`owner-action-gate`: quản trị nhóm)
    */
-  ownerGate?: "owner_dm" | "owner_any";
+  ownerGate?: "owner_dm" | "owner_any" | "group_tier"; // [2026-10-19 09:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W1 — group_tier: chủ + người được giao của nhóm (group-access.ts)
   /**
    * PHASE-0.87 BC-16: cổng theo ngữ cảnh LƯỢT cho tool không gắn một mode duy nhất (vd `notebook_search` scope mine|shop).
    * Cùng hàm dùng cho schema lẫn persona - false ⇒ tool vắng ở cả hai.
@@ -231,5 +244,17 @@ export type ToolDefinition = {
   ownerOnly?: boolean;
   /** Extra per-turn gate for owner tools (e.g. capture.remember=false removes notebook_remember) */
   axisAvailable?: (axis: ToolAxisScope) => boolean;
+  /**
+   * PHASE-0.90 S90-T2 (doc 60, tool tiers) - METADATA ONLY, no behaviour reads it yet except `visibleSiteTools` (site MCP tools).
+   * `tier`: "cell" = brain tool that works on any channel; "channel" = needs the platform's own port (derived: a tool with
+   * `platform` set is "channel"). `platforms`: platforms it may appear on (absent ⇒ ["*"], or [`platform`] when that is set).
+   * `roles`: roles that may use it (absent ⇒ unchanged: the existing gates decide). `scope`: widest thing the tool may touch -
+   * "thread" (this conversation only) | "channel" | "tenant". Read them through `toolTierOf` / `toolPlatformsOf` (tool-tier.ts).
+   * (`platform` above is the older single-value switch "needs a Zalo port" and keeps its meaning.)
+   */
+  tier?: ToolTier;
+  platforms?: string[];
+  roles?: ("owner" | "staff" | "customer")[];
+  scope?: ToolScopeLevel;
   build: (ctx: ToolContext) => Tool;
 };

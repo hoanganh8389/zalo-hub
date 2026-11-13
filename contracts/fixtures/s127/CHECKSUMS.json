@@ -1,0 +1,19 @@
+{
+  "contract": "phase-0.127/agentic",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "agent-config.v1.json": "86fb1d5e19cb928f86da684b32732de501dbcf4bf0bb5d4703b22380c61b8ed9",
+    "agentic-scoreboard.v1.json": "919a5a4bffa1f944f7b50ab3524011e0f074eef8247d12c832adc340e8251e1b",
+    "continuation.v1.json": "6945cd0c440f1fe94a15298583ca84ef60c7f44d2180ce63009f51a5227e3ef6",
+    "feedback.v1.json": "3eec22f8a84748091c957e2337d835431f45dc75a21d040c08d23305bcfeaf02",
+    "handoff.v1.json": "c1f1a1d330461a78b013702326bee0bb84ad628f91c5f1171adbadaf8fb6d39e",
+    "job-request.v1.json": "af643e8b8824792d50239b65a317cfe2412cc7b56ae6f71dc689c537ccd4c8ed",
+    "link-trace.v1.json": "b2741427cacb33f6ec3d1d540ed7531e8edaa61b34cbfee50a0aa2bbcfdbe209",
+    "ops-day.v1.json": "868f65aeee9c631800870336afc69c79b99c5989eb7f197deb53ade06cbe1500",
+    "quest-view.v1.3.json": "e4574c88d8693502e8c753950af619e4c2d4489f802c04bfcc215c8a1b534545",
+    "quest-view.v1.5.json": "26dc675d398c78d3409865885d3428302cd6a360fface6c3715d6c48c8cd3f00",
+    "review.v1.1.json": "6347a4d3ba7e42cbee05b43b807e28f86db0e3b0bd94a25fad80d48ca77aa037",
+    "session-compact.v1.json": "7803a91618b048e53ed2359782e79a85af899ac3c2face7e209ff4d25aa12165"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.theme.update",
+  "connector": "self_wp",
+  "label": "Đổi giao diện website (xem trước cũ → mới → xác nhận)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R2",
+  "confirm": "always",
+  "mode": "site_admin",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "publish",
+  "journal": {
+    "when": "never",
+    "reason": "thay đổi website - lịch sử ở WordPress + nhật ký MCP"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.theme.update"
+  },
+  "cell_tools": [
+    "update_theme_settings"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 W4: đổi ≤ 8 mục theme_mods trong danh sách trắng Flatsome hoặc hoàn tác (revert); cần edit_theme_options (quản trị viên); giữ giá trị cũ. Có mã + unit, chưa ca thật. Cửa của cell: update_theme_settings (hai bước).",
+  "scope": "site",
+  "intents": {
+    "examples": [
+      "đổi màu chủ đạo website sang đỏ",
+      "đổi logo website"
+    ],
+    "keywords": [
+      "đổi màu website",
+      "đổi logo",
+      "đổi giao diện",
+      "đổi phông chữ"
+    ]
+  }
+}

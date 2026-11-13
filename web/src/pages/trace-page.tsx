@@ -1,11 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import type { TraceStep, TraceTurnAcrossThreads } from "../dashboard-api-client";
+import type { TraceStep, TraceTurnAcrossThreads, TraceTurnMeta } from "../dashboard-api-client";
 import { api } from "../dashboard-api-client";
 import { PageHeader } from "../layout/page-header";
 import { IconCpu } from "../shared/dashboard-icons";
 import { formatTime } from "../shared/ui-bits";
 import { TraceRong, TraceStepCard } from "./trace-step-card";
+// [2026-10-08 11:46 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-C8 — bước "Gợi ý kịch bản" + "Gói đã đọc" + thang tóm tắt từ meta của lượt
+import { TraceMetaCards } from "./trace-meta-cards";
 
 /**
  * Trang Trace: các lượt agent gần đây của MỌI hội thoại.
@@ -27,10 +29,12 @@ export function TracePage() {
   const [turns, setTurns] = useState<TraceTurnAcrossThreads[]>([]);
   const [dangMo, setDangMo] = useState<number | null>(null);
   const [steps, setSteps] = useState<TraceStep[]>([]);
+  const [meta, setMeta] = useState<TraceTurnMeta | null>(null);
   const [dangTai, setDangTai] = useState(false);
   const [loi, setLoi] = useState("");
 
   const [openSteps, setOpenSteps] = useState<TraceStep[]>([]);
+  const [openMeta, setOpenMeta] = useState<TraceTurnMeta | null>(null);
   const [openLoading, setOpenLoading] = useState(false);
 
   /** Con trỏ trang sau; `null` = đã hết lượt, ẩn nút "Xem thêm" */
@@ -67,7 +71,10 @@ export function TracePage() {
     setOpenLoading(true);
     api
       .traceSteps(openTurnId)
-      .then((r) => setOpenSteps(r.steps))
+      .then((r) => {
+        setOpenSteps(r.steps);
+        setOpenMeta(r.meta ?? null);
+      })
       .catch(() => setOpenSteps([]))
       .finally(() => setOpenLoading(false));
   }, [openTurnId]);
@@ -85,12 +92,13 @@ export function TracePage() {
     luotDangMo.current = turnId;
     setDangMo(turnId);
     setDangTai(true);
-    const r = await api.traceSteps(turnId).catch(() => ({ steps: [] }));
+    const r: { steps: TraceStep[]; meta?: TraceTurnMeta | null } = await api.traceSteps(turnId).catch(() => ({ steps: [] }));
     // Bấm lượt A rồi lượt B khi A chưa về: response A về SAU sẽ ghi đè và UI
     // hiện step của A dưới tiêu đề của B. Trên trang chẩn đoán thì nhầm lẫn đó
     // đắt - người đọc kết luận sai về đúng cái lượt họ đang truy.
     if (luotDangMo.current !== turnId) return;
     setSteps(r.steps);
+    setMeta(r.meta ?? null);
     setDangTai(false);
   }
 
@@ -103,15 +111,16 @@ export function TracePage() {
       />
 
       {loi && (
-        <div className="mb-4 rounded-xl border border-red-100 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-[13px] text-red-700 dark:text-red-300">
+        <div className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">
           {loi}
         </div>
       )}
 
       {Number.isInteger(openTurnId) && openTurnId > 0 && (
-        <div className="mb-5 rounded-xl border border-zalo-100 bg-zalo-50/40 p-4">
-          <div className="mb-2 text-[13px] font-semibold text-zalo-700">Lượt #{openTurnId} (mở từ Lịch hẹn)</div>
+        <div className="mb-5 rounded-xl border border-brand-100 bg-brand-50/40 p-4">
+          <div className="mb-2 text-[13px] font-semibold text-brand-700">Lượt #{openTurnId} (mở từ Lịch hẹn)</div>
           {openLoading && <p className="text-[12px] text-ink-soft">Đang tải...</p>}
+          {!openLoading && <div className="mb-2 space-y-2"><TraceMetaCards meta={openMeta} /></div>}
           {!openLoading && openSteps.map((s, i) => <TraceStepCard key={i} step={s} />)}
           {!openLoading && openSteps.length === 0 && (
             <p className="text-[12px] text-ink-soft">Lượt này không có step nào được ghi.</p>
@@ -144,6 +153,7 @@ export function TracePage() {
             {dangMo === t.id && (
               <div className="mt-2 space-y-2 pl-3">
                 {dangTai && <p className="text-[12px] text-ink-soft">Đang tải...</p>}
+                {!dangTai && <TraceMetaCards meta={meta} />}
                 {!dangTai && steps.map((s, i) => <TraceStepCard key={i} step={s} />)}
                 {!dangTai && steps.length === 0 && (
                   <p className="text-[12px] text-ink-soft">Lượt này không có step nào được ghi.</p>

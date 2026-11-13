@@ -3,11 +3,13 @@
   "algorithm": "sha256",
   "normalization": "crlf-to-lf",
   "files": {
-    "bridge.denied.json": "4c2298032c5b65d9aa206920dd6223f51554f8128c1adfd024b6b22f0d814dd0",
-    "bridge.tools_call.sales_summary.json": "8a11f21ad1eb45cf04a63d0235de98b020d4fb2821ff8919a19c8eabab573d5e",
-    "bridge.tools_list.owner.json": "45dd2fea11e0e9339cda31c2f3c4b3f1436ecbe866a0a13627bbb9fe04e23bbe",
+    "bridge.denied.json": "2496ac17e968780d08ab718a73d5327942f575e43406e6b10850d4b20731418a",
+    "bridge.tools_call.sales_summary.json": "bd2014ac6ff72d1e2d4981e87ab330eda0f6c7986f4c96a414f83ffd69711325",
+    "bridge.tools_list.owner.json": "7c9a0bc4a584efe948084476bafa77259b40ccfd564074a15e53430240e0336a",
+    "capabilities.manifest.json": "6f13652ac7b64d506bc6a130adbba635ca67868b04a79065b49f4393f33876d7",
     "confirm.flow.json": "f3cb213cddaadd73c54dae9353c054617f30c325786390ee605f4296ac674b40",
     "inventory.reserve.json": "f754860904acac1d039dac58e56513d0df907dc22cb0b626018243146d76a98b",
-    "resources.json": "6253c964a61d94ced112c3ade4e15725b139da2cc15d0966a773b194a2a8ea1a"
+    "resources.json": "6253c964a61d94ced112c3ade4e15725b139da2cc15d0966a773b194a2a8ea1a",
+    "write.idempotency.json": "9bf1c70fdfbffb85d16287009896abdf7ae3f86e3d8a90d75818be5ea302f3d5"
   }
 }

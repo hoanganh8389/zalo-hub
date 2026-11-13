@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "deep_analysis.request",
+  "connector": "zalo_personal",
+  "label": "Yêu cầu phân tích sâu",
+  "group": "research",
+  "domain": "research",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "deep_analysis",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "task.output",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "request_deep_analysis"
+  ],
+  "status": "coded",
+  "note": "Chỉ chủ số (ownerOnly). Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "phân tích sâu giúp anh về luật thuế hộ kinh doanh",
+      "nhờ phân tích đa nguồn về dinh dưỡng cho bà bầu"
+    ],
+    "keywords": [
+      "phân tích sâu",
+      "phân tích đa nguồn"
+    ]
+  }
+}

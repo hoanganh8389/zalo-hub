@@ -1,0 +1,30 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.user.set_role",
+  "connector": "self_wp",
+  "label": "Đổi vai trò tài khoản website (R3: xem trước → xác nhận từng lần)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R3",
+  "confirm": "always",
+  "mode": "site_admin",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "account_access",
+  "journal": {
+    "when": "never",
+    "reason": "tài khoản website - nhật ký WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.user.set_role"
+  },
+  "cell_tools": [
+    "set_website_account_role"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L9: chỉ chủ; giữa 5 vai trò cho phép; không đụng chính mình, quản trị viên hay vai trò đặc biệt. Có mã + unit, chưa ca thật. Cửa của cell: set_website_account_role (hai bước)",
+  "scope": "site"
+}

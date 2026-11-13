@@ -1,0 +1,81 @@
+{
+  "contract": "entry-meta@1.0.0",
+  "notes": "PHASE-0.133 S133-V3 / S133-Mb (doc 81 §2, R-ENTRY-META) — [2026-10-24 06:14 PM Johnny Chu - Chu Hoàng Anh] copied from core/kg-hub/contracts/ENTRY-META-v1.json `examples` (site = source of truth) + the cell-side inputs of the extractor: a gateway vision body (raw_text = the model JSON) and a document model answer. The site is STRICT: an unknown top-level key ⇒ 400 entry_meta_invalid, so the cell sends known keys only (clipEntryMeta). All values fake. [2026-10-24 06:25 PM Johnny Chu - Chu Hoàng Anh] + document_answer_points (the ONE call of a text document also returns points: ≤ 5, ≤ 600 chars; points never reach journal.meta.set) and document_answer_cut (a JSON cut by the output cap: about + whole points salvaged).",
+  "valid": [
+    {
+      "about": "Thông báo của nhà trường về buổi họp phụ huynh lớp 3A.",
+      "caption": "Cô gửi lịch họp nhé",
+      "ocr": {
+        "text": "THÔNG BÁO\nHọp phụ huynh lớp 3A lúc 8h00 thứ Bảy 26/10/2026 tại phòng 204.",
+        "lang": "vi",
+        "pages": 1
+      },
+      "keywords": [
+        "họp phụ huynh",
+        "lớp 3A",
+        "nhà trường"
+      ],
+      "topics": [
+        "giáo dục"
+      ],
+      "entities": [
+        {
+          "type": "date",
+          "text": "26/10/2026",
+          "value": "2026-10-26"
+        },
+        {
+          "type": "place",
+          "text": "phòng 204"
+        }
+      ],
+      "people": [
+        {
+          "name": "cô Hạnh",
+          "role": "sender"
+        }
+      ],
+      "by": {
+        "actor": "cell",
+        "model": "vision",
+        "op": "image.read",
+        "confidence": 0.86
+      }
+    },
+    {
+      "about": "Biên lai học phí tháng 10.",
+      "amounts": [
+        {
+          "value": 1500000,
+          "currency": "VND",
+          "label": "học phí"
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "about": "x",
+      "colour": "red",
+      "_expect": "unknown_field:colour"
+    }
+  ],
+  "vision_body": {
+    "success": true,
+    "summary": "Ảnh chụp tờ thông báo họp phụ huynh.",
+    "entities": [
+      "THCS Nguyễn Du",
+      "26/10/2026"
+    ],
+    "ocr_text": [
+      "THÔNG BÁO",
+      "Họp phụ huynh lớp 3A lúc 8h00 thứ Bảy 26/10/2026"
+    ],
+    "confidence": "high",
+    "model": "vision-model-x",
+    "raw_text": "```json\n{\"about\": \"Thông báo họp phụ huynh lớp 3A của trường THCS Nguyễn Du.\", \"ocr\": {\"text\": \"THÔNG BÁO\\nHọp phụ huynh lớp 3A lúc 8h00 thứ Bảy 26/10/2026\", \"lang\": \"vi\"}, \"keywords\": [\"họp phụ huynh\", \"nhà trường\", \"lớp 3A\"], \"topics\": [\"giáo dục\"], \"entities\": [{\"type\": \"org\", \"text\": \"THCS Nguyễn Du\"}, {\"type\": \"date\", \"text\": \"26/10/2026\", \"value\": \"2026-10-26\"}], \"people\": [{\"name\": \"cô Hạnh\", \"role\": \"sender\"}, {\"name\": \"0912345678\"}], \"amounts\": [{\"value\": \"5.000.000\", \"currency\": \"vnd\", \"label\": \"quỹ lớp\"}], \"confidence\": \"high\", \"colour\": \"red\"}\n```"
+  },
+  "document_answer": "{\"about\": \"Hợp đồng thuê kho giữa Công ty A và anh Minh, 12 tháng, 15.000.000đ/tháng.\", \"keywords\": [\"hợp đồng thuê\", \"kho\"], \"topics\": [\"bất động sản\"], \"people\": [{\"name\": \"Minh\", \"role\": \"party\"}], \"amounts\": [{\"value\": 15000000, \"currency\": \"VND\", \"label\": \"tiền thuê tháng\"}], \"confidence\": \"medium\"}",
+  "document_answer_points": "{\"about\":\"Hợp đồng thuê kho giữa Công ty A và anh Minh, 12 tháng.\",\"points\":[\"- Thời hạn thuê 12 tháng từ 01/11/2026.\",\"Tiền thuê 15.000.000đ/tháng, trả trước ngày 5.\",\"Đặt cọc 2 tháng.\",\"Bên thuê lo điện nước.\",\"Chấm dứt sớm báo trước 30 ngày.\",\"Ý thứ sáu bị bỏ.\"],\"keywords\":[\"hợp đồng thuê\",\"kho\"],\"people\":[{\"name\":\"Minh\",\"role\":\"party\"}],\"confidence\":\"high\"}",
+  "document_answer_cut": "{\"about\": \"Biên bản họp quý 3 của phòng kinh doanh.\", \"points\": [\"Doanh số đạt 92% kế hoạch.\", \"Tuyển thêm 2 nhân sự.\", \"Hạn báo cáo 30/10"
+}

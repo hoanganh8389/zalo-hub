@@ -1,0 +1,31 @@
+{
+  "contract": "executor-registry@1",
+  "id": "twinsheet.snapshot",
+  "connector": "site",
+  "label": "Chốt sổ (và khóa kỳ) trong Sổ (Twin Sheet)",
+  "group": "ledger",
+  "domain": "ledger",
+  "risk": "R1",
+  "confirm": "always",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "bản chốt là dòng sheet.snapshot do site ghi (kind khai qua bộ lọc), cell không ghi thêm dòng journal"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "twinsheet.snapshot"
+  },
+  "cell_tools": [],
+  "site_tools": [
+    "twinsheet_snapshot"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.123 W3: chốt một kỳ (tháng/năm) của sổ, tuỳ chọn khóa kỳ (dòng trong kỳ không sửa/hủy được tới khi người dùng mở khóa trên web); trợ lý hỏi kỳ nào + có khóa không trước khi gọi; chưa ca thật"
+}

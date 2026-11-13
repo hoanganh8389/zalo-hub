@@ -72,3 +72,29 @@ describe("save_memory - chặn OTP", () => {
     assert.match(ra as string, /Đã ghi nhớ/);
   });
 });
+
+// [2026-10-08 12:53 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1 — chủ chốt: chỉ điều người dùng CHỦ ĐỘNG bảo nhớ + đính chính mới đi về website
+describe("save_memory - Q-MEM-1 chỉ đẩy loại chủ động", () => {
+  const coCho = async (content: string): Promise<number | undefined> => {
+    const { getDb } = await import("../../db/index.js");
+    const r = await getDb().get<{ pending_push: number }>("SELECT pending_push FROM memories WHERE account_id = ? AND content = ?", ["acc-1", content]);
+    return r ? Number(r.pending_push) : undefined;
+  };
+
+  it("bot tự nhận ra (mặc định) ⇒ chỉ nhớ ở cell, KHÔNG chờ đẩy", async () => {
+    await chay({ action: "them", content: "Anh Hải hay hỏi giá buổi tối", about: "sender" });
+    assert.equal(await coCho("Anh Hải hay hỏi giá buổi tối"), 0);
+  });
+
+  it("người dùng bảo nhớ ⇒ site chưa có memory.save ⇒ chờ đẩy", async () => {
+    await chay({ action: "them", nguon: "nguoi_dung_yeu_cau", content: "Anh Hải dị ứng hải sản", about: "sender" });
+    assert.equal(await coCho("Anh Hải dị ứng hải sản"), 1);
+  });
+
+  it("đính chính ⇒ luôn chờ đẩy (thay điều cũ), kể cả điều cũ do bot tự nhận ra", async () => {
+    await chay({ action: "them", content: "Anh Hải thích cà phê sữa", about: "sender" });
+    const ra = await chay({ action: "sua", doan_chu: "cà phê sữa", content: "Anh Hải chuyển sang cà phê đen", about: "sender" });
+    assert.match(ra as string, /Đã sửa lại/);
+    assert.equal(await coCho("Anh Hải chuyển sang cà phê đen"), 1);
+  });
+});

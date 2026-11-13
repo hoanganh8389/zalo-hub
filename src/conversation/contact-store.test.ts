@@ -61,3 +61,50 @@ describe("contact-store", () => {
     assert.equal(rows[0]!.userId, "u-search");
   });
 });
+
+describe("contact-store · R-CONTACT-ID (PHASE-0.90 S90-Z1)", () => {
+  const P1 = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+
+  it("tin Zalo ghi đủ khoá (platform, channel_ref, platform_uid); tra theo khoá có phạm vi tenant", async () => {
+    await contacts.recordContactActivity("acc-k", "u-key", "Khoá");
+    const key = contacts.zaloContactKey("acc-k", "u-key");
+    const row = await contacts.getContactByKey(0, key);
+    assert.ok(row);
+    assert.deepEqual({ p: row.platform, c: row.channelRef, u: row.platformUid, person: row.personId }, { p: "zalo", c: "acc-k", u: "u-key", person: null });
+    assert.equal(await contacts.getContactByKey(5, key), null, "tenant khác không thấy");
+  });
+
+  it("cùng UID ở hai số = hai dòng (channel_ref là kênh đã nhận tin); không tự gộp", async () => {
+    await contacts.recordContactActivity("acc-a", "u-same", "A");
+    await contacts.recordContactActivity("acc-b", "u-same", "A");
+    const a = await contacts.getContactByKey(0, contacts.zaloContactKey("acc-a", "u-same"));
+    const b = await contacts.getContactByKey(0, contacts.zaloContactKey("acc-b", "u-same"));
+    assert.ok(a && b && a.personId === null && b.personId === null, "chưa có bằng chứng ⇒ không person_id");
+  });
+
+  it("linkContactToPerson: writer duy nhất; nối dòng zalo + dòng wp của cùng chủ; id sai dạng bị từ chối", async () => {
+    await contacts.recordContactActivity("acc-o", "uid-owner", "Chủ");
+    assert.equal(await contacts.linkContactToPerson("acc-o", contacts.zaloContactKey("acc-o", "uid-owner"), P1), true);
+    assert.equal(await contacts.linkContactToPerson("acc-o", { platform: "wp", channelRef: "inst_site_a", platformUid: "1" }, P1), true);
+    assert.equal(await contacts.linkContactToPerson("acc-o", contacts.zaloContactKey("acc-o", "uid-owner"), "khong-phai-uuid"), false);
+    const rows = await contacts.listContactsOfPerson(0, P1);
+    assert.deepEqual(rows.map((r) => r.platform).sort(), ["wp", "zalo"]);
+    const z = await contacts.getContactByKey(0, contacts.zaloContactKey("acc-o", "uid-owner"));
+    assert.equal(z!.messageCount, 1, "gắn person không đụng số tin");
+    assert.deepEqual(await contacts.listContactsOfPerson(7, P1), [], "tenant khác không thấy");
+  });
+
+  it("wp user #1 của hai site khác nhau = hai dòng khác khoá (hai tài khoản); trùng id cũ trong MỘT tài khoản không bị ghi đè", async () => {
+    const P2 = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
+    assert.equal(await contacts.linkContactToPerson("acc-o2", { platform: "wp", channelRef: "inst_site_b", platformUid: "1" }, P2), true);
+    const a = await contacts.getContactByKey(0, { platform: "wp", channelRef: "inst_site_a", platformUid: "1" });
+    const b = await contacts.getContactByKey(0, { platform: "wp", channelRef: "inst_site_b", platformUid: "1" });
+    assert.ok(a && b);
+    assert.notEqual(a.personId, b.personId);
+    // the id (acc-o, 'wp:1') belongs to site A: a link for site B under the SAME account must neither re-point A nor duplicate B's key
+    await contacts.linkContactToPerson("acc-o", { platform: "wp", channelRef: "inst_site_b", platformUid: "1" }, "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a7d");
+    assert.equal((await contacts.getContactByKey(0, { platform: "wp", channelRef: "inst_site_a", platformUid: "1" }))!.personId, a.personId, "site A giữ person của nó");
+    assert.equal((await contacts.getContactByKey(0, { platform: "wp", channelRef: "inst_site_b", platformUid: "1" }))!.personId, P2, "site B giữ person của nó");
+  });
+});
+

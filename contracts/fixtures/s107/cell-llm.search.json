@@ -1,0 +1,56 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.search",
+  "notes": "PHASE-0.107 vòng 6 (74) W-R3 · S107-B54. The cell executes Hub `search/router/v1` (Tavily) with the CELL's Tavily key(s). Routes (all POST, same auth/headers/error shape as cell-llm.chat.json: Bearer cell-secret + X-BizCity-Key-Id tenant check; X-BizCity-Client-Site / X-BizCity-Caller / X-BizCity-User-Id / Idempotency-Key): POST /wp/llm/v1/search/query (alias /search/search), /search/extract, /search/crawl. Request bodies are the Hub's own, unchanged: query = {query, search_depth?: basic|advanced, max_results?: 1..20 (10), topic?: general|news, include_domains?, exclude_domains?, include_raw_content?, include_answer?, timeout?: 3..90 s (30)}; extract = {urls: string[] (http/https, max 20, invalid ones dropped, none valid ⇒ 422)}; crawl = {url, limit?: 1..50 (10), max_depth?: 1..5, include_favicon?}. Response 200 = the Hub's success body `{success:true, results, query, answer, response_time}` (extract/crawl: `{success:true, results}`; results items exactly as the Hub normalises them: query `{url,title,content,raw_content,score,published_date}`, extract `{url,raw_content}`, crawl `{url,title,raw_content,favicon}`) PLUS `x_bizcity` (same keys as chat/R2: contract, request_id, ledger_seq, billed_usage ZERO tokens, served_model, lane 'cell', op, tool, units {unit,units}) and `provider`, `depth`/`provider_credits` extras. The Hub adapter drops x_bizcity and prices units × its own tool unit price; it must NOT deduct the wallet at the relay. Errors use the cell shape {error:{code,message,hint?,retry_after_s?}} (the Hub adapter translates to its {success:false,error}). Order: Idempotency-Key replay (RAM, 15 min) → budget gate 402 (BEFORE any provider call) → readiness 503 search_not_ready (no Tavily key) → per-tenant concurrency 429 cell_busy → Tavily call (keys rotated on 401/403/429) → ONE `tool` ledger row. Accounting: search = tool `web_search`, unit `query`, units 1 (matches the Hub price row of the agent tool); extract = tool `web_extract`, unit `credit`, units = provider `usage.credits` (else 1); crawl = tool `web_crawl`, unit `credit`, same rule. Ledger identity: platform gateway, account web-<key_id>, actor_role system, surface gateway:<caller> (caller = X-BizCity-Caller or the op name). provider_cost_usd stays null (Tavily does not report USD; the cell never prices tools). A failed provider call writes NO billed units, only an `is_error` row with units 0; a retry with the same Idempotency-Key still bills on success. Content (query, urls, results) and keys are never logged and never returned.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/search/query",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123", "X-BizCity-Caller": "twinchat_search", "Idempotency-Key": "s-1" },
+    "body": { "query": "giá vàng hôm nay", "search_depth": "basic", "max_results": 5, "include_answer": true }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "query": "giá vàng hôm nay",
+      "answer": "Giá vàng SJC hôm nay ...",
+      "response_time": 812,
+      "results": [
+        { "url": "https://example.vn/gia-vang", "title": "Giá vàng hôm nay", "content": "Vàng SJC ...", "raw_content": "", "score": 0.91, "published_date": "2026-10-13" }
+      ],
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "zh-123-web-123-x-3f9a6c1d2b7e4a50-web_search",
+        "ledger_seq": 18510,
+        "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+        "served_model": "tavily",
+        "lane": "cell",
+        "op": "search.query",
+        "tool": "web_search",
+        "units": { "unit": "query", "units": 1 },
+        "provider": "tavily",
+        "depth": "basic",
+        "provider_credits": 1
+      }
+    }
+  },
+  "extract": {
+    "request": { "method": "POST", "path": "/wp/llm/v1/search/extract", "body": { "urls": ["https://example.vn/a", "https://example.vn/b"] } },
+    "response": { "status": 200, "body": { "success": true, "results": [{ "url": "https://example.vn/a", "raw_content": "..." }], "x_bizcity": { "op": "search.extract", "tool": "web_extract", "units": { "unit": "credit", "units": 1 }, "provider": "tavily" } } }
+  },
+  "crawl": {
+    "request": { "method": "POST", "path": "/wp/llm/v1/search/crawl", "body": { "url": "https://example.vn", "limit": 10, "max_depth": 2, "include_favicon": false } },
+    "response": { "status": 200, "body": { "success": true, "results": [{ "url": "https://example.vn/p1", "title": "P1", "raw_content": "...", "favicon": "" }], "x_bizcity": { "op": "search.crawl", "tool": "web_crawl", "units": { "unit": "credit", "units": 1 }, "provider": "tavily" } } }
+  },
+  "errors": {
+    "invalid_request": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Thiếu query" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "tenant_not_on_cell": { "status": 403, "body": { "error": { "code": "tenant_not_on_cell", "message": "Khoá chưa được cấp quyền trên cell này" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "provider_busy": { "status": 429, "headers": { "Retry-After": "5" }, "body": { "error": { "code": "provider_busy", "message": "tavily 429: ...", "retry_after_s": 5 } } },
+    "search_not_ready": { "status": 503, "body": { "error": { "code": "search_not_ready", "message": "Cell chưa cấu hình khoá Tavily" } } },
+    "provider_not_ready": { "status": 503, "body": { "error": { "code": "provider_not_ready", "message": "tavily: khoá của cell bị nhà cung cấp từ chối", "hint": "Kiểm tra khoá trong cấu hình cell" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "tavily 500: ..." } } },
+    "no_bearer": { "status": 401, "body": { "ok": false, "error": "unauthorized", "code": "unauthorized" } }
+  }
+}

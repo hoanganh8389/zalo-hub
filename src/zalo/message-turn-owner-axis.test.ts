@@ -12,7 +12,8 @@ import { s81Body } from "../brain-core/s81-fixture.js";
  * PHASE-0.87 at the `processBatch` level (fake agent, no provider):
  *   BC-1  role resolved before runAgentTurn and handed over as `axis`;
  *   BC-13 owner 1-1 sends 3 images + 1 PDF ⇒ exactly 4 `owner_capture` outbox rows, a replayed batch adds none,
- *         the model gets the "đã được gửi đi lưu vào sổ ghi chú ngày dd/mm" line; a customer's file ⇒ nothing;
+ *         the model gets the 'đã được gửi đi lưu vào sổ "Ghi chú ngày dd/mm/yyyy"' line (PHASE-0.99 S99-P44/P45,
+ *         deterministic notebook name); a customer's file ⇒ nothing;
  *   BC-14 `notebook_remember` only in the owner schema; queues `owner-capture {kind:"remember"}`;
  *   BC-9  one `twin_agent_turn_complete` per turn with `taa:<key>:zalo_personal:<trace>`;
  *   BC-12 `agent_turns.meta` carries axis/role/modes/blocks/packs_read/captured (no UID, no user_hash).
@@ -22,6 +23,7 @@ let processor: typeof import("./message-turn-processor.js");
 let accounts: typeof import("../config/account-store.js");
 let db: typeof import("../db/index.js");
 let registry: typeof import("../agent/tools/tool-registry.js");
+let historyStore: typeof import("../conversation/history-store.js");
 
 const KEY = 7;
 const ACC = "100001";
@@ -71,6 +73,7 @@ before(async () => {
   accounts = await import("../config/account-store.js");
   db = await import("../db/index.js");
   registry = await import("../agent/tools/tool-registry.js");
+  historyStore = await import("../conversation/history-store.js");
   const sink = await import("../hub-sink/hub-sink.js");
   const { touchTenant } = await import("../tenant/tenant-store.js");
   await touchTenant(KEY, "b2i_test");
@@ -106,19 +109,68 @@ const rows = async (event: string) =>
 const run = async (batch: ParsedMessage[]) => processor.processBatch((await accounts.getAccount(ACC))!, api, batch, { runAgentTurn: fakeAgent, timeoutMs: 5_000, ...seams });
 
 describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
-  it("BC-13: chủ gửi 3 ảnh + 1 PDF ⇒ đúng 4 owner-capture {file}, chạy lại batch không gửi thêm", async () => {
+  // [2026-10-27 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B6 (D145-03) — OWNER_CAPTURE_BATCH on (default): ONE owner-capture event for the batch, items[4], each item keeps its own key
+  it("BC-13 + S145-B6: chủ gửi 3 ảnh + 1 PDF ⇒ MỘT owner-capture {file} items[4] (mỗi item giữ khoá cũ), chạy lại batch không gửi thêm", async () => {
     await run(ownerBatch());
     const caps = (await rows("owner_capture")).filter((c) => c.kind === "file");
-    assert.equal(caps.length, 4);
-    assert.deepEqual(caps.map((c) => c.idempotency_key), [`oc:${KEY}:${ACC}:msg-1:0`, `oc:${KEY}:${ACC}:msg-1:1`, `oc:${KEY}:${ACC}:msg-2:0`, `oc:${KEY}:${ACC}:msg-3:0`]);
-    assert.deepEqual(caps.map((c) => c.items[0].kind), ["image", "image", "image", "file"]);
-    assert.equal(caps[3]!.items[0].file_name, "bang-gia.pdf");
+    assert.equal(caps.length, 1);
+    const items = caps[0]!.items as Record<string, any>[];
+    assert.deepEqual(items.map((it) => it.key), [`oc:${KEY}:${ACC}:msg-1:0`, `oc:${KEY}:${ACC}:msg-1:1`, `oc:${KEY}:${ACC}:msg-2:0`, `oc:${KEY}:${ACC}:msg-3:0`]);
+    assert.equal(caps[0]!.idempotency_key, `oc:${KEY}:${ACC}:msg-1:0`, "event key = first item key");
+    assert.deepEqual(items.map((it) => it.kind), ["image", "image", "image", "file"]);
+    assert.equal(items[3]!.file_name, "bang-gia.pdf");
+    assert.match(String(caps[0]!.batch_ref), /^CB-[0-9a-f]{6}$/);
+    assert.equal(caps[0]!.batch_total, 4);
     assert.ok(caps.every((c) => c.user_hash === HASH && c.contract === "owner-capture@1.0.0"));
     assert.equal(last?.axis?.role, "owner");
-    assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào sổ ghi chú ngày \d{2}\/\d{2}/);
+    // PHASE-0.99 S99-P44/P45 — tên sổ tất định "Ghi chú ngày dd/mm/yyyy", không chỉ "ngày dd/mm" như trước
+    assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào sổ "Ghi chú ngày \d{2}\/\d{2}\/\d{4}"/);
 
     await run(ownerBatch()); // batch journal / retry
-    assert.equal((await rows("owner_capture")).filter((c) => c.kind === "file").length, 4, "không nhân đôi");
+    assert.equal((await rows("owner_capture")).filter((c) => c.kind === "file").length, 1, "không nhân đôi");
+  });
+
+  it("S99-P44 §1.3 doc 90: dòng 'đã lưu' còn thấy được ở LƯỢT SAU qua lịch sử thật, không chỉ system prompt của đúng lượt file vừa tới", async () => {
+    // Lượt A: gửi file, ghi lại được persist bền (captureHistoryLine) vào conversation history thật qua DB.
+    await run(ownerBatch());
+    assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào sổ "Ghi chú ngày/);
+
+    // Lượt B: KHÔNG kèm file (đúng ca ảnh: "Học và lưu giúp anh" ở lượt sau, không gửi lại file) ⇒ axis.captureNote
+    // của riêng lượt B phải rỗng (không có gì mới để báo). Đọc THẲNG từ DB qua getRecentMessages (đường runAgentTurn
+    // THẬT dùng - `fakeAgent` ở test này tự nhận `p`, không tự dựng `history` như bản thật ở agent-loop.ts, nên không
+    // đọc qua `last.history`) để xác nhận writeBatchToHistory đã ghi nó BỀN vào DB thật ở lượt A.
+    await run([tin({ msgId: "msg-later", text: "Học và lưu giúp anh file lúc nãy" })]);
+    assert.equal(last?.axis?.captureNote ?? "", "", "lượt không có file mới thì không có gì mới để báo");
+    const history = await historyStore.getRecentMessages(ACC, OWNER);
+    const daLuuTrongHistory = history.some(
+      (h) => h.role === "assistant" && /\[Hệ thống: đã lưu .* vào sổ "Ghi chú ngày/.test(h.content),
+    );
+    assert.ok(daLuuTrongHistory, "lượt sau vẫn phải đọc lại được bằng chứng đã lưu từ lịch sử thật, không chỉ từ ký ức một lượt");
+  });
+
+  it("S99-P44 (K2): có tệp nhưng công tắc lưu tệp TẮT ⇒ nói thật, không để model tự đoán ra câu khác", async () => {
+    const a = (await accounts.getAccount(ACC))!;
+    await accounts.updateAccount(ACC, { ownerAgent: { ...a.ownerAgent!, capture: { files: false, remember: true } } });
+    try {
+      await run(ownerBatch());
+      assert.equal((await rows("owner_capture")).filter((c) => c.kind === "file").length, 0);
+      assert.match(last?.axis?.captureNote ?? "", /tính năng tự lưu vào sổ ghi chú đang TẮT/);
+      assert.match(last?.axis?.captureNote ?? "", /CHƯA được tự lưu/);
+      assert.match(last?.axis?.captureNote ?? "", /Bot Studio/);
+    } finally {
+      await accounts.updateAccount(ACC, { ownerAgent: a.ownerAgent });
+    }
+  });
+
+  it("CAPTURE_STATUS_NOTE=off ⇒ đúng hành vi cũ nguyên bản (ngày dd/mm, không tên sổ, không K2, không ghi history riêng)", async () => {
+    process.env.CAPTURE_STATUS_NOTE = "off";
+    try {
+      await run(ownerBatch());
+      assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào sổ ghi chú ngày \d{2}\/\d{2}\./);
+      assert.ok(!(last?.axis?.captureNote ?? "").includes('"Ghi chú ngày'));
+    } finally {
+      delete process.env.CAPTURE_STATUS_NOTE;
+    }
   });
 
   it("BC-13: khách gửi file 1-1 ⇒ không có sự kiện capture nào; chủ gửi trong NHÓM cũng không", async () => {
@@ -131,7 +183,7 @@ describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
   it("BC-14: lượt chủ có notebook_remember ⇒ outbox {kind:remember}; lượt khách KHÔNG có tool của chủ trong schema", async () => {
     await run([tin({ msgId: "msg-9", text: "ghi nhớ giúp: thứ 6 giao 20 hộp cho chị Lan" })]);
     assert.ok(toolKeys.includes("notebook_remember") && toolKeys.includes("notebook_search"));
-    assert.match(String(remember), /^Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2}\.$/);
+    assert.match(String(remember), /^Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2}\. Trả lời đúng một câu: "✅ Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2} \(Bộ não thứ hai\): “.+”\. Anh nhắn 'mở bản đồ não' để xem lại\." KHÔNG thêm mã sổ tự bịa\.$/);
     const rem = (await rows("owner_capture")).filter((c) => c.kind === "remember");
     assert.equal(rem.length, 1);
     assert.equal(rem[0]!.items[0].text, "Thứ 6 giao 20 hộp cho chị Lan");

@@ -10,6 +10,23 @@ Bản `0.x` nghĩa là API và cấu hình còn có thể đổi giữa các b�
 
 ### Thêm
 
+- D85-11 (2026-10-02): tool tạo Word/Excel/PowerPoint nêu thẳng trần kích thước
+  thật (số phần/ký tự/dòng/sheet/slide, đọc sống qua `getTuning`) ngay trong mô
+  tả tool, thay vì model chỉ biết sau khi bị từ chối. Thêm luật persona cho
+  Word/PowerPoint: hỏi người dùng muốn mức "ngắn gọn/vừa phải/chi tiết" trước
+  khi soạn tài liệu có thể dài; trả lời mơ hồ hoặc để model tự quyết thì mặc
+  định NGẮN GỌN, giữ trong đúng trần `DOCUMENT_MAX_CHARS` hiện hành. Excel giữ
+  nguyên luật "viết đầy đủ, đừng tóm tắt" đã có từ trước, không áp mặc định
+  ngắn gọn. `PersonaRule.text` nay nhận cả hàm (`() => string`) để luật đọc
+  được giá trị tuning sống lúc ghép prompt mỗi lượt.
+  - Z8-7 (2026-10-02): trang Tools nay đè được trần kích thước tài liệu
+    (`DOCUMENT_MAX_BLOCKS/ROWS/CHARS/SHEETS/SLIDES/PER_HOUR`,
+    `PDF_RENDER_TIMEOUT_MS`) RIÊNG cho từng account, đứng trên cấu hình chung
+    của cell - chọn account rồi bấm "Cấu hình riêng cho số này", mỗi khoá chọn
+    "dùng mặc định cell" hoặc đặt số riêng. Route mới
+    `GET`/`PUT /api/tuning/account/:accountId` (chỉ nhận khoá nhóm "documents",
+    tái dùng `setAccountTuning()` sẵn có từ 1c-2 mà trước đó chỉ Hub gọi qua
+    config bundle).
 - Agent tự khai được bộ công cụ của mình (`agents.disabled_tools`), GIAO với bộ
   công cụ của tài khoản Zalo. Công cụ dùng được là phần không bên nào tắt - agent
   khai năng lực, tài khoản áp chính sách, không bên nào bật ngược lại được bên

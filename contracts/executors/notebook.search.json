@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "notebook.search",
+  "connector": "zalo_personal",
+  "label": "Tìm sâu trong sổ tay / nội dung tài liệu (có trích nguồn)",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "notebook_search"
+  ],
+  "status": "coded",
+  "note": "Khách dùng được: chỉ sổ của Guru / số, không bao giờ sổ cá nhân (doc 60 §5.1). Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng) · R-JOURNAL v1.6 R-JN-29 (2026-10-25): chỉ tìm SÂU khi người dùng muốn; liệt kê / tổng quan đi journal_find (sổ cái).",
+  "intents": {
+    "examples": [
+      "tìm trong sổ hợp đồng với Phương Nam",
+      "tra lại tài liệu về giá tour",
+      "trong second brain có gì về khách Lan"
+    ],
+    "keywords": [
+      "tìm trong sổ",
+      "tra sổ",
+      "tra lại",
+      "tìm tài liệu",
+      "trong second brain"
+    ]
+  }
+}

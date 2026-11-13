@@ -1,0 +1,37 @@
+{
+  "contract": "review@1.1.0",
+  "notes": "PHASE-0.127 S127-B13 / B14 / B8 — review@1.1.0 = 1.0 + verdict 'unsure' (fail-closed: a reviewer that could not judge never passes the step) and a HANDLED 'replan' (round 1 only, one add_step with the group the runner offered; code picks the executor). Checked by reviewSchema + reviewProblems.",
+  "valid": [
+    {
+      "contract": "review@1.1.0",
+      "review_id": "rvw_a1b2c3d4e5f6",
+      "job_id": "job_mvi8i501f90458d7b07f",
+      "target": { "step_id": "viet_word", "artifact_ref": null, "version": null },
+      "round": 1,
+      "model": { "purpose": "review", "name": "openai/gpt-6-mini" },
+      "checks": [{ "id": "khong_soat_duoc", "ask": "Soát được sản phẩm này không?", "result": "unsure", "note": "model soát trả không phải JSON" }],
+      "verdict": "unsure",
+      "fixes": [],
+      "at": "2026-10-21T15:01:00.000Z"
+    },
+    {
+      "contract": "review@1.0.0",
+      "review_id": "rvw_b2c3d4e5f6a7",
+      "job_id": "job_mvi8i501f90458d7b07f",
+      "target": { "step_id": "viet_word", "artifact_ref": null, "version": null },
+      "round": 1,
+      "model": { "purpose": "review", "name": "openai/gpt-6-mini" },
+      "checks": [{ "id": "dung_viec", "ask": "Đủ phần chủ nhờ chưa?", "result": "fail", "note": "thiếu số liệu liều lượng" }],
+      "verdict": "replan",
+      "fixes": [{ "kind": "add_step", "step_id": "viet_word", "artifact_ref": null, "executor": null, "group": "research", "instruction": "Tra liều lượng khuyến nghị cho người tiểu đường" }],
+      "at": "2026-10-21T15:01:30.000Z"
+    }
+  ],
+  "invalid": [
+    { "why": "unsure mà kèm sửa", "base": 0, "patch": { "fixes": [{ "kind": "rerun_step", "step_id": "viet_word", "artifact_ref": null, "executor": null, "group": null, "instruction": "làm lại" }] }, "code": "unsure_malformed" },
+    { "why": "unsure chỉ có ở 1.1.0", "base": 0, "patch": { "contract": "review@1.0.0" }, "code": "unsure_malformed" },
+    { "why": "replan mà không có bước thêm / đổi", "base": 1, "patch": { "fixes": [{ "kind": "rerun_step", "step_id": "viet_word", "artifact_ref": null, "executor": null, "group": null, "instruction": "x" }] }, "code": "replan_needs_step_change" },
+    { "why": "vòng 2 không được replan", "base": 1, "patch": { "round": 2 }, "code": "last_round_must_pass_or_ask_owner" },
+    { "why": "thêm bước mà không nói nhóm", "base": 1, "patch": { "fixes": [{ "kind": "add_step", "step_id": "viet_word", "artifact_ref": null, "executor": null, "group": null, "instruction": "x" }] }, "code": "add_step_needs_group" }
+  ]
+}

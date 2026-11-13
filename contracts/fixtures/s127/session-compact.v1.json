@@ -1,0 +1,17 @@
+{
+  "contract": "session-compact@1.0.0",
+  "notes": "PHASE-0.127 S127-B11 (2026-10-21) — the previous session as XML ≤ 1 200 chars, built by CODE from threads.summary + background jobs (7 days) + files + open questions; stored in threads.compact_xml (migration 059); planner gets it as <ngu_canh_phien>. Ids / file names are never cut.",
+  "valid": [
+    "<phien_truoc tu=\"2026-10-20T15:10\" den=\"2026-10-21T14:52\" so_tin=\"31\">\n<muc_tieu>Chủ cần tổng hợp nghiên cứu dinh dưỡng gan; giữ 5 nguồn, bỏ nguồn 2019</muc_tieu>\n<da_lam>\n<viec ma=\"job_mvgwa9k5e700ec87d0a1\" ket_cuc=\"completed_partial\">Tổng hợp nghiên cứu dinh dưỡng gan thành Word</viec>\n</da_lam>\n<tep>tong-hop-dinh-duong-gan - v2 sửa 20261020-2338.docx</tep>\n<con_mo>Bảng liều lượng theo cân nặng: giữ tổng quát?</con_mo>\n</phien_truoc>"
+  ],
+  "invalid": [
+    {
+      "why": "quá 1 200 ký tự",
+      "base": 0,
+      "patch": {
+        "pad": 1300
+      },
+      "code": "too_long"
+    }
+  ]
+}

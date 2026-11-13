@@ -1,0 +1,12 @@
+{
+  "summary": "1 đoạn từ 1 nguồn, 0 quan hệ, 0 thực thể; vector_fallback.",
+  "data": {
+    "mode": "vector_fallback",
+    "source_map": [ { "token": "[nb:3/p120]", "notebook_id": 3, "passage_id": 120, "source_id": 190, "source_title": "Ghi chú", "heading_path": [], "content": "Đoạn tìm bằng vector khi đồ thị chưa có quan hệ.", "score": 0.55, "score_source": "vector", "entity_ids": [] } ],
+    "triples": [],
+    "entities": [],
+    "question_seeds": [],
+    "stats": { "seed_entities": 0, "seed_relations": 0, "expanded": 0, "reranked": 1, "took_ms": 210, "bin": "ok" }
+  },
+  "receipt": { "tool": "brain.graph_ask", "contract": "notebook-graph-ask@1", "notebook_id": 3, "took_ms": 210 }
+}

@@ -1,0 +1,43 @@
+{
+  "contract": "executor-registry@1",
+  "id": "book.export",
+  "connector": "cell",
+  "label": "Xuất sổ ra bảng tính",
+  "group": "notebook",
+  "domain": "ledger",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "thread",
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "bản xuất dựng từ dòng sổ đã có (R-JN-23)"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "book_export"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.123 W4: tham số sheet (sổ bất kỳ) ⇒ Excel từ twinsheet.*; Google chưa có cho sổ tự tạo. PHASE-0.117: chỉ khi người hỏi nhờ; journal.find → Google Sheet của chính họ (tạo / thêm tab, nối dòng thiếu theo mã, đọc lại, trả link) hoặc Excel gửi vào chat; slug Sheets chưa kiểm thật",
+  "intents": {
+    "examples": [
+      "xuất sổ thu chi ra excel",
+      "gửi anh báo cáo thu chi tháng này",
+      "làm báo cáo thu chi ra google sheet"
+    ],
+    "keywords": [
+      "báo cáo thu chi",
+      "xuất sổ",
+      "sổ ra excel",
+      "xuất báo cáo"
+    ]
+  }
+}

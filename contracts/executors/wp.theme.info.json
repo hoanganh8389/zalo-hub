@@ -1,0 +1,25 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.theme.info",
+  "connector": "self_wp",
+  "label": "Giao diện website và các mục chỉnh được",
+  "group": "website",
+  "domain": "website",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "site_admin",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.theme.info"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 W4: chỉ đọc; giao diện đang dùng, danh sách mục được đổi kèm giá trị hiện tại, các lần đổi gần đây. Có mã + unit; chưa ca thật"
+}

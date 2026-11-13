@@ -1,0 +1,93 @@
+{
+  "contract": "channel-inbound@1.1.0",
+  "name": "channel-inbound.job-result.deliver-to",
+  "notes": [
+    "Biz Central Brain — Johnny Chu (Chu Hoàng Anh). Bizcity Central Brain, Giấy chứng nhận đăng ký quyền tác giả số 8877/2026/QTG.",
+    "[2026-10-06 10:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-BC-7 (EV-3): a `job_result` whose workflow ended with `action.notify_contact_via_cell` carries optional `job.deliver_to = { platform: \"zalo\", platform_uid: <raw Zalo uid of a CRM contact>, channel_ref?: <account id of the number> }`. The cell sends `job.data.text` VERBATIM (no compose, no plan label, no links) into an EXISTING 1-1 thread with that uid on the tenant's numbers (`channel_ref` first, then running numbers). Never cold outreach: no 1-1 thread ⇒ ack `delivered:false`, `skip_reason: no_thread`. Counts toward the per-thread proactive message cap like every job_result (at the cap ⇒ `cap_reached`, no admin-calendar summary for a contact). Empty `data.text` ⇒ `skip_reason: empty_text`. `kind: job_due` stays 400 kind_not_supported.",
+    "`contact.platform_uid` keeps the assigner's user_hash (audit only here); delivery goes to `deliver_to`, never to the assigner."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.1.0",
+    "kind": "job_result",
+    "trace_id": "SCHTRACE000000000000002",
+    "idem": "sch_1_run_8c41d2",
+    "thread_key": "sch:9200",
+    "tenant": {
+      "key_id": 7
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
+    },
+    "job": {
+      "event_type": "automation_run",
+      "run_id": "run_8c41d2",
+      "scenario": "nhac_lich_hen",
+      "workflow_id": 41,
+      "status": "done",
+      "compose": false,
+      "origin_surface": "wp",
+      "data": {
+        "text": "Chào chị Lan, cửa hàng nhắc chị lịch hẹn 15:00 ngày mai nhé.",
+        "artifacts": []
+      },
+      "progress": {
+        "ok": 2,
+        "total": 2,
+        "failed_step": null,
+        "failed_block": null
+      },
+      "event_id": 9200,
+      "deliver_to": {
+        "platform": "zalo",
+        "platform_uid": "8412345678901234567",
+        "channel_ref": "0901"
+      }
+    }
+  },
+  "forbidden_in_request": [
+    "role",
+    "tenant_id",
+    "person_id",
+    "user_hash",
+    "wp_user_id",
+    "principal"
+  ],
+  "required_in_deliver_to": [
+    "platform",
+    "platform_uid"
+  ],
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_result",
+      "status": "accepted",
+      "delivered": true
+    },
+    "no_thread_ack": {
+      "ok": true,
+      "kind": "job_result",
+      "status": "accepted",
+      "delivered": false,
+      "skip_reason": "no_thread"
+    },
+    "sent_text": "Chào chị Lan, cửa hàng nhắc chị lịch hẹn 15:00 ngày mai nhé.",
+    "job_due": {
+      "status": 400,
+      "code": "kind_not_supported"
+    },
+    "skip_reasons": [
+      "no_thread",
+      "empty_text",
+      "account_stopped",
+      "bot_disabled",
+      "not_ready",
+      "cap_reached"
+    ]
+  }
+}

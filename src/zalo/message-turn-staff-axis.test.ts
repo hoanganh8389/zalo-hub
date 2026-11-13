@@ -112,28 +112,30 @@ describe("processBatch · nhân sự dùng Agent (W2-10)", () => {
       tin(SA.uid, { msgId: "msg-a2", documentUrl: "https://cdn.test/bao-gia-lan.pdf", documentFileName: "bao-gia-lan.pdf" }),
     ];
     await run(batch());
+    // [2026-10-27 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B6 — ONE batch event items[2]; the fixture key set stays, plus ONLY the four additive batch keys (doc 20 §1)
     const caps = (await rows("owner_capture")).filter((c) => c.kind === "file");
-    assert.equal(caps.length, 2);
-    assert.deepEqual(caps.map((c) => c.idempotency_key), [`oc:${KEY}:${ACC}:msg-a1:0`, `oc:${KEY}:${ACC}:msg-a2:0`]);
+    assert.equal(caps.length, 1);
+    assert.deepEqual((caps[0]!.items as Record<string, any>[]).map((it) => it.key), [`oc:${KEY}:${ACC}:msg-a1:0`, `oc:${KEY}:${ACC}:msg-a2:0`]);
     const want = fx("owner-capture.staff").request.body as Json;
+    const BATCH_KEYS = ["batch_ref", "batch_total", "origin", "overflow"];
     for (const c of caps) {
       assert.equal(c.user_hash, SA.user_hash);
       assert.equal(c.role, "staff");
       assert.equal(c.contract, want.contract);
       const { event: _e, ...wire } = c;
-      assert.deepEqual(Object.keys(wire).sort(), Object.keys(want).sort());
+      assert.deepEqual(Object.keys(wire).filter((k) => !BATCH_KEYS.includes(k)).sort(), Object.keys(want).sort());
     }
     assert.equal(last?.axis?.role, "staff");
     assert.match(last?.axis?.captureNote ?? "", /của riêng họ/);
     assert.ok(!toolKeys.includes("request_deep_analysis"), "tool chỉ-chủ vắng dù A có mode deep_analysis");
     await run(batch());
-    assert.equal((await rows("owner_capture")).filter((c) => c.kind === "file").length, 2);
+    assert.equal((await rows("owner_capture")).filter((c) => c.kind === "file").length, 1, "replay ⇒ no second batch event");
   });
 
   it("A nói 'ghi nhớ' ⇒ notebook_remember ghi {kind:remember} dưới hash của A; turn-complete role staff + user_hash 1.1.0", async () => {
     await run([tin(SA.uid, { msgId: "msg-a9", text: "ghi nhớ giúp: báo giá chị Lan" })]);
     assert.ok(toolKeys.includes("notebook_remember") && toolKeys.includes("notebook_search"));
-    assert.match(String(remember), /^Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2}\.$/);
+    assert.match(String(remember), /^Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2}\. Trả lời đúng một câu: "✅ Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2} \(Bộ não thứ hai\): “.+”\. Anh nhắn 'mở bản đồ não' để xem lại\." KHÔNG thêm mã sổ tự bịa\.$/);
     const rem = (await rows("owner_capture")).filter((c) => c.kind === "remember");
     assert.equal(rem.length, 1);
     assert.equal(rem[0]!.user_hash, SA.user_hash);

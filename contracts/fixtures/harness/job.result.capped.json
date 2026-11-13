@@ -1,0 +1,11 @@
+{
+  "contract": "harness-job@1.0.0",
+  "name": "job.result.capped",
+  "notes": "Cell cắt từ ngoài (doc 20 §5): quá thời gian, quá số lần gọi tool, lỗi lặp không-thử-lại, nút Dừng. cap_reason là khoá đóng; status luôn capped.",
+  "cases": [
+    { "cap_reason": "timeout", "trigger": "fetch /v1/chat/completions vượt caps.timeout_s", "job": { "status": "capped", "cap_reason": "timeout", "error_code": "upstream_timeout" } },
+    { "cap_reason": "tool_calls", "trigger": "tools/call thứ max_tool_calls+1 ở proxy", "job": { "status": "capped", "cap_reason": "tool_calls" }, "proxy_error": { "code": "budget_exhausted", "retryable": false } },
+    { "cap_reason": "budget_exhausted", "trigger": "gọi lại tool đã trả lỗi retryable:false", "job": { "status": "capped", "cap_reason": "budget_exhausted", "error_code": "budget_exhausted" } },
+    { "cap_reason": "stopped", "trigger": "POST /wp/harness/runs/<id>/stop", "job": { "status": "capped", "cap_reason": "stopped" } }
+  ]
+}

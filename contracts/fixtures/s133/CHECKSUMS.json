@@ -1,0 +1,10 @@
+{
+  "contract": "phase-0.133/vault-source-first",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "entry-meta.v1.json": "96bcf9f5dbdd428cdd2685428f18146e1d17bdc36f0ecae317f12a20c19cf5f5",
+    "evidence.v1.json": "6098c87f4326b37e2d2d142ebd8a4ba897b65982b85b45bf7aad472de65b2984",
+    "find-v2.expansion.v1.json": "9988b793a559a339ad6eb45ddc6a4738981f5525d54ca0987829a49493444c40"
+  }
+}

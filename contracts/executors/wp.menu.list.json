@@ -1,0 +1,25 @@
+{
+  "contract": "executor-registry@1",
+  "connector": "self_wp",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "status": "coded",
+  "id": "wp.menu.list",
+  "label": "Các menu của website",
+  "group": "website",
+  "domain": "website",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "site_admin",
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.menu.list"
+  },
+  "cell_tools": [],
+  "note": "PHASE-0.118 S118-L8: chỉ đọc; menu + mục (item_id) + các lần sửa gần đây, để biết item_id trước khi sửa. Có mã + unit; chưa ca thật"
+}

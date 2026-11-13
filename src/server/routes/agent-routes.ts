@@ -297,6 +297,8 @@ export const agentRoutes = new Hono()
 
     try {
       const { resolveLanguageModel } = await import("../../agent/llm-provider.js");
+      const { recordDashboardLlmTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const t0 = Date.now();
       // Đi ĐÚNG đường streaming mà bot dùng (xem provider-routes /test) - test một
       // đằng bot chạy một nẻo thì nút báo xanh trong khi bot chết vì 524.
       const result = await chayStream((onError) =>
@@ -307,7 +309,11 @@ export const agentRoutes = new Hono()
           maxRetries: 0,
           onError,
         }),
-      );
+      ).catch(async (e: unknown) => {
+        await recordDashboardLlmTest({ kind: "agent", model: modelName, startedAt: t0, err: e });
+        throw e;
+      });
+      await recordDashboardLlmTest({ kind: "agent", model: result.response.modelId || modelName, steps: result.steps, startedAt: t0 });
       return c.json({ ok: true, reply: result.text.trim().slice(0, 100) });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);
@@ -346,7 +352,8 @@ export const agentRoutes = new Hono()
 
     try {
       const { generateSpeech } = await import("../../voice/tts-client.js");
-      const voice = await generateSpeech("Xin chào, đây là giọng nói thử.", {
+      const { meterDashboardTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const voice = await meterDashboardTest("tts", { provider, model: ttsModel ?? "", unit: "char", units: 30 }, () => generateSpeech("Xin chào, đây là giọng nói thử.", {
         provider,
         baseUrl: ttsBaseUrl ?? "",
         model: ttsModel ?? "",
@@ -354,7 +361,7 @@ export const agentRoutes = new Hono()
         format: ttsFormat ?? "mp3",
         apiKey,
         appId,
-      });
+      }));
       return c.json({ ok: true, kb: Math.round(voice.data.length / 1024), ext: voice.ext });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);
@@ -391,7 +398,8 @@ export const agentRoutes = new Hono()
     try {
       const { transcribeAudio } = await import("../../voice/stt-client.js");
       const buffer = Buffer.from(await audio.arrayBuffer());
-      const text = await transcribeAudio(buffer, audio.name || "test-stt.webm", { baseUrl, model, apiKey });
+      const { meterDashboardTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const text = await meterDashboardTest("stt", { provider: "stt", model, unit: "second", units: 1 }, () => transcribeAudio(buffer, audio.name || "test-stt.webm", { baseUrl, model, apiKey }));
       return c.json({ ok: true, text });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);
@@ -431,13 +439,14 @@ export const agentRoutes = new Hono()
 
     try {
       const { generateMusic } = await import("../../music/music-generation-client.js");
-      const music = await generateMusic("một đoạn nhạc lo-fi thư giãn ngắn", {
+      const { meterDashboardTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const music = await meterDashboardTest("music", { provider, model, unit: "track", units: 1 }, () => generateMusic("một đoạn nhạc lo-fi thư giãn ngắn", {
         provider,
         model,
         voice: musicVoice ?? "",
         format: musicFormat ?? "wav",
         apiKey,
-      });
+      }));
       return c.json({ ok: true, kb: Math.round(music.data.length / 1024), ext: music.ext });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);
@@ -465,10 +474,11 @@ export const agentRoutes = new Hono()
 
     try {
       const { generateVideo } = await import("../../video/video-generation-client.js");
-      const video = await generateVideo(
+      const { meterDashboardTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const video = await meterDashboardTest("video", { provider: "openrouter", model, unit: "run", units: 1 }, () => generateVideo(
         { prompt: "một đoạn video ngắn quay cảnh biển lúc hoàng hôn", duration: 4 },
         { model, apiKey },
-      );
+      ));
       return c.json({ ok: true, kb: Math.round(video.data.length / 1024), ext: video.ext });
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);

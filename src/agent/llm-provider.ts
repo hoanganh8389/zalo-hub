@@ -1,5 +1,7 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { bizcityChatModelId } from "../brain-core/llm/chat-model-id.js";
 import { cachedSupportsReasoning } from "../brain-core/platform/models-catalog.js";
+import { usageMetadataExtractor } from "../brain-core/usage/read-usage.js"; // [2026-10-13 07:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
@@ -204,14 +206,16 @@ export function resolveLanguageModel(
         // của `openai-compatible` là đổi provider bằng env mà không sửa code -
         // LiteLLM/OpenRouter/vLLM đều đòi cờ này.
         includeUsage: true,
+        // [2026-10-13 07:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G4) — tenant 0 (chủ cell) cũng đọc `usage.cost` THẬT của OpenRouter như lượt tenant (tenant-model.ts) ⇒ `cost_usd` trong sổ cái không còn luôn null
+        metadataExtractor: usageMetadataExtractor,
       });
-      return provider(settings.model);
+      return provider(bizcityChatModelId(settings.model)); // :batch chỉ cho Batch API, cell gọi chat
     }
     case "anthropic": {
       // Gọi thẳng Anthropic thì header phiên vô nghĩa (không có router đọc),
       // nhưng gửi kèm cũng vô hại và giữ hành vi đồng nhất giữa 2 nhánh.
       const provider = createAnthropic({ apiKey: settings.apiKey, headers: sessionHeaders });
-      return provider(settings.model);
+      return provider(bizcityChatModelId(settings.model)); // :batch chỉ cho Batch API, cell gọi chat
     }
     case "google": {
       // PHẢI đi provider riêng của Google, KHÔNG dùng shim OpenAI của họ qua
@@ -229,7 +233,7 @@ export function resolveLanguageModel(
         // Bỏ trống thì SDK tự dùng endpoint của Google - xem `baseUrlChoGoogle`
         ...(baseUrlChoGoogle(settings.baseUrl) ? { baseURL: baseUrlChoGoogle(settings.baseUrl)! } : {}),
       });
-      return provider(settings.model);
+      return provider(bizcityChatModelId(settings.model)); // :batch chỉ cho Batch API, cell gọi chat
     }
   }
 }

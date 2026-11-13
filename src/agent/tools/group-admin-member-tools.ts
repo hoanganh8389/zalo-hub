@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ToolContext } from "./index.js";
 import { chanKhongPhaiChu } from "./owner-action-gate.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
+import { MEMBER_MO_TA, USER_ID_MO_TA, timNguoiChoDuyet, timThanhVien } from "./group-member-resolve.js";
 
 /**
  * Tool quản trị THÀNH VIÊN nhóm - kick, chuyển trưởng nhóm, phó nhóm, thành
@@ -51,19 +52,25 @@ export function createKickMemberTool(ctx: ToolContext) {
       "CHỈ CHỦ TÀI KHOẢN dùng được. Kick (đuổi) một thành viên khỏi nhóm. Bot phải đang là admin/phó nhóm THẬT của nhóm đó trên Zalo mới thực thi được.",
     inputSchema: z.object({
       groupId: z.string().optional().describe(GROUP_ID_MO_TA),
-      userId: z.string().min(1).describe("UID thành viên cần kick"),
+      member: z.string().optional().describe(MEMBER_MO_TA),
+      userId: z.string().optional().describe(USER_ID_MO_TA),
       confirm: CONFIRM_SCHEMA,
     }),
-    execute: async ({ groupId, userId }) => {
+    execute: async ({ groupId, member, userId }) => {
       const chan = chanKhongPhaiChu(ctx);
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
+      // [2026-11-13 08:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — tìm người theo TÊN, không đòi UID
+      const tim = await timThanhVien(ctx, gid, member, userId);
+      if (!tim.ok) return tim.loi;
+      const uid = tim.nguoi.uid;
+      const ten = tim.nguoi.name;
       try {
-        const ketQua = await zaloOf(ctx).removeUserFromGroup(userId, gid);
-        if (ketQua.errorMembers.includes(userId)) {
+        const ketQua = await zaloOf(ctx).removeUserFromGroup(uid, gid);
+        if (ketQua.errorMembers.includes(uid)) {
           return ketQuaLoi("Zalo từ chối - bot có thể không đủ quyền admin/phó nhóm, hoặc người này đã rời nhóm.");
         }
-        return `Đã kick thành viên ${userId} khỏi nhóm ${gid}.`;
+        return `Đã kick ${ten} khỏi nhóm.`;
       } catch (err) {
         return ketQuaLoi(`Kick thất bại: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -77,16 +84,22 @@ export function createTransferGroupOwnerTool(ctx: ToolContext) {
       "CHỈ CHỦ TÀI KHOẢN dùng được. Chuyển quyền trưởng nhóm cho một thành viên khác - hành động KHÔNG thể tự hoàn tác, bot sẽ mất quyền trưởng nhóm ngay sau khi gọi.",
     inputSchema: z.object({
       groupId: z.string().optional().describe(GROUP_ID_MO_TA),
-      userId: z.string().min(1).describe("UID thành viên sẽ trở thành trưởng nhóm mới"),
+      member: z.string().optional().describe(MEMBER_MO_TA),
+      userId: z.string().optional().describe(USER_ID_MO_TA),
       confirm: CONFIRM_SCHEMA,
     }),
-    execute: async ({ groupId, userId }) => {
+    execute: async ({ groupId, member, userId }) => {
       const chan = chanKhongPhaiChu(ctx);
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
+      // [2026-11-13 08:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — tìm người theo TÊN, không đòi UID
+      const tim = await timThanhVien(ctx, gid, member, userId);
+      if (!tim.ok) return tim.loi;
+      const uid = tim.nguoi.uid;
+      const ten = tim.nguoi.name;
       try {
-        await zaloOf(ctx).changeGroupOwner(userId, gid);
-        return `Đã chuyển quyền trưởng nhóm ${gid} cho ${userId}.`;
+        await zaloOf(ctx).changeGroupOwner(uid, gid);
+        return `Đã chuyển quyền trưởng nhóm cho ${ten}.`;
       } catch (err) {
         return ketQuaLoi(`Chuyển quyền thất bại: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -99,20 +112,24 @@ export function createSetGroupDeputyTool(ctx: ToolContext) {
     description: "CHỈ CHỦ TÀI KHOẢN dùng được. Thêm hoặc gỡ một thành viên khỏi vai trò phó nhóm.",
     inputSchema: z.object({
       groupId: z.string().optional().describe(GROUP_ID_MO_TA),
-      userId: z.string().min(1).describe("UID thành viên"),
+      member: z.string().optional().describe(MEMBER_MO_TA),
+      userId: z.string().optional().describe(USER_ID_MO_TA),
       isDeputy: z.boolean().describe("true = bổ nhiệm làm phó nhóm, false = gỡ vai trò phó nhóm"),
       confirm: CONFIRM_SCHEMA,
     }),
-    execute: async ({ groupId, userId, isDeputy }) => {
+    execute: async ({ groupId, member, userId, isDeputy }) => {
       const chan = chanKhongPhaiChu(ctx);
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
+      // [2026-11-13 08:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — tìm người theo TÊN, không đòi UID
+      const tim = await timThanhVien(ctx, gid, member, userId);
+      if (!tim.ok) return tim.loi;
+      const uid = tim.nguoi.uid;
+      const ten = tim.nguoi.name;
       try {
-        if (isDeputy) await zaloOf(ctx).addGroupDeputy(userId, gid);
-        else await zaloOf(ctx).removeGroupDeputy(userId, gid);
-        return isDeputy
-          ? `Đã bổ nhiệm ${userId} làm phó nhóm ${gid}.`
-          : `Đã gỡ vai trò phó nhóm của ${userId} ở nhóm ${gid}.`;
+        if (isDeputy) await zaloOf(ctx).addGroupDeputy(uid, gid);
+        else await zaloOf(ctx).removeGroupDeputy(uid, gid);
+        return isDeputy ? `Đã bổ nhiệm ${ten} làm phó nhóm.` : `Đã gỡ vai trò phó nhóm của ${ten}.`;
       } catch (err) {
         return ketQuaLoi(`Thao tác phó nhóm thất bại: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -134,7 +151,8 @@ export function createListPendingGroupMembersTool(ctx: ToolContext) {
       try {
         const ketQua = await zaloOf(ctx).getPendingGroupMembers(gid);
         if (ketQua.users.length === 0) return "Nhóm này hiện không có thành viên nào đang chờ duyệt.";
-        return ketQua.users.map((u) => `${u.dpn} (uid=${u.uid})`).join("\n");
+        // [2026-11-13 08:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — chỉ tên, uid không vào prompt (R-CONTACT-ID); duyệt bằng tên qua review_pending_member
+        return ketQua.users.map((u, i) => `${i + 1}. ${u.dpn}`).join("\n");
       } catch (err) {
         return ketQuaLoi(`Không lấy được danh sách chờ: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -145,24 +163,30 @@ export function createListPendingGroupMembersTool(ctx: ToolContext) {
 export function createReviewPendingMemberTool(ctx: ToolContext) {
   return tool({
     description:
-      "CHỈ CHỦ TÀI KHOẢN dùng được. Duyệt hoặc từ chối một thành viên đang chờ vào nhóm. Gọi list_pending_group_members trước để lấy đúng UID.",
+      "CHỈ CHỦ TÀI KHOẢN dùng được. Duyệt hoặc từ chối một thành viên đang chờ vào nhóm. Chưa biết tên chính xác thì gọi list_pending_group_members trước.",
     inputSchema: z.object({
       groupId: z.string().optional().describe(GROUP_ID_MO_TA),
-      userId: z.string().min(1).describe("UID thành viên đang chờ duyệt"),
+      member: z.string().optional().describe(MEMBER_MO_TA),
+      userId: z.string().optional().describe(USER_ID_MO_TA),
       approve: z.boolean().describe("true = duyệt cho vào nhóm, false = từ chối"),
       confirm: CONFIRM_SCHEMA,
     }),
-    execute: async ({ groupId, userId, approve }) => {
+    execute: async ({ groupId, member, userId, approve }) => {
       const chan = chanKhongPhaiChu(ctx);
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
+      // [2026-11-13 08:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — tìm người theo TÊN, không đòi UID
+      const tim = await timNguoiChoDuyet(ctx, gid, member, userId);
+      if (!tim.ok) return tim.loi;
+      const uid = tim.nguoi.uid;
+      const ten = tim.nguoi.name;
       try {
-        const ketQua = await zaloOf(ctx).reviewPendingMemberRequest({ members: userId, isApprove: approve }, gid);
-        const trangThai = ketQua[userId];
+        const ketQua = await zaloOf(ctx).reviewPendingMemberRequest({ members: uid, isApprove: approve }, gid);
+        const trangThai = ketQua[uid];
         if (trangThai !== 0) {
           return ketQuaLoi(`Zalo từ chối yêu cầu (mã trạng thái ${String(trangThai)}) - người này có thể đã rời khỏi danh sách chờ hoặc đã ở trong nhóm.`);
         }
-        return approve ? `Đã duyệt ${userId} vào nhóm ${gid}.` : `Đã từ chối ${userId} vào nhóm ${gid}.`;
+        return approve ? `Đã duyệt ${ten} vào nhóm.` : `Đã từ chối ${ten}.`;
       } catch (err) {
         return ketQuaLoi(`Duyệt thành viên thất bại: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -175,18 +199,24 @@ export function createSetGroupMemberBlockedTool(ctx: ToolContext) {
     description: "CHỈ CHỦ TÀI KHOẢN dùng được. Chặn hoặc bỏ chặn một người khỏi việc tham gia lại nhóm này.",
     inputSchema: z.object({
       groupId: z.string().optional().describe(GROUP_ID_MO_TA),
-      userId: z.string().min(1).describe("UID người cần chặn/bỏ chặn"),
+      member: z.string().optional().describe(MEMBER_MO_TA),
+      userId: z.string().optional().describe(USER_ID_MO_TA),
       blocked: z.boolean().describe("true = chặn (không cho vào lại nhóm), false = bỏ chặn"),
       confirm: CONFIRM_SCHEMA,
     }),
-    execute: async ({ groupId, userId, blocked }) => {
+    execute: async ({ groupId, member, userId, blocked }) => {
       const chan = chanKhongPhaiChu(ctx);
       if (chan) return chan;
       const gid = groupIdCua(groupId, ctx);
+      // [2026-11-13 08:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 — tìm người theo TÊN, không đòi UID
+      const tim = await timThanhVien(ctx, gid, member, userId);
+      if (!tim.ok) return tim.loi;
+      const uid = tim.nguoi.uid;
+      const ten = tim.nguoi.name;
       try {
-        if (blocked) await zaloOf(ctx).addGroupBlockedMember(userId, gid);
-        else await zaloOf(ctx).removeGroupBlockedMember(userId, gid);
-        return blocked ? `Đã chặn ${userId} khỏi nhóm ${gid}.` : `Đã bỏ chặn ${userId} ở nhóm ${gid}.`;
+        if (blocked) await zaloOf(ctx).addGroupBlockedMember(uid, gid);
+        else await zaloOf(ctx).removeGroupBlockedMember(uid, gid);
+        return blocked ? `Đã chặn ${ten} vào lại nhóm.` : `Đã bỏ chặn ${ten}.`;
       } catch (err) {
         return ketQuaLoi(`Thao tác chặn thất bại: ${err instanceof Error ? err.message : String(err)}`);
       }

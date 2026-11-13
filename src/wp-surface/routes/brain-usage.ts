@@ -7,6 +7,7 @@ import { listPresenceIntervals, currentPresence } from "../../brain-core/presenc
 import { listAlerts } from "../../brain-core/alerts/alert-store.js";
 import { startOfDayUtc } from "../../shared/zone-time.js";
 import { dayKey } from "../../brain-core/usage/day-key.js";
+import { answerLadderReport, ladderTurnOf, type LadderTurn } from "../../brain-core/trace/answer-ladder-report.js"; // [2026-10-18 03:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A4-1 (S121-M1)
 import { fail } from "../errors.js";
 import { accountOfTenant, notFoundAccount, type WpEnv } from "../middleware.js";
 
@@ -32,8 +33,8 @@ export const brainUsageRoutes = new Hono<WpEnv>()
   .get("/brain/usage", async (c) => {
     const acc = await accountOfTenant(c, c.req.query("account_id") ?? "");
     if (c.req.query("account_id") && !acc) return notFoundAccount(c);
-    const group = (c.req.query("group") ?? "turn") as "turn" | "thread" | "day";
-    if (!["turn", "thread", "day"].includes(group)) return fail(c, 400, "invalid_param", "group phải là turn|thread|day");
+    const group = (c.req.query("group") ?? "turn") as "turn" | "thread" | "day" | "ladder";
+    if (!["turn", "thread", "day", "ladder"].includes(group)) return fail(c, 400, "invalid_param", "group phải là turn|thread|day|ladder");
 
     const accounts = acc ? [acc] : await listAccountsOfTenant(c.get("tenant").keyId);
     const accountIds = accounts.map((a) => a.id);
@@ -42,6 +43,11 @@ export const brainUsageRoutes = new Hono<WpEnv>()
     const limit = Math.min(200, Math.max(1, Number(c.req.query("limit")) || 50));
     const cursor = c.req.query("cursor") ? Number(c.req.query("cursor")) : undefined;
 
+    // [2026-10-18 03:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A4-1 (S121-M1) — thang trả lời của các lượt có sổ tài liệu: tỉ lệ dừng ở T1, cơ cấu bậc, p50/p95 thời gian lượt. Chỉ số đếm + ms.
+    if (group === "ladder") {
+      const report = await ladderUsage(accountIds, c.req.query("from"), c.req.query("to"));
+      return c.json({ ok: true, contract: "zalo-hub-bridge/1.2", group, items: [], report, next_cursor: null });
+    }
     if (group === "turn") {
       const items = await usageByTurn(accountIds, limit, cursor);
       return c.json({ ok: true, contract: "zalo-hub-bridge/1.2", group, items, next_cursor: items.length === limit ? items[items.length - 1]!.turn_id : null });
@@ -226,6 +232,24 @@ async function usageByThread(accountIds: string[], from: string | undefined, to:
     });
   }
   return items;
+}
+
+/** [2026-10-18 03:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A4-1 (S121-M1) */
+async function ladderUsage(accountIds: string[], from: string | undefined, to: string | undefined) {
+  const ph = accountIds.map(() => "?").join(", ");
+  const params: (string | number)[] = [...accountIds, "%\"answer_ladder\"%"];
+  let where = `WHERE account_id IN (${ph}) AND meta LIKE ?`;
+  if (from) {
+    where += " AND created_at >= ?";
+    params.push(from);
+  }
+  if (to) {
+    where += " AND created_at <= ?";
+    params.push(to);
+  }
+  const rows = await getDb().all<{ meta: string | null }>(`SELECT meta FROM agent_turns ${where} ORDER BY id DESC LIMIT 5000`, params);
+  const turns = rows.map((r) => ladderTurnOf(r.meta)).filter((t): t is LadderTurn => t !== null);
+  return answerLadderReport(turns);
 }
 
 async function usageByDay(accountIds: string[], from: string | undefined, to: string | undefined, tz: string) {

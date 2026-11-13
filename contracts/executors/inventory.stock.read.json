@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "inventory.stock.read",
+  "connector": "site",
+  "label": "Tồn kho của website",
+  "group": "commerce",
+  "domain": "commerce",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "stock",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "inventory.check"
+  },
+  "cell_tools": [
+    "biz_stock",
+    "biz_query"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "sản phẩm nào sắp hết hàng",
+      "xem tồn kho hôm nay"
+    ],
+    "keywords": [
+      "tồn kho",
+      "sắp hết hàng",
+      "hết hàng",
+      "còn bao nhiêu hàng"
+    ]
+  }
+}

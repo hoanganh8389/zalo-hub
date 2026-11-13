@@ -73,6 +73,16 @@ export function getTuning<K extends TuningKey>(key: K): (typeof env)[K] {
  * biết account nhưng không chạy trong `runInTurnLogContext` (batcher, guard
  * giờ trực, bề mặt /wp/brain).
  */
+/**
+ * [2026-10-09 08:10 PM Johnny Chu - Chu Hoàng Anh] Giá trị cấp CELL (trang Cấu hình), BỎ QUA dòng đè theo account. Dùng cho tham số chỉ được
+ * cấu hình ở MỘT nơi: ca 0562 608 899, Bot Studio ở site đẩy max_tool_steps=3 xuống account ⇒ trang Cấu hình ghi 18 mà lượt chạy 3 bước.
+ */
+export function getCellTuning<K extends TuningKey>(key: K): (typeof env)[K] {
+  const fallback = env[key];
+  const raw = readRaw(key);
+  return raw === undefined ? fallback : epKieu(key, raw, fallback);
+}
+
 export function getTuningForAccount<K extends TuningKey>(accountId: string, key: K): (typeof env)[K] {
   const fallback = env[key];
   const raw = readRaw(key);
@@ -127,6 +137,22 @@ export function listTuning(): {
  */
 const LUAT_CHEO: { keys: TuningKey[]; check: (so: (k: TuningKey) => number) => string | null }[] = [
   {
+    // [2026-10-24 09:12 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.130 W6-2 — a job must count as stalled before it can be closed as stalled
+    keys: ["QUEST_LIVE_MIN", "QUEST_STALE_CLOSE_MIN"],
+    check: (so) =>
+      so("QUEST_LIVE_MIN") > so("QUEST_STALE_CLOSE_MIN")
+        ? `"Việc không động bao lâu thì coi là treo" (${so("QUEST_LIVE_MIN")} phút) phải ≤ "Đóng việc treo sau" (${so("QUEST_STALE_CLOSE_MIN")} phút) — nếu không, việc không động giữa hai mốc vẫn được coi là đang làm và không bao giờ bị đóng.`
+        : null,
+  },
+  {
+    // [2026-10-24 02:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-B8 (TC-9/TC-12) — the preserved newest messages of a Turn Context live inside its window
+    keys: ["TURN_CONTEXT_PRESERVE_LATEST", "TURN_CONTEXT_MAX_RECENT"],
+    check: (so) =>
+      so("TURN_CONTEXT_PRESERVE_LATEST") > so("TURN_CONTEXT_MAX_RECENT")
+        ? "Số tin luôn giữ của Turn Context phải nhỏ hơn hoặc bằng số tin trong Turn Context."
+        : null,
+  },
+  {
     keys: ["LLM_TURN_TIMEOUT_MS", "IMAGE_GEN_TIMEOUT_MS"],
     check: (so) =>
       so("LLM_TURN_TIMEOUT_MS") <= so("IMAGE_GEN_TIMEOUT_MS")
@@ -145,6 +171,14 @@ const LUAT_CHEO: { keys: TuningKey[]; check: (so: (k: TuningKey) => number) => s
     check: (so) =>
       so("SEND_DELAY_MIN_MS") > so("SEND_DELAY_MAX_MS")
         ? "Giãn nhịp gửi tối thiểu không được lớn hơn tối đa."
+        : null,
+  },
+  {
+    // [2026-10-28 02:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 D146-05
+    keys: ["BROADCAST_GAP_MIN_MS", "BROADCAST_GAP_MAX_MS"],
+    check: (so) =>
+      so("BROADCAST_GAP_MIN_MS") > so("BROADCAST_GAP_MAX_MS")
+        ? "Giãn cách gửi thông báo hàng loạt: tối thiểu không được lớn hơn tối đa."
         : null,
   },
   {

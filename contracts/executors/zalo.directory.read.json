@@ -1,0 +1,35 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.directory.read",
+  "connector": "zalo_personal",
+  "label": "Tìm người / nhóm trong danh bạ và hội thoại của số (chat riêng với chủ)",
+  "group": "contacts",
+  "domain": "contacts",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "find_recipient"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.120: trả ref ngắn hạn, không trả UID cho model; đánh dấu người chưa từng nhắn",
+  "intents": {
+    "examples": [
+      "tìm chị Lan trong danh bạ zalo",
+      "tìm nhóm khách sỉ"
+    ],
+    "keywords": [
+      "tìm người nhận",
+      "danh bạ",
+      "tìm nhóm zalo",
+      "số của anh"
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "summary": "2 đoạn từ 1 nguồn, 1 quan hệ, 2 thực thể; đồ thị đủ để trả lời.",
+  "data": {
+    "mode": "graph",
+    "source_map": [
+      { "token": "[nb:3/p94]", "notebook_id": 3, "passage_id": 94, "source_id": 183, "source_title": "Functions API", "heading_path": ["API", "GetProductBySku"], "content": "GetProductBySku nhận tham số sku (bắt buộc) và trả về thông tin sản phẩm.", "score": 0.81, "score_source": "graph_relation", "entity_ids": [12, 40] },
+      { "token": "[nb:3/p95]", "notebook_id": 3, "passage_id": 95, "source_id": 183, "source_title": "Functions API", "heading_path": ["API"], "content": "SKU là mã định danh khác với product_id.", "score": 0.7, "score_source": "vector", "entity_ids": [40] }
+    ],
+    "triples": [ { "relation_id": 77, "head": "GetProductBySku", "predicate": "nhận tham số", "tail": "sku", "head_id": 12, "tail_id": 40, "text": "GetProductBySku nhận tham số sku" } ],
+    "entities": [ { "id": 12, "name": "GetProductBySku", "type": "Concept", "weight": 4 }, { "id": 40, "name": "sku", "type": "Concept", "weight": 3 } ],
+    "question_seeds": ["Tham số bắt buộc của GetProductBySku là gì?", "GetProductBySku nhận tham số sku như thế nào?"],
+    "stats": { "seed_entities": 4, "seed_relations": 20, "expanded": 38, "reranked": 2, "took_ms": 420, "bin": "ok" }
+  },
+  "receipt": { "tool": "brain.graph_ask", "contract": "notebook-graph-ask@1", "notebook_id": 3, "took_ms": 420 }
+}

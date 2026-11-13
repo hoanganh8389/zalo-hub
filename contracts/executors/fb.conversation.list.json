@@ -1,0 +1,38 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.conversation.list",
+  "connector": "fb_composio",
+  "label": "Hội thoại Messenger của Fanpage",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_GET_PAGE_CONVERSATIONS",
+    "op": "facebook.conversations"
+  },
+  "status": "verified",
+  "evidence": "PHASE-0.114 T114-3 (poller đọc thật, last_in_at cập nhật)",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "xem inbox fanpage hôm nay",
+      "có ai nhắn messenger fanpage không"
+    ],
+    "keywords": [
+      "tin nhắn fanpage",
+      "inbox fanpage",
+      "hộp thư messenger",
+      "messenger fanpage"
+    ]
+  }
+}

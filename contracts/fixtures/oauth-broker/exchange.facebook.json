@@ -1,0 +1,12 @@
+{
+  "contract": "oauth-broker@1",
+  "provider": "facebook",
+  "account": { "id": "9", "name": "Nguyễn Hương" },
+  "granted": ["pages_show_list", "pages_manage_metadata", "pages_messaging", "pages_manage_posts"],
+  "declined": [],
+  "missing": [],
+  "pages": [
+    { "id": "111", "name": "Hương Nguyễn Spa", "category": "Spa", "followers": 12400, "tasks": ["MANAGE", "MESSAGING"], "role_ok": true, "access_token": "PAGE_TOKEN_REDACTED" },
+    { "id": "222", "name": "CLB Yoga Q3", "category": "Club", "followers": 800, "tasks": ["CREATE_CONTENT"], "role_ok": false, "access_token": "PAGE_TOKEN_REDACTED" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "contract": "phase-0.112/s112",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "activity-day.v1.json": "37c22d587a1c680829cf369cf1f0d34a8b5f238b6c5b1e6b32fa634a30b75242",
+    "job-points.v1.json": "111f2df5243f87ced393f6ed3e9eec9d7c8e69793d627175114e9deba09e10eb"
+  }
+}

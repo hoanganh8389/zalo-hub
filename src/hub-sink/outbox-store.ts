@@ -1,5 +1,5 @@
 import { env } from "../config/env.js";
-import { getDb, nowIso } from "../db/index.js";
+import { getDb, nowIso, type DbExecutor } from "../db/index.js";
 import { intParam } from "../db/sql.js";
 import type { HubEvent } from "./events.js";
 
@@ -89,9 +89,10 @@ function toRow(r: Row): OutboxRow {
   };
 }
 
-export async function enqueueOutbox(tenantId: number, accountId: string, payload: HubEvent): Promise<number> {
+// [2026-10-13 01:16 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B6/B14 — `x` = executor của giao dịch người gọi: hàng sổ cái token và sự kiện Hub ghi cùng một giao dịch
+export async function enqueueOutbox(tenantId: number, accountId: string, payload: HubEvent, x: DbExecutor = getDb()): Promise<number> {
   const now = nowIso();
-  const r = await getDb().run(
+  const r = await x.run(
     "INSERT INTO outbox (tenant_id, account_id, event, payload, status, attempts, next_attempt_at, created_at) VALUES (?, ?, ?, ?, 'pending', 0, ?, ?)",
     [tenantId, accountId, payload.event, JSON.stringify(payload), now, now],
   );
@@ -118,11 +119,28 @@ export async function enqueueOutboxOnce(tenantId: number, accountId: string, pay
   return enqueueOutbox(tenantId, accountId, payload);
 }
 
-/** Event đến hạn gửi, cũ nhất trước */
-export async function listDueOutbox(nowUtc: string, limit = 50): Promise<OutboxRow[]> {
+/**
+ * [2026-10-11 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P8 — owner/staff captures of one number queued since `sinceIso`
+ * (any status but dead), newest first: a "hôm nay ghi gì" question shows what was just sent before the site has filed it.
+ */
+export async function listOwnerCapturesSince(tenantId: number, accountId: string, sinceIso: string, limit = 50): Promise<OutboxRow[]> {
   const rows = await getDb().all<Row>(
-    "SELECT * FROM outbox WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY id ASC LIMIT ?",
-    [nowUtc, intParam(limit, 50)],
+    "SELECT * FROM outbox WHERE tenant_id = ? AND account_id = ? AND event = 'owner_capture' AND status <> 'dead' AND created_at >= ? ORDER BY id DESC LIMIT ?",
+    [tenantId, accountId, sinceIso, intParam(limit, 50)],
+  );
+  return rows.map(toRow);
+}
+
+/**
+ * Event đến hạn gửi, cũ nhất trước.
+ * [2026-10-13 11:25 PM Johnny Chu - Chu Hoàng Anh] `events` (tuỳ chọn): chỉ lấy các loại event này - để event người dùng đang chờ
+ * (owner_capture) không phải xếp sau hàng nghìn dòng usage khi hàng đợi dài.
+ */
+export async function listDueOutbox(nowUtc: string, limit = 50, events?: readonly string[]): Promise<OutboxRow[]> {
+  const only = events && events.length > 0 ? ` AND event IN (${events.map(() => "?").join(",")})` : "";
+  const rows = await getDb().all<Row>(
+    `SELECT * FROM outbox WHERE status = 'pending' AND next_attempt_at <= ?${only} ORDER BY id ASC LIMIT ?`,
+    [nowUtc, ...(events ?? []), intParam(limit, 50)],
   );
   return rows.map(toRow);
 }

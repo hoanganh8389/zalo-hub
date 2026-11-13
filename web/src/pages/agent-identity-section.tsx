@@ -80,7 +80,7 @@ export function AgentIdentitySection({
                 placeholder="cham-soc-khach-hang"
               />
               {(loiId || kiemDinhDangId(id)) && (
-                <p className="mt-1.5 text-[12px] text-red-600 dark:text-red-400">
+                <p className="mt-1.5 text-[12px] text-red-600">
                   {loiId || kiemDinhDangId(id)}
                 </p>
               )}
@@ -91,7 +91,7 @@ export function AgentIdentitySection({
                 {id}
               </code>
               {isDefault && (
-                <span className="rounded-full bg-zalo-50 px-2 py-0.5 text-[11px] font-medium text-zalo-600">
+                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-600">
                   agent mặc định
                 </span>
               )}

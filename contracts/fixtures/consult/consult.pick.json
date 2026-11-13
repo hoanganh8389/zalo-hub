@@ -1,0 +1,116 @@
+{
+  "contract": "consult-result@1.0.0",
+  "name": "consult.pick",
+  "status": "frozen — PHASE-0.95 S95-G2 cell bizcityPickConsult",
+  "notes": [
+    "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G2 — drop excluded_by; keep score ≥ min_score; sort score desc then ref asc; if ≥ 2 left and top − second ≥ 15 ⇒ only top; else ≤ 3."
+  ],
+  "cases": [
+    {
+      "name": "loại chống chỉ định, cách biệt < 15 ⇒ tối đa 3",
+      "min_score": 60,
+      "items": [
+        {
+          "ref": "product:412",
+          "score": 0,
+          "excluded_by": [
+            "dị ứng đạm sữa bò"
+          ]
+        },
+        {
+          "ref": "product:233",
+          "score": 88
+        },
+        {
+          "ref": "product:801",
+          "score": 82
+        },
+        {
+          "ref": "product:587",
+          "score": 68
+        },
+        {
+          "ref": "product:905",
+          "score": 27
+        }
+      ],
+      "expect": {
+        "picks": [
+          "product:233",
+          "product:801",
+          "product:587"
+        ],
+        "below_threshold": false,
+        "excluded": [
+          "product:412"
+        ]
+      }
+    },
+    {
+      "name": "cách biệt ≥ 15 ⇒ một món",
+      "min_score": 60,
+      "items": [
+        {
+          "ref": "product:412",
+          "score": 97
+        },
+        {
+          "ref": "product:801",
+          "score": 75
+        }
+      ],
+      "expect": {
+        "picks": [
+          "product:412"
+        ],
+        "below_threshold": false,
+        "excluded": []
+      }
+    },
+    {
+      "name": "dưới ngưỡng ⇒ không gợi ý",
+      "min_score": 60,
+      "items": [
+        {
+          "ref": "product:905",
+          "score": 44
+        },
+        {
+          "ref": "product:906",
+          "score": 41
+        }
+      ],
+      "expect": {
+        "picks": [],
+        "below_threshold": true,
+        "excluded": []
+      }
+    },
+    {
+      "name": "ngưỡng 75 do chủ chỉnh",
+      "min_score": 75,
+      "items": [
+        {
+          "ref": "product:233",
+          "score": 88
+        },
+        {
+          "ref": "product:801",
+          "score": 75
+        },
+        {
+          "ref": "product:587",
+          "score": 68
+        }
+      ],
+      "expect": {
+        "picks": [
+          "product:233",
+          "product:801"
+        ],
+        "below_threshold": false,
+        "excluded": []
+      }
+    }
+  ]
+}

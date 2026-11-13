@@ -1,0 +1,24 @@
+{
+  "contract": "doc-types@1.0.0",
+  "notes": "PHASE-0.140 S140-B9 / S140-B27 (doc 20 §1, D140-4, D140-18) — [2026-10-25 09:27 PM Johnny Chu - Chu Hoàng Anh] the ONE list of document types. The model picks a key from this list (never free text; outside the list ⇒ other); no regex on file names (R-JN-30). The site keeps the same keys (BizCity_Journal_Entry_Meta::DOC_TYPES, a test compares). targets = where an offer may record it (book-intent@1): cashbook · debts · customer. sensitive ⇒ numbers masked in meta / markdown / group replies, never public (D140-13). fields = the L3 field names the extractor asks for (doc 20 §3).",
+  "types": [
+    { "key": "invoice", "label": "Hoá đơn", "targets": ["cashbook", "debts"], "folder": "70", "sensitive": false, "fields": ["number", "series", "date", "seller_name", "seller_tax_id", "buyer_name", "buyer_tax_id", "lines", "subtotal", "vat_rate", "vat", "total", "payment_method", "paid"] },
+    { "key": "receipt_in", "label": "Phiếu thu", "targets": ["cashbook"], "folder": "70", "sensitive": false, "fields": ["number", "date", "payer", "reason", "amount", "amount_words"] },
+    { "key": "receipt_out", "label": "Phiếu chi / uỷ nhiệm chi", "targets": ["cashbook"], "folder": "70", "sensitive": false, "fields": ["number", "date", "payee", "reason", "amount", "amount_words"] },
+    { "key": "bill", "label": "Biên lai / bill bán lẻ", "targets": ["cashbook"], "folder": "70", "sensitive": false, "fields": ["shop", "date", "lines", "total"] },
+    { "key": "bank_statement", "label": "Sao kê / biến động số dư", "targets": ["cashbook"], "folder": "70", "sensitive": true, "fields": ["bank", "period", "transactions"] },
+    { "key": "quote", "label": "Báo giá", "targets": ["customer"], "folder": "60", "sensitive": false, "fields": ["number", "date", "valid_until", "from_name", "to_name", "lines", "total"] },
+    { "key": "order", "label": "Đơn hàng / phiếu giao hàng", "targets": ["debts", "customer"], "folder": "70", "sensitive": false, "fields": ["number", "date", "customer_name", "lines", "total", "paid", "remaining"] },
+    { "key": "contract", "label": "Hợp đồng / phụ lục", "targets": ["debts", "customer"], "folder": "55", "sensitive": false, "fields": ["number", "kind", "party_a", "party_b", "signed_on", "effective_until", "value", "payment_schedule", "penalty", "delivery_due"] },
+    { "key": "minutes", "label": "Biên bản", "targets": [], "folder": "", "sensitive": false, "fields": [] },
+    { "key": "drawing", "label": "Bản vẽ kỹ thuật", "targets": [], "folder": "60", "sensitive": false, "fields": ["drawing_title", "drawing_number", "project", "scale", "sheet_size", "drawn_by", "checked_by", "approved_by", "date", "revision", "materials"] },
+    { "key": "tech_dossier", "label": "Hồ sơ kỹ thuật", "targets": [], "folder": "60", "sensitive": false, "fields": [] },
+    { "key": "handwritten_note", "label": "Ghi chú chép tay", "targets": ["cashbook"], "folder": "", "sensitive": false, "fields": ["money_lines", "todos", "names"] },
+    { "key": "id_card", "label": "Giấy tờ tuỳ thân / giấy phép", "targets": [], "folder": "80", "sensitive": true, "fields": ["doc_kind", "full_name", "birth_date", "id_last4", "expires_on"] },
+    { "key": "admin_letter", "label": "Công văn / giấy tờ hành chính", "targets": [], "folder": "55", "sensitive": false, "fields": [] },
+    { "key": "business_card", "label": "Danh thiếp", "targets": ["customer"], "folder": "50", "sensitive": false, "fields": ["full_name", "job_title", "company", "phone", "email", "address", "website"] },
+    { "key": "customer_form", "label": "Phiếu thông tin khách", "targets": ["customer"], "folder": "50", "sensitive": false, "fields": ["full_name", "company", "phone", "email", "address", "need"] },
+    { "key": "photo", "label": "Ảnh thường", "targets": [], "folder": "", "sensitive": false, "fields": [] },
+    { "key": "other", "label": "Khác", "targets": [], "folder": "", "sensitive": false, "fields": [] }
+  ]
+}

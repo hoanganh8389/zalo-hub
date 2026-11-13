@@ -1,4 +1,5 @@
 import { reconcileIfUnconfigured } from "../wp-surface/config-reconciler.js";
+import { noteGroupMessage } from "../agent/group-secretary/group-brief-job.js"; // [2026-10-19 10:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W3
 import type { API } from "zca-js";
 import type { AccountConfig } from "../config/account-store.js";
 import { getAccount } from "../config/account-store.js";
@@ -14,6 +15,7 @@ import {
 } from "../conversation/media-store.js";
 import {
   getThreadAgentId,
+  getThreadDisplayName,
   hasDisplayName,
   isBotEnabled,
   recordThreadActivity,
@@ -38,6 +40,9 @@ import { startTurnContext } from "../brain-core/context/prefetch.js";
 import { tenantOfTurn } from "../brain-core/tenant-of-turn.js";
 import { markReceived, receivedAtOf } from "../brain-core/trace/spans.js";
 import { recordGatedTurn } from "../brain-core/trace/gate-trace.js";
+import { bizcityOwnerClaimIntake } from "../agent/owner-claim-intake.js";
+import { onInboundForOutreach } from "../outreach/first-contact.js"; // [2026-10-17 11:12 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 S120-B12
+import { groupKey, noteGroupMembers } from "./group-member-directory.js"; // [2026-11-12 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-6
 
 /** PHASE-0.81 A5.4 (S81-S4): lượt đầu của tenant chưa cấu hình chờ kéo cấu hình tối đa chừng này rồi mới xử lý */
 export const FIRST_PULL_WAIT_MS = 2_000;
@@ -72,6 +77,14 @@ export async function routeIncomingMessage(
   // ở ngay dòng dưới, không cảnh báo ở đây thì không còn chỗ nào biết
   reportPayloadAnomalies(config.id, msg);
 
+  // [2026-11-12 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-6 — danh bạ tên → uid của nhóm: người gửi + người được @, chạy cho MỌI tin nhóm (kể cả tin chỉ ghi passive) trước mọi nhánh return
+  if (msg.isGroup && !msg.isSelf && msg.threadId) {
+    noteGroupMembers(groupKey(config.id, msg.threadId), [
+      ...(msg.senderId && msg.senderName ? [{ uid: msg.senderId, name: msg.senderName }] : []),
+      ...(msg.mentions ?? []),
+    ]);
+  }
+
   // Tiếng vọng của chính tin bot vừa gửi - nguồn DUY NHẤT có cliMsgId thật để
   // khớp với msgId từ response sendMessage (xem self-echo-registry.ts). Chạy
   // VÔ ĐIỀU KIỆN, trước cả nhánh isSelf bị bỏ qua bên dưới - lỡ mất echo này
@@ -93,14 +106,22 @@ export async function routeIncomingMessage(
         .then(async () => {
           const sau = takeOutboundOrigin(acc.id, msg.msgId);
           if (sau !== "bot") {
-            await emitHubEvent(acc.id, buildInboundForward(acc, msg, sau === "crm" ? "crm" : "native_zalo", "self"));
+            await emitHubEvent(acc.id, buildInboundForward(acc, msg, sau === "crm" ? "crm" : "native_zalo", "self", await groupNameForForward(acc.id, api, msg)));
           }
         })
         .catch((err) => log.warn({ err: String(err) }, "Không xử lý được tiếng vọng đến sớm"));
     } else if (nguon !== "bot") {
-      await emitHubEvent(config.id, buildInboundForward(config, msg, nguon === "crm" ? "crm" : "native_zalo", "self"));
+      await emitHubEvent(config.id, buildInboundForward(config, msg, nguon === "crm" ? "crm" : "native_zalo", "self", await groupNameForForward(config.id, api, msg)));
     }
   }
+
+  // [2026-10-07 01:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-SC-23 — mã BIZ ###### của owner-uid-claim@1: tiêu thụ TRƯỚC mọi ghi chép
+  // (contact/thread, CRM forward, history, lượt AI); lỗi DB ⇒ tin đi tiếp như thường
+  const daNhanClaim = await bizcityOwnerClaimIntake(config, api, msg).catch((err) => {
+    log.warn({ accountId: config.id, err: err instanceof Error ? err.name : "error" }, "owner_claim.intake_failed");
+    return false;
+  });
+  if (daNhanClaim) return;
 
   if (!msg.isSelf && msg.threadId) {
     // "Đã nhận" cho MỌI tin về tới listener, kể cả tin sắp bị lọc - client Zalo
@@ -117,6 +138,8 @@ export async function routeIncomingMessage(
     if (msg.isGroup && !(await hasDisplayName(config.id, msg.threadId))) {
       void resolveGroupName(config.id, api, msg.threadId);
     }
+    // PHASE-0.120 D120-16: người/nhóm chưa từng nhắn mà chủ đã nhờ gửi vừa nhắn tới ⇒ hỏi lại chủ (chạy nền, không chặn tin)
+    void onInboundForOutreach({ accountId: config.id, ownerUserId: config.ownerUserId ?? "", api, threadId: msg.threadId, senderId: msg.senderId });
   }
 
   // Phát hiện dồn dập/spam trong nhóm (bot rác trả lời vô hạn...) - chạy NỀN,
@@ -154,8 +177,10 @@ export async function routeIncomingMessage(
   // Forward MỌI tin đến (kể cả bị lọc) cho Hub → WP (01 §3.1 bước 2) - ghi
   // outbox trước, worker gửi sau, không chặn đường tin.
   if (!msg.isSelf && msg.threadId && isHubAccount(config.id)) {
-    await emitHubEvent(config.id, buildInboundForward(config, msg, "customer", decision.respond ? "" : decision.reason));
+    await emitHubEvent(config.id, buildInboundForward(config, msg, "customer", decision.respond ? "" : decision.reason, await groupNameForForward(config.id, api, msg)));
   }
+  // [2026-10-19 10:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W3 — sổ ghi chép nhóm: đếm tin của nhóm ĐANG THEO DÕI (mọi tin, kể cả không @); đủ N / im 2 giờ ⇒ job ghi brief (không chặn tin)
+  if (msg.isGroup && !msg.isSelf && msg.threadId) noteGroupMessage(config, msg.threadId);
 
   if (!decision.respond) {
     if (decision.record) {
@@ -274,13 +299,33 @@ async function ghiVaoHistory(config: AccountConfig, api: API, msg: ParsedMessage
 }
 
 /** Lấy tên group 1 lần khi gặp lần đầu, cache vào bảng threads */
-async function resolveGroupName(accountId: string, api: API, threadId: string): Promise<void> {
+/**
+ * [2026-10-20 08:43 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 — tên nhóm kèm tin forward về site: đã có ở thread ⇒ dùng; chưa có ⇒ hỏi zca tối đa 2 s (quá hạn ⇒ bỏ trường,
+ * việc đọc vẫn chạy nền và tin SAU sẽ mang tên). Không bao giờ ném — tin vẫn phải đi.
+ */
+export async function groupNameForForward(accountId: string, api: API, msg: { isGroup: boolean; threadId: string }, waitMs = 2000): Promise<string> {
+  if (!msg.isGroup || !msg.threadId) return "";
+  try {
+    const have = await getThreadDisplayName(accountId, msg.threadId);
+    if (have) return have;
+    const late = new Promise<string>((r) => setTimeout(() => r(""), waitMs));
+    return await Promise.race([resolveGroupName(accountId, api, msg.threadId), late]);
+  } catch {
+    return "";
+  }
+}
+
+async function resolveGroupName(accountId: string, api: API, threadId: string): Promise<string> {
   try {
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
     const info: any = await api.getGroupInfo(threadId);
     const name = info?.gridInfoMap?.[threadId]?.name ?? info?.name;
-    if (name) await setThreadDisplayName(accountId, threadId, String(name));
+    if (name) {
+      await setThreadDisplayName(accountId, threadId, String(name));
+      return String(name);
+    }
   } catch (err) {
     log.debug({ accountId, threadId, err }, "Không lấy được tên nhóm - để trống");
   }
+  return "";
 }

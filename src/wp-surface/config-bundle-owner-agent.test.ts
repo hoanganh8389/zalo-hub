@@ -125,6 +125,17 @@ describe("PUT /wp/config · owner_agent (BC-2)", () => {
     assert.equal(body.accounts[0]!.owner_agent.enabled, true);
     assert.deepEqual(body.accounts[0]!.owner_agent.modes, ["notebook", "astro_self"]);
     assert.equal(body.accounts[0]!.owner_agent.owner_uid_set, true);
+    // PHASE-0.88 L3-3: `mcp` = one capability manifest per number (array; route is per key); never a site call
+    const mcp = (JSON.parse(text) as { mcp: { contract: string; account_id: string; site: { tools: unknown; reachable: unknown }; principals: { role: string; principal_ref: string; tools: unknown; labels_vi: string[] }[] }[] }).mcp;
+    assert.ok(Array.isArray(mcp) && mcp.length === 1);
+    assert.equal(mcp[0]!.contract, "bizcity-mcp-capabilities@1.0.0");
+    assert.equal(mcp[0]!.account_id, ACC);
+    assert.deepEqual([mcp[0]!.site.reachable, mcp[0]!.site.tools], [null, null], "chưa từng list ⇒ null, không ép gọi website");
+    assert.equal(mcp[0]!.principals[0]!.role, "owner");
+    assert.match(mcp[0]!.principals[0]!.principal_ref, /^[0-9a-f]{8}$/);
+    assert.equal(mcp[0]!.principals[0]!.tools, null);
+    assert.deepEqual(mcp[0]!.principals[0]!.labels_vi, ["Sổ ghi chú", "Lá số"]);
+    assert.ok(!text.includes(String((fx.account.owner_agent.principal as { user_hash: string }).user_hash)), "không có user_hash đầy đủ");
     assert.ok(!text.includes("1234567890123456789"));
     assert.ok(!text.includes("5f1c3a0b9e2d4c7a8b6e"));
   });

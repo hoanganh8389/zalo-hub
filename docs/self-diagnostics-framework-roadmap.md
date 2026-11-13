@@ -2,7 +2,7 @@
 
 > **Status:** PROPOSED · documentation-first · implementation not authorized by this document alone  
 > **Owner:** Zalo Hub maintainers  
-> **Scope:** `core/channel-gateway/_library/zalo-hub/`  
+> **Scope:** `bizcity-twin-ai/zalo-hub/` (own git repo, top-level; the old `core/channel-gateway/_library/zalo-hub/` path no longer exists) <!-- [2026-10-11 04:27 PM Johnny Chu - Chu Hoàng Anh] stale path fixed -->  
 > **Design mockup:** [Self-Diagnostics Console mockup](mockups/self-diagnostics-console.html) — example-only data, desktop/mobile, loading/empty/error/no-permission states. Product-owner approval is a prerequisite before implementing any browser UI.
 
 ## 1. Purpose
@@ -33,6 +33,7 @@ The long-term framework may grow self-fix capability, but only for reversible, n
 - `contracts/fixtures/`, `src/contracts/`, `contracts:check`: existing fixture-backed contracts/checksum workflows.
 - `pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm build:web`: local/CI test and build gates.
 - VPS incident evidence: verified MySQL migration 008/009 behavior, Docker image artifact validation, overlay2 recovery, and `node --env-file=/config/.env` needed for one-off commands under the current VPS Compose setup.
+- `scripts/deploy-sync-manifest.ts` (`pnpm deploy:manifest:write`/`:check`, 2026-10-02): byte+sha256 manifest over the full `src/**`/`web/src/**`/`contracts/**`/`scripts/**` tree, replacing hand-picked `wc -c` spot checks before a VPS build; `docs/tools/platform-media-selfcheck.js` is the browser-side read-only check for the C85-8 `PlatformMediaView` contract on the dashboard's own cookie session.
 
 ### Gaps this proposal addresses
 

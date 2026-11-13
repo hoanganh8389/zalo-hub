@@ -1,0 +1,20 @@
+{
+  "contract": "channel-tools@1.0.0",
+  "name": "channel-tools",
+  "notes": "PHASE-0.109 S109-B14/B15 (doc 62 §2). `GET /wp/channel/tools?channel_ref=<page id>` (tenant by X-BizCity-Key-Id): the built-in tools that can REACH a customer turn of this page - after the cell's own filters (customer role, no Zalo session, the tenant plan, the Guru's off list) - each marked on / off / locked for THIS page. The site screen \"Trợ lý được làm gì\" shows exactly this list and never guesses one. Groups: care (on by default) · web · heavy (create_*, send_file: off AND locked on Messenger until the platform adapter can send a file - debt N109-6) · bg. A page can only turn tools OFF in addition; it can never turn on one the Guru or the plan turned off. `tools_configured: false` = nobody chose yet, the preset \"Chăm khách\" applies. Saving: `channel-config@1` connection `tools_off` (array of keys).",
+  "response": {
+    "ok": true,
+    "contract": "channel-tools@1.0.0",
+    "platform": "messenger",
+    "channel_ref": "109638961896174",
+    "tools_configured": false,
+    "tools": [
+      { "key": "create_image", "group": "heavy", "on": false, "locked": true, "lock_reason": "cần gửi tệp qua Messenger — phase sau" },
+      { "key": "get_datetime", "group": "care", "on": true, "locked": false },
+      { "key": "product_lookup", "group": "care", "on": true, "locked": false },
+      { "key": "web_search", "group": "web", "on": false, "locked": false }
+    ]
+  },
+  "groups": ["care", "web", "heavy", "bg"],
+  "preset": { "care": "on", "web": "off", "heavy": "off + locked (messenger)", "bg": "off" }
+}

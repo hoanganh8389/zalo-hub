@@ -184,6 +184,29 @@ export async function clearPlatformVideoSettings(): Promise<PlatformVideoSetting
   return getPlatformVideoSettings();
 }
 
+// [2026-10-13 07:10 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C11 — khoá PiAPI của cổng cell (cùng khoá `platform_piapi_api_key` mà ops/piapi-client.ts đọc); chỉ lưu khoá, không model
+// ===== PiAPI =====
+const PIAPI_API_KEY = "platform_piapi_api_key";
+
+export function getPlatformPiapiKey(): string {
+  return readSecret(PIAPI_API_KEY);
+}
+
+/** [2026-10-13 07:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C11 — dạng an toàn (che, không bao giờ trả khoá). TÁCH khỏi getPlatformMediaSettingsForApi để KHÔNG đổi hợp đồng fixture C85-8 */
+export function getPlatformPiapiViewForApi() {
+  const k = getPlatformPiapiKey();
+  return { apiKeyMasked: maskSecret(k), hasApiKey: Boolean(k), configured: Boolean(k) };
+}
+
+export async function updatePlatformPiapiKey(apiKey: string | undefined): Promise<void> {
+  const v = apiKey?.trim() ?? "";
+  if (v !== "") await apply(PIAPI_API_KEY, v, true); // trống = giữ khoá cũ
+}
+
+export async function clearPlatformPiapiKey(): Promise<void> {
+  await deleteSetting(PIAPI_API_KEY);
+}
+
 // ===== Apify =====
 const APIFY_TOKEN = "platform_apify_token";
 const APIFY_ACTOR_FACEBOOK = "platform_apify_actor_facebook";
@@ -236,4 +259,39 @@ export function getPlatformMediaSettingsForApi() {
     video: { model: video.model, apiKeyMasked: maskSecret(video.apiKey), hasApiKey: Boolean(video.apiKey), configured: isPlatformVideoConfigured(video) },
     apify: { tokenMasked: maskSecret(apify.token), hasToken: Boolean(apify.token), actorFacebook: apify.actorFacebook, actorTiktok: apify.actorTiktok, actorYoutube: apify.actorYoutube, actorShopee: apify.actorShopee, configured: isPlatformApifyConfigured(apify) },
   };
+}
+
+// [2026-10-13 09:16 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — khoá FreeAstrology (FAA2 = json.freeastrologyapi.com, FAA = api.freeastroapi.com; header x-api-key). Cell chưa có vùng astrology: chỉ LƯU khoá mã hoá, Hub vẫn chạy chiêm tinh.
+// ===== FreeAstrology =====
+const ASTRO_FAA2_KEY = "platform_astro_faa2_api_key";
+const ASTRO_FAA_KEY = "platform_astro_faa_api_key";
+
+export function getPlatformAstroKeys(): { faa2: string; faa: string } {
+  return { faa2: readSecret(ASTRO_FAA2_KEY), faa: readSecret(ASTRO_FAA_KEY) };
+}
+
+/** Dạng an toàn (che, không bao giờ trả khoá) - TÁCH khỏi getPlatformMediaSettingsForApi để không đổi fixture s85 */
+export function getPlatformAstroViewForApi() {
+  const k = getPlatformAstroKeys();
+  return {
+    faa2ApiKeyMasked: maskSecret(k.faa2),
+    hasFaa2ApiKey: Boolean(k.faa2),
+    faaApiKeyMasked: maskSecret(k.faa),
+    hasFaaApiKey: Boolean(k.faa),
+    hasApiKey: Boolean(k.faa2 || k.faa),
+    configured: Boolean(k.faa2 || k.faa),
+  };
+}
+
+/** Trống = giữ khoá cũ (apply() coi "" là xoá nên chỉ gọi khi có chữ) */
+export async function updatePlatformAstroKeys(update: { faa2ApiKey?: string; faaApiKey?: string }): Promise<void> {
+  const a = update.faa2ApiKey?.trim() ?? "";
+  const b = update.faaApiKey?.trim() ?? "";
+  if (a !== "") await apply(ASTRO_FAA2_KEY, a, true);
+  if (b !== "") await apply(ASTRO_FAA_KEY, b, true);
+}
+
+export async function clearPlatformAstroKeys(): Promise<void> {
+  await deleteSetting(ASTRO_FAA2_KEY);
+  await deleteSetting(ASTRO_FAA_KEY);
 }

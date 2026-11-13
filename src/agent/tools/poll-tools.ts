@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
+import { coreToolsetOn, mergedToolOff } from "./core-toolset.js"; // [2026-11-13 07:02 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 3
 
 /**
  * Tool bình chọn (poll) trong nhóm. KHÔNG qua `chanKhongPhaiChu` - tạo/khóa
@@ -20,7 +21,41 @@ import { ketQuaLoi } from "./tool-failure-result.js";
  * đoán bừa (`""`, `"current"`) rồi Zalo từ chối "Tham số không hợp lệ". Sửa:
  * `groupId` thành OPTIONAL, để trống thì tự dùng `ctx.message.threadId`.
  */
+// [2026-11-13 07:02 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 3 — CORE_TOOLSET=on: create_poll là MỘT tool bình chọn, `action` create (mặc định) | lock; lock_poll rời schema.
+// Giữ tên create_poll (không đặt tên mới `poll`) để mọi sổ đăng ký tool (quyền gói, đo, phạm vi, executor) không phải đổi.
+type ExecOpts = { toolCallId: string; messages: unknown[]; abortSignal?: AbortSignal };
+type Chay = { execute: (i: unknown, o: ExecOpts) => Promise<unknown> };
+type PollGop = { action?: "create" | "lock"; pollId?: number; groupId?: string; question?: string; options?: string[]; allowMultiChoices?: boolean; isAnonymous?: boolean; expiredTimeMinutes?: number };
+
 export function createCreatePollTool(ctx: ToolContext) {
+  if (!coreToolsetOn()) return createCreatePollToolOnly(ctx);
+  const tao = createCreatePollToolOnly(ctx) as unknown as Chay;
+  return tool({
+    description: "Bình chọn (poll) trong nhóm đang chat. action create (mặc định): tạo bình chọn mới. action lock: khoá bình chọn đang diễn ra bằng pollId lấy từ lúc tạo.",
+    inputSchema: z.object({
+      action: z.enum(["create", "lock"]).optional().describe("create (mặc định) hoặc lock"),
+      pollId: z.number().int().positive().optional().describe("Chỉ với lock: poll_id của bình chọn cần khoá"),
+      groupId: z.string().optional().describe("ID nhóm - ĐỂ TRỐNG thì tự áp dụng cho NHÓM ĐANG CHAT này"),
+      question: z.string().max(500).optional().describe("Với create: câu hỏi của bình chọn"),
+      options: z.array(z.string().min(1)).max(20).optional().describe("Với create: các phương án, tối thiểu 2"),
+      allowMultiChoices: z.boolean().optional().describe("Với create: cho chọn nhiều phương án (mặc định false)"),
+      isAnonymous: z.boolean().optional().describe("Với create: ẩn danh người bình chọn (mặc định false)"),
+      expiredTimeMinutes: z.number().int().positive().optional().describe("Với create: số phút tới khi tự đóng, bỏ trống = không hết hạn"),
+    }),
+    execute: async (input: PollGop, opts: ExecOpts) => {
+      if (input.action === "lock") {
+        if (mergedToolOff(ctx, "lock_poll")) return ketQuaLoi("Khoá bình chọn đang tắt ở trợ lý này.");
+        if (!input.pollId) return ketQuaLoi("Thiếu pollId của bình chọn cần khoá (lấy từ kết quả lúc tạo).");
+        return (createLockPollTool(ctx) as unknown as Chay).execute({ pollId: input.pollId }, opts);
+      }
+      if (!input.question?.trim() || (input.options?.length ?? 0) < 2) return ketQuaLoi("Tạo bình chọn cần question và ít nhất 2 options.");
+      const { action: _a, pollId: _p, ...tao_input } = input;
+      return tao.execute(tao_input, opts);
+    },
+  });
+}
+
+function createCreatePollToolOnly(ctx: ToolContext) {
   return tool({
     description: "Tạo một bình chọn (poll) trong nhóm đang chat.",
     inputSchema: z.object({

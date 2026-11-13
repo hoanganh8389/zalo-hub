@@ -1,0 +1,52 @@
+{
+  "contract": "executor-registry@1",
+  "id": "gmail.send",
+  "connector": "gmail",
+  "label": "Gửi thư Gmail",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R2",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "reconcile": {
+    "via": "gmail.list",
+    "match": [
+      "to",
+      "subject"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "GMAIL_SEND_EMAIL",
+    "op": "gmail.send"
+  },
+  "status": "verified",
+  "note": "Q-TOS-3: nháp trước, luôn duyệt, không theo lịch; đã chạy thật trên Gmail",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "evidence": "Chủ báo 2026-10-16: đã gửi thư thật từ Gmail của chủ qua trợ lý (chưa lưu ảnh chụp / mã nháp)",
+  "intents": {
+    "examples": [
+      "gửi email báo giá cho anh Nam",
+      "gửi thư xác nhận đơn cho khách"
+    ],
+    "keywords": [
+      "gửi email",
+      "gửi thư",
+      "gửi mail",
+      "gửi gmail"
+    ]
+  }
+}

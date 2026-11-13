@@ -3,6 +3,7 @@ import { z } from "zod";
 import { scheduleKnowledgeSync } from "../../brain-core/knowledge/sync.js";
 import { invalidateGuru } from "../guru-context-client.js";
 import { invalidateSiteTools } from "../../brain-core/mcp/site-tools.js";
+import { invalidateKnowledgeMcpCache } from "../../brain-core/knowledge/mcp-cache.js";
 import { fail } from "../errors.js";
 import { logWp, type WpEnv } from "../middleware.js";
 
@@ -26,6 +27,8 @@ export const guruInvalidateRoutes = new Hono<WpEnv>().post("/guru/invalidate", a
   const invalidated = invalidateGuru(keyId, parsed.data.refs);
   // PHASE-0.88 L1-1: thay đổi phía site ⇒ danh sách tool MCP của mọi số thuộc key này hỏi lại ở lượt sau
   invalidateSiteTools(keyId);
+  // PHASE-0.91 M-1: a Guru / notebook change ⇒ cached site knowledge answers of the key are stale
+  invalidateKnowledgeMcpCache(keyId);
   const keo = parsed.data.notebooks.length > 0 || ["notebook_changed", "binding_changed"].includes(parsed.data.reason);
   if (keo) scheduleKnowledgeSync(keyId, 200);
   logWp(c, "guru.invalidate", { refs: parsed.data.refs.length, notebooks: parsed.data.notebooks.length, reason: parsed.data.reason, invalidated });

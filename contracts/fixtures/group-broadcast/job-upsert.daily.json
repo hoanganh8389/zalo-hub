@@ -1,0 +1,123 @@
+{
+  "contract": "channel-inbound@1.2.0",
+  "name": "group-broadcast.job-upsert.daily",
+  "notes": [
+    "PHASE-0.146 S146-L4/B3 (doc 21 §2). Thư `job_upsert` kind `broadcast` của site (`BizCity_CRM_Announce_Cell::letter()`) => Hub => cell. Dữ liệu GIẢ thống nhất: key_id 12 · blog 3 · bản ghi site #7 rev 3 · số gửi `100001`. Người nhận tin báo đi CHỈ như `contact.platform_uid` (hash owner agent); mọi khoá trong `forbidden_in_request` là 400 ở bất kỳ độ sâu nào.",
+    "Hằng ngày 08:30 T2–T6. `idem` xác định theo rev (thử lại = cùng thư => cell trả duplicate)."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.2.0",
+    "kind": "job_upsert",
+    "trace_id": "bcj.3.7.3",
+    "idem": "bcj_3_7_3_upsert",
+    "thread_key": "bc:BC-2f81a0",
+    "tenant": {
+      "key_id": 12
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "job": {
+      "op": "upsert",
+      "site_event_id": 7,
+      "rev": 3,
+      "kind": "broadcast",
+      "number_ref": "100001",
+      "broadcast": {
+        "broadcast_ref": "BC-2f81a0",
+        "schedule": {
+          "mode": "daily",
+          "time": "08:30",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "tz": "Asia/Ho_Chi_Minh"
+        },
+        "pack": {
+          "contract": "group-broadcast@1",
+          "broadcast_ref": "BC-2f81a0",
+          "rev": 3,
+          "account_ref": "100001",
+          "title": "Bảng giá tuần",
+          "variants": [
+            "Chào {ten_nhom}, bảng giá tuần này đính kèm."
+          ],
+          "attachments": [
+            {
+              "url": "https://site.example/wp-content/uploads/2026/10/bang-gia.jpg",
+              "mime": "image/jpeg",
+              "size": 412331,
+              "name": "bang-gia.jpg",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "url": "https://site.example/wp-content/uploads/2026/10/chinh-sach.pdf",
+              "mime": "application/pdf",
+              "size": 88213,
+              "name": "chinh-sach.pdf"
+            }
+          ],
+          "recipients": [
+            {
+              "thread_id": "8812345",
+              "kind": "group",
+              "display": "Nhóm A",
+              "conv_ref": "11"
+            },
+            {
+              "thread_id": "5521000",
+              "kind": "user",
+              "display": "Chị Lan",
+              "conv_ref": "12"
+            }
+          ],
+          "quiet_hours": {
+            "from": "21:00",
+            "to": "07:00",
+            "tz": "Asia/Ho_Chi_Minh"
+          }
+        }
+      },
+      "name": "Bảng giá tuần"
+    }
+  },
+  "forbidden_in_request": [
+    "role",
+    "tenant_id",
+    "person_id",
+    "user_hash",
+    "wp_user_id",
+    "principal"
+  ],
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_upsert",
+      "status": "accepted",
+      "job_id": "<string>",
+      "next_run_at": "<iso|null>"
+    },
+    "refusal_stale_rev": {
+      "status": 409,
+      "code": "stale_rev"
+    },
+    "refusal_owner_agent_not_found": {
+      "status": 409,
+      "code": "owner_agent_not_found"
+    },
+    "refusal_rev_mismatch": {
+      "status": 400,
+      "code": "broadcast_rev_mismatch"
+    }
+  }
+}

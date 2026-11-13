@@ -1,0 +1,35 @@
+{
+  "contract": "owner-capture@1.2.0",
+  "name": "owner-capture.card",
+  "notes": "PHASE-0.100 S100-B8 (doc 92 §2, INTERFACES I-3), owner-only per D100-25. One new shape, additive only - 1.0/1.1 payloads unchanged: `kind:\"card\"` follow-up event, sent when `journal_note` tags a file AFTER the file item already queued (the normal case - the tool runs inside the agent turn, strictly after the pre-turn owner-capture write); the site matches it to the earlier `file` item by the SAME idempotency key root (here with a `:card` suffix) and updates its journal index row. The owner is the only capturer: no guest role and no thread_ref exist in 1.2.0.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/owner-capture",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "owner-capture@1.2.0",
+      "idempotency_key": "oc:7:100001:msg-9001:0:card",
+      "account_id": "100001",
+      "user_hash": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11",
+      "trace_id": "01JTAA0000000000000000CAP9",
+      "sent_at": "2026-10-12T02:46:00Z",
+      "kind": "card",
+      "items": [
+        {
+          "msg_id": "msg-9001",
+          "index": 0,
+          "card": {
+            "kind": "nutri.meal",
+            "title": "Bữa trưa — cơm gà",
+            "doc_date": "2026-10-11",
+            "subject": { "type": "self" },
+            "tags": ["bua-trua"],
+            "fields": { "total_kcal": 780 },
+            "confidence": 0.82
+          }
+        }
+      ]
+    }
+  },
+  "response": { "status": 200, "body": { "ok": true, "duplicate": false } }
+}

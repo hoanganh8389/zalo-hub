@@ -3,9 +3,10 @@ import { describe, it } from "node:test";
 import { ThreadType } from "zca-js";
 import type { AccountConfig } from "../config/account-store.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
+import { env } from "../config/env.js";
 import { shouldRespond } from "./allowlist-filter.js";
 
-// allowlist-filter không chạm src/config/env.ts nên import tĩnh được bình thường
+// allowlist-filter chỉ ĐỌC env (không ghi DB/đĩa) nên import tĩnh env.ts được
 
 function makeAccount(overrides: Partial<AccountConfig> = {}): AccountConfig {
   return {
@@ -134,10 +135,22 @@ describe("shouldRespond", () => {
     assert.equal(shouldRespond(makeAccount(), msg).respond, true);
   });
 
-  it("trả lời trong group không cần mention khi groupRequireMention=false", async () => {
+  it("cờ per-account groupRequireMention=false KHÔNG nới được: cell bắt buộc @mention (mặc định)", async () => {
     const account = makeAccount({ groupRequireMention: false });
     const msg = makeMessage({ isGroup: true, threadType: ThreadType.Group, mentionsMe: false });
-    assert.equal(shouldRespond(account, msg).respond, true);
+    assert.equal(shouldRespond(account, msg).respond, false);
+  });
+
+  it("chỉ người vận hành cell (GROUP_REQUIRE_MENTION=false) mới nới được", async () => {
+    const prev = env.GROUP_REQUIRE_MENTION;
+    env.GROUP_REQUIRE_MENTION = "false";
+    try {
+      const account = makeAccount({ groupRequireMention: false });
+      const msg = makeMessage({ isGroup: true, threadType: ThreadType.Group, mentionsMe: false });
+      assert.equal(shouldRespond(account, msg).respond, true);
+    } finally {
+      env.GROUP_REQUIRE_MENTION = prev;
+    }
   });
 
   it("chặn sender ngoài allowlist khi mode=list", async () => {

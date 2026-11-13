@@ -40,10 +40,23 @@ export type ParsedMessage = {
    * "đọc" được, cùng vai trò tiền xử lý với `voiceUrl`/`documentUrl`.
    */
   stickerRef?: { id: number; cateId: number; type: number };
+  // [2026-10-25 09:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B19 — tin VIDEO (msgType "chat.video.msg") giữ URL + thời lượng/dung lượng/ảnh bìa
+  // (trước đây chỉ giữ caption ⇒ video "mù", F7). `content.params` là JSON chuỗi kiểu zca-js sendVideo: `duration` tính bằng MILI giây, `fileSize` byte.
+  /** URL tệp video (http/https) nếu đây là tin video - tầng đọc video (`src/video/video-read.ts`) tải về rồi đọc */
+  videoUrl?: string;
+  /** ảnh bìa video (Zalo `content.thumb`) nếu có */
+  videoThumbUrl?: string;
+  /** thời lượng video (giây) nếu Zalo gửi kèm trong `content.params.duration` (ms) */
+  videoDurationSec?: number;
+  /** dung lượng video (byte) nếu Zalo gửi kèm (`params.fileSize`) */
+  videoBytes?: number;
   msgId: string;
   cliMsgId: string;
   isSelf: boolean;
   mentionsMe: boolean;
+  // [2026-11-12 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-5 — người được @ trong tin (trừ chính nick, trừ @all); chỉ cho danh bạ nhóm, KHÔNG vào prompt
+  /** người được @ trong tin: uid + tên cắt từ chữ theo `pos/len` của Zalo */
+  mentions?: { uid: string; name: string }[];
   /** data gốc của zca-js - dùng cho quote khi trả lời */
   rawData: Record<string, unknown>;
 };
@@ -76,6 +89,38 @@ export function extensionFromFileName(fileName: string): string {
   return match ? match[1]!.toLowerCase() : "";
 }
 
+// [2026-10-25 09:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B19 — đọc thông tin phụ của tin video (pure, không throw)
+/**
+ * `content.params` của tin video là JSON (chuỗi, đôi khi đã là object): `duration` (ms, theo zca-js sendVideo), `fileSize` / `file_size` (byte).
+ * Thiếu / rác ⇒ bỏ trường đó (undefined), không đoán.
+ */
+export function bizcityVideoMetaOf(content: Record<string, unknown>): { thumbUrl?: string; durationSec?: number; bytes?: number } {
+  let params: Record<string, unknown> = {};
+  const raw = content.params;
+  if (typeof raw === "string" && raw.trim().startsWith("{")) {
+    try {
+      const v = JSON.parse(raw) as unknown;
+      if (v && typeof v === "object" && !Array.isArray(v)) params = v as Record<string, unknown>;
+    } catch {
+      /* params rác ⇒ coi như không có */
+    }
+  } else if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    params = raw as Record<string, unknown>;
+  }
+  const num = (v: unknown): number | undefined => {
+    const n = typeof v === "string" && v.trim() !== "" ? Number(v) : typeof v === "number" ? v : NaN;
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  const ms = num(params.duration ?? params.videoDuration ?? params.video_duration);
+  const bytes = num(params.fileSize ?? params.file_size ?? params.size);
+  const thumb = String(content.thumb ?? "").trim();
+  return {
+    ...(thumb.startsWith("http") ? { thumbUrl: thumb } : {}),
+    ...(ms !== undefined ? { durationSec: Math.round(ms / 100) / 10 } : {}),
+    ...(bytes !== undefined ? { bytes: Math.round(bytes) } : {}),
+  };
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * @param imageQuality cỡ ảnh lấy từ payload Zalo - caller truyền
@@ -98,6 +143,7 @@ export function parseIncomingMessage(
   let documentUrl: string | undefined;
   let documentFileName: string | undefined;
   let stickerRef: { id: number; cateId: number; type: number } | undefined;
+  let video: ({ url: string } & ReturnType<typeof bizcityVideoMetaOf>) | undefined; // [2026-10-25 09:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B19
 
   if (msgType === "chat.sticker" && content && typeof content === "object") {
     // Content của tin sticker CHỈ có {id, catId|cateId, type} - không có field
@@ -139,18 +185,39 @@ export function parseIncomingMessage(
       if (href.startsWith("http")) {
         documentUrl = href;
         const title = String((content as Record<string, unknown>).title ?? "").trim();
-        const extFromProperty = String((data.propertyExt as { ext?: unknown } | undefined)?.ext ?? "")
+        // [2026-10-18 02:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 — ca thật 2026-10-18 14:06: `propertyExt.ext` có thể là rác ({"shouldParseLinkOrContact":0}) thay vì đuôi ⇒ tên thành
+        // "x.docx. {…}" và file Word bị coi là "định dạng chưa hỗ trợ". Chỉ nhận đuôi a-z0-9 ≤ 8 ký tự có ít nhất một chữ cái (7z, mp3 được; "0" thì không); không thì dùng đuôi có sẵn trong tên.
+        const rawExt = String((data.propertyExt as { ext?: unknown } | undefined)?.ext ?? "")
           .trim()
           .toLowerCase();
+        const extFromProperty = /^(?=.*[a-z])[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "";
         const ten = title || "tai-lieu";
         documentFileName =
           extFromProperty && extensionFromFileName(ten) !== extFromProperty ? `${ten}.${extFromProperty}` : ten;
+      }
+    }
+    // [2026-10-25 09:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B19 — tin video: href ⇒ videoUrl (KHÔNG vào images/documentUrl), params ⇒ thời lượng/dung lượng
+    if (msgType === "chat.video.msg") {
+      const c = content as Record<string, unknown>;
+      const href = String(c.href ?? "").trim();
+      if (href.startsWith("http")) {
+        video = { url: href, ...bizcityVideoMetaOf(c) };
       }
     }
   }
 
   const mentions = Array.isArray(data.mentions) ? data.mentions : [];
   const mentionsMe = mentions.some((m: any) => String(m?.uid) === selfId);
+  // [2026-11-12 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-5 — trước đây uid người được @ bị bỏ ⇒ model chỉ có chữ "@Tên" rồi hỏi người dùng userId
+  const nguoiDuocTag: { uid: string; name: string }[] = [];
+  for (const m of mentions as any[]) {
+    const uid = String(m?.uid ?? "");
+    const pos = Number(m?.pos);
+    const len = Number(m?.len);
+    if (!/^\d{5,}$/.test(uid) || uid === selfId || !Number.isInteger(pos) || !Number.isInteger(len) || pos < 0 || len <= 1) continue;
+    const name = text.slice(pos, pos + len).replace(/^@+/, "").trim();
+    if (name) nguoiDuocTag.push({ uid, name });
+  }
 
   return {
     accountId,
@@ -165,10 +232,12 @@ export function parseIncomingMessage(
     documentUrl,
     documentFileName,
     stickerRef,
+    ...(video ? { videoUrl: video.url, videoThumbUrl: video.thumbUrl, videoDurationSec: video.durationSec, videoBytes: video.bytes } : {}), // [2026-10-25 09:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B19
     msgId: String(data.msgId ?? ""),
     cliMsgId: String(data.cliMsgId ?? ""),
     isSelf: Boolean(message?.isSelf),
     mentionsMe,
+    ...(nguoiDuocTag.length > 0 ? { mentions: nguoiDuocTag } : {}), // [2026-11-12 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-5
     rawData: data,
   };
 }

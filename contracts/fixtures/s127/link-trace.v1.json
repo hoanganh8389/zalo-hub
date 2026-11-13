@@ -1,0 +1,112 @@
+{
+  "contract": "link-trace@1.0.0",
+  "notes": "PHASE-0.127 S127-B1 (2026-10-21) — one attempt of a link, stored in assistant_job_attempts.trace_json (migration 058). Tag NAMES only, never their content; ≤ 2 KB; no phone / UID / 64-hex.",
+  "valid": [
+    {
+      "contract": "link-trace@1.0.0",
+      "role": "research",
+      "level": 3,
+      "min_level": 3,
+      "tags": [
+        "nhiem_vu",
+        "yeu_cau_chu",
+        "hoi_thoai_gan",
+        "so_ghi_chep"
+      ],
+      "input_chars": 6420,
+      "model": "openai/gpt-4o-mini",
+      "usage": {
+        "in": 5120,
+        "out": 880,
+        "tool_calls": 3
+      },
+      "ms": 41230,
+      "gate": {
+        "result": "pass",
+        "codes": [],
+        "fix_sent": false
+      },
+      "review": null,
+      "tools": [
+        {
+          "name": "web_search",
+          "ok": true
+        },
+        {
+          "name": "fetch_url",
+          "ok": true
+        },
+        {
+          "name": "journal_find",
+          "ok": true
+        }
+      ],
+      "wave": null,
+      "receipt": null
+    },
+    {
+      "contract": "link-trace@1.0.0",
+      "role": "document",
+      "level": 4,
+      "min_level": 4,
+      "tags": [
+        "nhiem_vu",
+        "yeu_cau_chu",
+        "ket_qua_buoc",
+        "tieu_chi_dat"
+      ],
+      "input_chars": 9800,
+      "model": "openai/gpt-4o",
+      "usage": {
+        "in": 12400,
+        "out": 3100,
+        "tool_calls": 1
+      },
+      "ms": 58000,
+      "gate": {
+        "result": "pass",
+        "codes": [],
+        "fix_sent": false
+      },
+      "review": {
+        "round": 1,
+        "verdict": "fix",
+        "failed": [
+          "du_cot"
+        ],
+        "usage": {
+          "in": 2100,
+          "out": 300
+        },
+        "model": "openai/gpt-4o-mini",
+        "ms": 9000
+      },
+      "tools": [
+        {
+          "name": "create_word_document",
+          "ok": true
+        }
+      ],
+      "wave": null,
+      "receipt": null
+    }
+  ],
+  "invalid": [
+    {
+      "why": "role không thuộc danh sách",
+      "base": 0,
+      "patch": {
+        "role": "boss"
+      },
+      "code": "schema"
+    },
+    {
+      "why": "thừa trường (strict)",
+      "base": 0,
+      "patch": {
+        "prompt": "câu của chủ"
+      },
+      "code": "schema"
+    }
+  ]
+}

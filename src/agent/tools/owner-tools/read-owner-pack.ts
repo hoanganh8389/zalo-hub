@@ -3,6 +3,7 @@ import { PACK_KIND_MODE, readPack, type PackKind, type PackRefusal, type StoredP
 import { refreshPacksIfOld } from "../../../brain-core/packs/sync.js";
 import { recordPackRead, type TurnAxis } from "../../turn-axis.js";
 import { isAgentRole } from "../../turn-role.js";
+import { asOfWithLocal } from "../as-of-local.js"; // [2026-10-11 10:05 PM Johnny Chu - Chu Hoàng Anh] giờ địa phương cạnh as_of (UTC)
 import { ketQuaLoi, type KetQuaLoiTool } from "../tool-failure-result.js";
 
 /**
@@ -49,7 +50,7 @@ export async function readOwnerPack<T>(axis: TurnAxis | undefined, kind: PackKin
 /** One header line every owner data tool starts with: the model must quote the time of the data (R-TAA-8, §3 `as_of`) */
 export function asOfLine(pack: StoredPack): string {
   const stale = pack.stale ? " - đang được đồng bộ lại, có thể chưa có thay đổi mới nhất" : "";
-  return `as_of ${pack.asOf || "không rõ"}${stale}`;
+  return `as_of ${asOfWithLocal(pack.asOf)}${stale}`;
 }
 
 const nf = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });

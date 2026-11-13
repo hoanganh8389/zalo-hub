@@ -1,0 +1,25 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.capabilities.r4",
+  "notes": "PHASE-0.107 vòng 6 (74) W-R4a · S107-B60 - ADDITIVE to cell-llm.capabilities.json / .r2 / .r3 (all earlier keys unchanged). GET /wp/llm/v1/capabilities now also returns areas.astrology (true = the cell implements the area), ready.astrology (true = at least one FreeAstrology provider family is BOTH enabled AND has a stored key: platform_astro_faa2_api_key = FAA2 json.freeastrologyapi.com, platform_astro_faa_api_key = FAA api.freeastroapi.com; the provider order / enabled flags live in runtime_settings `platform_astro_providers`, default order faa2 → faa, both enabled), `ops.astrology` (the EXISTING `ops` object of R3 gains one key; value = the route paths under POST|GET /wp/llm/v1/astrology/<op>, the SAME paths the Hub serves under /bizcity/v1/astrology/<op>) and one NEW top-level key `astrology_tools` (the ledger tool names, unit `call`). `auto` Hub mode relays an astrology route to the cell only when areas.astrology AND ready.astrology are true; an old cell without these keys ⇒ the Hub keeps its own astro path. Ops not listed in ops.astrology (vedic/*, chinese/*, match/*, western/chart-svg, synastry, composite, returns, transits/timeline, transit-range) are NOT on the cell yet (wave R4b) - the Hub keeps serving them itself. Never returns a key, a key suffix or a base URL.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/llm/v1/capabilities",
+    "headers": { "Authorization": "Bearer <cell_secret>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "areas": { "astrology": true },
+      "ready": { "astrology": true },
+      "ops": {
+        "astrology": ["natal", "transit", "western/natal", "western/transits", "utilities/geo-search", "utilities/moon-phase", "utilities/moon-month"]
+      },
+      "astrology_tools": ["astro_chart", "astro_transit", "astro_geo"]
+    }
+  },
+  "variants": {
+    "no_keys": { "ready": { "astrology": false } },
+    "faa_key_only_but_faa_disabled": { "ready": { "astrology": false } }
+  }
+}

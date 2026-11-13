@@ -3,7 +3,11 @@ import { getTuning } from "../config/runtime-tuning-settings.js";
 import { createLogger } from "../shared/logger.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
 import { buildCurrentTurnContent, type ImageContextMode } from "./agent-turn-content.js";
+import type { VisionIdentity } from "./vision-sidecar.js"; // [2026-10-13 07:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B32 (G3)
 import { nganSachAnToan, TOKEN_MOI_ANH_THEO_CO, uocLuongTokenTinNhan } from "./token-estimate.js";
+import type { AutomationScenarioItem } from "../brain-core/packs/pack-items.js";
+import type { TurnRoute } from "./turn-router.js";
+import { bizcityDecideScenario, bizcityScenarioHintBlock, bizcityScenarioPackUsable, type BizcityScenarioDecision } from "./tools/scenario-match.js";
 
 // Cùng scope với `agent-loop` chứ không đặt scope riêng: đọc log một lượt hỏng
 // là đọc theo dòng thời gian của lượt đó, tách scope chỉ khiến phải ghép tay.
@@ -65,8 +69,9 @@ export const NHAN_TIN_CHEN =
 export async function dungTinChen(
   tinMoi: ParsedMessage[],
   imageMode: ImageContextMode,
+  vision?: VisionIdentity, // [2026-10-13 07:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B32 (G3)
 ): Promise<ModelMessage> {
-  const noiDung = await buildCurrentTurnContent(tinMoi, imageMode);
+  const noiDung = await buildCurrentTurnContent(tinMoi, imageMode, vision);
   // `UserContent` cho phép cả chuỗi trần lẫn mảng part. Thực tế hàm trên luôn
   // trả mảng, nhưng xử lý cả hai nhánh để đổi kiểu trả về ở đó không âm thầm
   // làm mất nhãn - đó là thứ duy nhất nói cho model biết đây là tin chen ngang.
@@ -100,8 +105,9 @@ export async function dungTinChenTrongNganSach(
   moi: ParsedMessage[],
   imageMode: ImageContextMode,
   tranToken: number,
+  vision?: VisionIdentity, // [2026-10-13 07:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B32 (G3)
 ): Promise<ModelMessage> {
-  const tinChen = await dungTinChen(moi, imageMode);
+  const tinChen = await dungTinChen(moi, imageMode, vision);
   const coAnh = getTuning("ZALO_IMAGE_QUALITY");
   const uocLuong = uocLuongTokenTinNhan([tinChen], TOKEN_MOI_ANH_THEO_CO[coAnh]);
   const tran = Math.floor(nganSachAnToan(tranToken) * TY_LE_TRAN_TIN_CHEN);
@@ -111,7 +117,7 @@ export async function dungTinChenTrongNganSach(
     { uocLuong, tran, soTin: moi.length },
     "Tin chen quá lớn so với ngân sách - dựng lại KHÔNG kèm ảnh để không đẩy ngữ cảnh tràn",
   );
-  return dungTinChen(moi, "blind");
+  return dungTinChen(moi, "blind", vision);
 }
 
 /**
@@ -137,6 +143,8 @@ export function taoBoChenTin(input: {
   layTranToken: () => number;
   /** Xóa bộ đếm chống lặp tool khi có tin chen */
   guard: { datLai: () => void };
+  /** [2026-10-13 07:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B32 (G3): danh tính ghi sổ sidecar mô tả ảnh của tin chen */
+  vision?: VisionIdentity;
 }) {
   return async (
     tinHienTai: ModelMessage[],
@@ -146,7 +154,7 @@ export function taoBoChenTin(input: {
       const moi = await input.layTinChen();
       if (moi.length === 0) return {};
 
-      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken());
+      const tinChen = await dungTinChenTrongNganSach(moi, input.layImageMode(), input.layTranToken(), input.vision);
 
       // Xóa bộ đếm guard: tin chen là NGỮ CẢNH MỚI, không được mang tội của
       // phần trước sang. Model đang bí với hướng cũ nên gọi lặp một tool, giờ
@@ -165,4 +173,59 @@ export function taoBoChenTin(input: {
       return {};
     }
   };
+}
+
+// [2026-10-06 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-BC-5 — khối gợi ý kịch bản (R2) cho lượt chủ/nhân sự
+/**
+ * Gợi ý kịch bản khớp câu của lượt, từ gói `automation` tại cell. Đặt ở đây (cùng họ "tiêm thêm ngữ cảnh vào lượt") nhưng
+ * KHÔNG đi qua `prepareStep`: gợi ý cần có từ step ĐẦU, nên `agent-loop` gọi hàm này một lần lúc dựng lượt và
+ * `persona-prompt` đặt khối trả về ở CUỐI system prompt (sau phần ổn định ⇒ không phá prompt cache của phần đầu).
+ *
+ * Bốn cửa chặn - trượt cửa nào cũng trả "" (không có gợi ý, model tự dùng `automation_list_scenarios` = R1):
+ *   1. gói rỗng hoặc bị cắt (`truncated`, hoặc chạm trần 60 vì cell không lưu `stats.truncated`) - danh mục không đầy đủ thì
+ *      gợi ý sẽ lệch, để model tra danh mục thật;
+ *   2. Turn Router đã tự tin nói lượt này là việc của công cụ sẵn có (nhóm web/media/notebook/... hoặc chỉ `chat`) và KHÔNG
+ *      phải `action` ⇒ "builtin làm trọn", không gợi ý (bước 1 của luật ba bước). Không có route ⇒ không biết ⇒ chỉ gợi ý khi
+ *      thật sự có kịch bản trúng, và câu mở đầu khối nhắc lại "chỉ dùng khi công cụ sẵn có không làm trọn";
+ *   3. không có kịch bản nào của ĐÚNG vai này trúng;
+ *   4. mọi lỗi ⇒ "" (nhánh làm tốt thêm, không bao giờ giết lượt).
+ */
+export function bizcityScenarioHintForTurn(input: {
+  text: string;
+  items: readonly AutomationScenarioItem[] | undefined;
+  truncated?: boolean;
+  role: string;
+  route?: Pick<TurnRoute, "needs" | "action"> | undefined;
+}): string {
+  return bizcityScenarioDecisionForTurn(input).hint;
+}
+
+/**
+ * [2026-10-07 11:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B2/B5 — cùng bốn cửa chặn, nhưng trả cả QUYẾT ĐỊNH (D94-21: kênh, hỏi lại,
+ * chưa cấu hình) để agent-loop ghi `meta.scenario_hint` và nhật ký nhận diện. `decision = null` khi một cửa chặn đóng.
+ */
+export function bizcityScenarioDecisionForTurn(input: {
+  text: string;
+  items: readonly AutomationScenarioItem[] | undefined;
+  truncated?: boolean;
+  role: string;
+  route?: Pick<TurnRoute, "needs" | "action"> | undefined;
+}): { hint: string; decision: BizcityScenarioDecision | null } {
+  try {
+    if (!bizcityScenarioPackUsable(input.items, input.truncated === true)) return { hint: "", decision: null };
+    if (bizcityBuiltinCoversRoute(input.route)) return { hint: "", decision: null };
+    const decision = bizcityDecideScenario({ text: input.text, items: input.items ?? [], role: input.role, max: 3 });
+    return { hint: bizcityScenarioHintBlock(decision, input.items ?? []), decision };
+  } catch (err) {
+    log.warn({ err }, "Dựng gợi ý kịch bản lỗi - bỏ qua, lượt chạy như không có gợi ý");
+    return { hint: "", decision: null };
+  }
+}
+
+/** Route tự tin, không phải `action`, và chỉ cần nhóm công cụ sẵn có (hoặc chỉ trò chuyện) ⇒ builtin làm trọn */
+export function bizcityBuiltinCoversRoute(route: Pick<TurnRoute, "needs" | "action"> | undefined): boolean {
+  if (!route || route.action) return false;
+  const needs = route.needs ?? [];
+  if (needs.length === 0 || needs.includes("action")) return false;
+  return true;
 }

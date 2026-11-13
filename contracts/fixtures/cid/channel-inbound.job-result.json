@@ -1,0 +1,120 @@
+{
+  "contract": "channel-inbound@1.1.0",
+  "name": "channel-inbound.job-result",
+  "notes": [
+    "PHASE-0.91 B1-1 (2026-10-05, doc 30 §3/§6, contract automation-scenario@1 §5). A `job_result` letter of the site Scheduler (`BizCity_Scheduler_Report_Back`) on the INTERNAL channel `scheduler` (channel-declaration@1, B1-2): the site posts it to the Hub (`POST zalo-hub/channel/inbound`), the Hub relays it to the cell (`POST /wp/channel/inbound`). `kind` is read BEFORE the care-platform gate: no `message`, no `thread_key`, no `platform_meta`, never a care turn. `channel_ref` = client_instance_id of the site; the assigner's user_hash travels ONLY as the value of `contact.platform_uid` - a `user_hash` KEY (or any of `forbidden_in_request`) anywhere in the body is refused 400 invalid_param. Idempotent by `idem` (else `job.run_id`): a replay answers the stored ack with `status: duplicate`; the same `idem` with a different letter is 409 idempotency_conflict. `event_type: automation_run` requires `run_id`, `scenario`, `workflow_id` and `progress` (D91-36). The cell answers an ACK (`expect.ack`), not channel-outbound; delivery into the assigner's 1-1 chat is AX-2.4 (until then `delivered:false`, `skip_reason: delivery_pending_ax_2_4`). `kind: job_due` is refused 400 kind_not_supported until it opens.",
+    "2026-10-05 coordinator: thread_key = \"sch:<event_id>\" (doc 30 §3 envelope carries thread_key for every kind; delivery still resolves the assigner 1-1 chat from contact.platform_uid).",
+    "2026-10-05 05:27 PM Johnny Chu - Chu Hoàng Anh PHASE-0.91-AX-2.4: expect.* updated for real delivery (request unchanged). delivered:true also when the once-a-day cap summary (D91-26) carried it."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.1.0",
+    "kind": "job_result",
+    "trace_id": "SCHTRACE000000000000001",
+    "idem": "sch_1_run_7f3a9c",
+    "thread_key": "sch:9123",
+    "tenant": {
+      "key_id": 7
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
+    },
+    "job": {
+      "event_type": "automation_run",
+      "run_id": "run_7f3a9c",
+      "scenario": "fb_post",
+      "workflow_id": 37,
+      "status": "done",
+      "compose": false,
+      "origin_surface": "zalo_1_1",
+      "data": {
+        "text": "Đã đăng bài lúc 15:00.",
+        "artifacts": [
+          {
+            "kind": "post",
+            "title": "Mẹo chọn sofa cho phòng khách nhỏ",
+            "url": "https://example.com/posts/123"
+          }
+        ]
+      },
+      "progress": {
+        "ok": 3,
+        "total": 3,
+        "failed_step": null,
+        "failed_block": null
+      },
+      "event_id": 9123
+    }
+  },
+  "forbidden_in_request": [
+    "role",
+    "tenant_id",
+    "person_id",
+    "user_hash",
+    "wp_user_id",
+    "principal"
+  ],
+  "required_in_request": [
+    "contract",
+    "kind",
+    "tenant",
+    "contact",
+    "channel",
+    "job",
+    "thread_key"
+  ],
+  "required_in_job": [
+    "event_type",
+    "event_id",
+    "status"
+  ],
+  "required_in_job_when_automation_run": [
+    "run_id",
+    "scenario",
+    "workflow_id",
+    "progress"
+  ],
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_result",
+      "status": "accepted",
+      "delivered": true
+    },
+    "replay_ack": {
+      "ok": true,
+      "kind": "job_result",
+      "status": "duplicate",
+      "delivered": true
+    },
+    "job_due": {
+      "status": 200,
+      "see_fixture": "channel-inbound.job-due",
+      "note": "2026-10-06 11:27 PM Johnny Chu - Chu Hoàng Anh PHASE-0.92-S92-LLM-6: job_due is open (one internal owner turn, ack per channel-inbound.job-due.json expect); a job_result-shaped body sent as kind job_due (no instruction, status done) ⇒ 400 invalid_param."
+    },
+    "not_delivered_ack_example": {
+      "ok": true,
+      "kind": "job_result",
+      "status": "accepted",
+      "delivered": false,
+      "skip_reason": "bot_disabled"
+    },
+    "skip_reasons": [
+      "no_zalo_chat",
+      "account_stopped",
+      "bot_disabled",
+      "no_thread",
+      "not_ready",
+      "cap_reached"
+    ],
+    "refusal_principal_unknown": {
+      "status": 409,
+      "code": "principal_unknown"
+    }
+  }
+}

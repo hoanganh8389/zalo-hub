@@ -232,7 +232,7 @@ export function SessionDetailDrawer({
               onClick={() => setTab(key)}
               className={`rounded-t-lg px-3 py-2 text-[13px] font-medium transition-colors ${
                 tab === key
-                  ? "border-b-2 border-zalo-500 text-zalo-700"
+                  ? "border-b-2 border-brand-500 text-brand-700"
                   : "text-ink-soft hover:text-ink"
               }`}
             >
@@ -255,16 +255,16 @@ export function SessionDetailDrawer({
           gọn 2 dòng, mở ra thì có trần chiều cao và tự cuộn bên trong.
         */}
         {tab === "chat" && tomTat && (
-          <div className="border-b border-line bg-zalo-50/70 px-5 py-3">
+          <div className="border-b border-line bg-brand-50/70 px-5 py-3">
             <div className="mb-1 flex items-start justify-between gap-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zalo-700">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700">
                 Tóm tắt phần hội thoại cũ
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setMoTomTat((v) => !v)}
-                  className="rounded px-1.5 py-0.5 text-[11px] text-zalo-700 hover:bg-zalo-100"
+                  className="rounded px-1.5 py-0.5 text-[11px] text-brand-700 hover:bg-brand-100"
                 >
                   {moTomTat ? "Thu gọn" : "Xem đủ"}
                 </button>
@@ -272,7 +272,7 @@ export function SessionDetailDrawer({
                   type="button"
                   onClick={xoaTomTat}
                   disabled={dangXoa}
-                  className="rounded px-1.5 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                  className="rounded px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
                   {dangXoa ? "Đang xóa..." : "Xóa"}
                 </button>
@@ -305,12 +305,12 @@ export function SessionDetailDrawer({
               <div
                 className={`max-w-[80%] rounded-2xl px-4 py-2 text-[14px] ${
                   m.role === "assistant"
-                    ? "rounded-br-md bg-zalo-500 text-white"
+                    ? "rounded-br-md bg-brand-500 text-white"
                     : "rounded-bl-md border border-line bg-surface text-ink"
                 }`}
               >
                 {m.role === "user" && m.senderName && (
-                  <div className="mb-0.5 text-[12px] font-medium text-zalo-600">{m.senderName}</div>
+                  <div className="mb-0.5 text-[12px] font-medium text-brand-600">{m.senderName}</div>
                 )}
                 <div className="whitespace-pre-wrap break-words">{m.content}</div>
                 <div
@@ -344,7 +344,7 @@ export function SessionDetailDrawer({
             {backupSauKetQua && (
               <p
                 className={`mb-2 text-[11px] leading-relaxed ${
-                  backupSauKetQua.loi ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"
+                  backupSauKetQua.loi ? "text-red-600" : "text-emerald-600"
                 }`}
               >
                 {backupSauKetQua.text}
@@ -359,7 +359,7 @@ export function SessionDetailDrawer({
                 type="checkbox"
                 checked={cungXoaTriNho}
                 onChange={(e) => setCungXoaTriNho(e.target.checked)}
-                className="mt-0.5 cursor-pointer accent-rose-600"
+                className="mt-0.5 cursor-pointer accent-red-600"
               />
               <span>Xóa luôn những điều bot đã ghi nhớ học được trong cuộc trò chuyện này</span>
             </label>
@@ -367,7 +367,7 @@ export function SessionDetailDrawer({
               type="button"
               onClick={xoaNguCanh}
               disabled={dangXoaNguCanh}
-              className="rounded-lg border border-rose-200 dark:border-rose-900 px-3 py-1.5 text-[13px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50"
+              className="rounded-lg border border-red-200 px-3 py-1.5 text-[13px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
             >
               {dangXoaNguCanh ? "Đang xóa..." : "Xóa sạch ngữ cảnh"}
             </button>

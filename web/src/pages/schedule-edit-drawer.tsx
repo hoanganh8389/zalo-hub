@@ -143,14 +143,14 @@ export function ScheduleEditDrawer({
             onChange={(patch) => setForm({ ...form, ...patch })}
           />
 
-          {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
+          {error && <p className="text-[13px] text-red-600">{error}</p>}
         </div>
 
         <div className="border-t border-line px-5 py-4">
           <button
             onClick={save}
             disabled={busy || !form.name || !form.payload}
-            className="w-full rounded-lg bg-zalo-500 py-2.5 text-[14px] font-medium text-white hover:bg-zalo-600 disabled:opacity-50"
+            className="w-full rounded-lg bg-brand-500 py-2.5 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
           >
             {busy ? "Đang lưu..." : job ? "Lưu thay đổi" : "Tạo lịch hẹn"}
           </button>

@@ -1,0 +1,29 @@
+{
+  "contract": "channel-outbound@1.0.0",
+  "name": "channel-outbound",
+  "notes": "The cell's answer to channel-inbound@1 (JSON, not a stream): the HTTP response body of `POST /wp/channel/inbound`, relayed unchanged by the Hub. `status:'reply'` carries `parts[]` for the site adapter (A3) to send in the platform's own shape; `status:'skip'` means the cell did not answer and says why (the site then falls back to the old bot / a human). `parts` are platform-neutral (R-BRAIN-CH-5): text only today. `contact_out` is hashes only (R-CID-11).",
+  "reply": {
+    "contract": "channel-outbound@1.0.0",
+    "trace_id": "CHTRACE0000000000000001",
+    "status": "reply",
+    "to_contact": { "platform": "messenger", "channel_ref": "1234567890", "platform_uid": "24681357" },
+    "thread_key": "24681357",
+    "parts": [{ "type": "text", "text": "Dạ shop còn hộp 500g ạ, bạn lấy mấy hộp để mình tư vấn?" }],
+    "constraints": { "window_24h_until": "2026-10-05T09:00:00Z", "needs_human": false },
+    "contact_out": { "platform": "messenger", "channel_ref": "1234567890", "platform_ref": "h:9f3c5a1e07b2d4c8", "role": "customer" },
+    "usage": { "model": "m", "tokens": { "prompt": 640, "completion": 42 } }
+  },
+  "skip": {
+    "contract": "channel-outbound@1.0.0",
+    "trace_id": "CHTRACE0000000000000003",
+    "status": "skip",
+    "skip_reason": "bot_off",
+    "to_contact": { "platform": "messenger", "channel_ref": "1234567890", "platform_uid": "24681357" },
+    "thread_key": "24681357",
+    "parts": [],
+    "constraints": { "window_24h_until": null, "needs_human": true }
+  },
+  "skip_reasons": ["bot_off", "no_agent", "llm_not_configured", "turn_failed"],
+  "error_frame_keys": ["code", "message", "hint", "help_code"],
+  "error_codes": { "invalid_param": 400, "channel_not_declared": 403, "tenant_mismatch": 403, "account_not_found": 404 }
+}

@@ -1,0 +1,47 @@
+{
+  "contract": "bizcity-mcp-capabilities@1.0.0",
+  "name": "capabilities.manifest",
+  "notes": "PHASE-0.88 L3-3, small win with no new route and no table: the CELL computes the manifest from what it already holds — the bundle (owner_agent principal + staff[] with modes), the C-1 tenant snapshot (owner_agent.<mode> plan gates) and the cached site tools/list per principal — and returns it inside the existing GET /wp/brain/overview (field `mcp`), which the Hub already relays to the site (C-7 read path). The site shows one read-only line per principal in Bot Studio 'Agent của chủ' / staff rows: 'Agent dùng được: Doanh số, Đơn hàng, Khách hàng, Sổ ghi chú'. Raw UIDs and user_hash never appear; principals are identified by role + masked label + hash prefix (8 hex). `site.tools` is null when the cell has not listed tools for anyone yet (no forced site call just to fill the manifest). Health (L3-5) adds a compact `mcp` block to GET /wp/providers/health.",
+  "overview_field": {
+    "mcp": {
+      "contract": "bizcity-mcp-capabilities@1.0.0",
+      "account_id": "100001",
+      "site": { "reachable": true, "last_list_at": "2026-10-01T10:00:00Z", "last_error_code": null, "tools": 14 },
+      "principals": [
+        {
+          "role": "owner",
+          "principal_ref": "aa11aa11",
+          "modes": ["sales", "orders", "customers", "notebook"],
+          "plan_denied_modes": [],
+          "tools": ["sales.summary", "order.status", "crm.customer.lookup", "crm.customer.update", "order.create", "inventory.reserve", "inventory.release", "staff.notify", "staff.assign", "knowledge.search"],
+          "labels_vi": ["Doanh số", "Đơn hàng", "Khách hàng", "Sổ ghi chú"]
+        },
+        {
+          "role": "staff",
+          "principal_ref": "cc33cc33",
+          "modes": ["customers"],
+          "plan_denied_modes": [],
+          "tools": null,
+          "labels_vi": ["Khách hàng"]
+        }
+      ],
+      "as_of": "2026-10-01T10:00:05Z"
+    }
+  },
+  "mode_labels_vi": {
+    "notebook": "Sổ ghi chú",
+    "sales": "Doanh số",
+    "orders": "Đơn hàng",
+    "customers": "Khách hàng",
+    "stock": "Tồn kho",
+    "astro_self": "Lá số",
+    "deep_analysis": "Phân tích sâu",
+    "booking": "Lịch hẹn",
+    "automation": "Tự động hoá",
+    "channel": "Kênh khách",
+    "content": "Dựng trang web"
+  },
+  "health_block": {
+    "mcp": { "calls_5m": 12, "failures_5m": 1, "timeouts_5m": 0, "last_error_code": "site_timeout", "pending_late_writes": 0 }
+  }
+}

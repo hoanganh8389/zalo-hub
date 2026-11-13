@@ -4,11 +4,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { cleanupTestEnv, setupTestEnv } from "../../shared/test-env-setup.js";
+import { runInTurnLogContext } from "../../shared/turn-log-context.js";
 
 let dataDir: string;
 let tools: typeof import("./create-document-tools.js");
 let rateLimit: typeof import("../../documents/document-rate-limit.js");
 let zip: typeof import("../../shared/read-zip-entry.js");
+let tuning: typeof import("../../config/runtime-tuning-settings.js");
 
 /** Bắt lại mọi lần gọi sendMessage để kiểm tên file + nội dung thật đã gửi */
 type SentFile = { fileName: string; buffer: Buffer; caption: string; threadId: string };
@@ -20,6 +22,7 @@ before(async () => {
   tools = await import("./create-document-tools.js");
   rateLimit = await import("../../documents/document-rate-limit.js");
   zip = await import("../../shared/read-zip-entry.js");
+  tuning = await import("../../config/runtime-tuning-settings.js");
 });
 
 after(async () => {
@@ -35,7 +38,7 @@ beforeEach(() => {
   rateLimit.resetDocumentRateLimit();
 });
 
-function makeCtx() {
+function makeCtx(accountId = "acc-doc") {
   return {
     port: { surface: "zalo_personal", zalo: {
       sendMessage: async (
@@ -53,7 +56,7 @@ function makeCtx() {
         return {};
       },
     } },
-    account: { id: "acc-doc", disabledTools: [] },
+    account: { id: accountId, disabledTools: [] },
     message: { threadId: "t-doc", threadType: 0 },
   } as never;
 }
@@ -205,5 +208,36 @@ describe("create_excel_file", () => {
     });
     assert.equal(sent.length, 0);
     assert.match(loiCuaTool(result), /Sai cột.*dòng 1/);
+  });
+});
+
+describe("Z8-7: đè DOCUMENT_MAX_ROWS riêng cho account - end-to-end qua getTuning trong lượt", () => {
+  it("account có đè thấp hơn cell -> bị chặn sớm hơn account không có đè", async () => {
+    // Cell: DOCUMENT_MAX_ROWS=10 (setupTestEnv ở before()). Đè account acc-doc
+    // xuống còn 2 - bảng 3 dòng phải bị chặn dù dưới trần cell.
+    await tuning.setAccountTuning("acc-doc", 0, "DOCUMENT_MAX_ROWS", 2);
+
+    const input = {
+      fileName: "x",
+      blocks: [{ type: "table", headers: ["A"], rows: [["1"], ["2"], ["3"]] }],
+    };
+
+    const bịChặn = await runInTurnLogContext(
+      { accountId: "acc-doc", threadId: "t-doc", turnId: 1 },
+      () => run(tools.createWordDocumentTool(makeCtx()), input),
+    );
+    assert.equal(sent.length, 0, "đè account phải có hiệu lực NGAY trong lượt, không cần đợi gì thêm");
+    assert.match(loiCuaTool(bịChặn), /3 dòng.*trần 2/);
+
+    // Account KHÁC không có đè vẫn dùng trần cell (10) - cùng input phải qua được
+    sent = [];
+    const quaDuoc = await runInTurnLogContext(
+      { accountId: "acc-khac-khong-de", threadId: "t2", turnId: 2 },
+      () => run(tools.createWordDocumentTool(makeCtx("acc-khac-khong-de")), input),
+    );
+    assert.equal(sent.length, 1, "account không có đè phải dùng trần cell (10), 3 dòng phải qua được");
+    assert.match(quaDuoc, /KHÔNG gọi send_file/);
+
+    await tuning.setAccountTuning("acc-doc", 0, "DOCUMENT_MAX_ROWS", null);
   });
 });

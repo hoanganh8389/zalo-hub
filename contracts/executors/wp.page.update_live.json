@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.page.update_live",
+  "connector": "self_wp",
+  "label": "Sửa trang đang công khai (xem trước diff → xác nhận)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R2",
+  "confirm": "always",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "publish",
+  "journal": {
+    "when": "never",
+    "reason": "thay đổi website - lịch sử ở WordPress + nhật ký MCP"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.page.update_live"
+  },
+  "cell_tools": [
+    "update_live_page"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L7: sửa trang ĐANG CÔNG KHAI do trợ lý dựng; cần base_spec_hash, xem trước diff, publish_pages + edit_post; bản cũ giữ snapshot cho wp.page.restore. Có mã + unit, chưa ca thật. Cửa của cell: update_live_page (hai bước).",
+  "scope": "site",
+  "intents": {
+    "examples": [
+      "sửa giá trên landing page đang chạy",
+      "đổi nội dung trang giới thiệu"
+    ],
+    "keywords": [
+      "sửa trang đang chạy",
+      "sửa landing",
+      "đổi nội dung trang"
+    ]
+  }
+}

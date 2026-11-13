@@ -32,7 +32,6 @@ message id `zm-1758790000001`. Không có uid/số điện thoại/cookie thật
 | `thread_state.json` | cell → Hub → WP | A | B, C | `wp-surface/routes/outbound.ts`, `routes/brain.ts` |
 | `usage.json` | cell → Hub (**không relay**) | A | B | `zalo/message-turn-processor.ts` |
 | `supersede_notify.json` | cell → Hub route riêng `/superseded` | A | B | `zalo/account-manager.ts` |
-| `memory_upsert.json` | cell → Hub → WP | A | B, C | `wp-surface/routes/brain.ts` |
 | `tenant_deleted.json` | cell → Hub → WP | A | B, C | `wp-surface/routes/tenants.ts` |
 | `config_bundle.json` | WP → Hub → cell `PUT /wp/config` → `{ok, version_applied, ignored[], warnings[]}` | C | B (pass-through), A | `wp-surface/config-bundle.ts` |
 | `openai.chat.stream.json` | cell → Hub Branch 21 (request có tools + chuỗi SSE: text, tool_call, usage, `[DONE]`) | B | A (`@ai-sdk/openai-compatible`) | `agent/llm-provider.ts` |

@@ -38,6 +38,7 @@
   },
   "fallback": {
     "when": ["hub_status_5xx", "hub_status_429", "timeout_5000ms", "isError_retryable"],
+    "never_when": ["MCP_ROLE_GROUP_DENIED", "MCP_MODE_NOT_ALLOWED", "MCP_SCOPE_DENIED", "MCP_DELEGATION_PRINCIPAL_UNBOUND", "MCP_TOOL_DISABLED", "MCP_AUTH_INVALID", "listing_ok_tool_absent"],
     "cell_reads_pack": "sales",
     "tool_result_flags": { "degraded": true, "source": "pack", "as_of": "<pack as_of>" },
     "trace": { "mcp_calls": [ { "tool": "sales.summary", "ms": 5000, "ok": false, "degraded": true } ] }

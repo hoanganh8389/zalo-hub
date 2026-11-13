@@ -258,6 +258,16 @@ describe("POST /wp/outbound · tự pause thread (1a-7)", () => {
     await setAccountTuning(id, 111, "MANUAL_REPLY_PAUSE_MINUTES", null);
   });
 
+  // [2026-10-27 11:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-U6 — the person's own files from the web Find panel never pause the bot
+  it("purpose owner_files ⇒ gửi thật nhưng KHÔNG pause thread", async () => {
+    const threads = await import("../../conversation/thread-store.js");
+    await threads.setThreadPausedUntil(id, "9001", null);
+    const res = await json(await send({ ...base(), purpose: "owner_files", idempotency_key: "s145-send-owner-files-1" }));
+    assert.equal(res.ok, true);
+    assert.equal(res.paused_until, null);
+    assert.equal(await threads.isThreadPaused(id, "9001"), false);
+  });
+
   it("thread chưa có trong `threads` ⇒ không pause, không phát event", async () => {
     const before = (await outboxRows()).filter((r) => r.event === "thread_state").length;
     const res = await json(await send({ ...base(), recipient: "chua-co-thread" }));

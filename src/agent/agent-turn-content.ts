@@ -1,5 +1,7 @@
 import type { ModelMessage, UserContent } from "ai";
 import { isSidecarConfigured } from "../config/runtime-vision-settings.js";
+import { decideCapability } from "../brain-core/entitlement/capability.js";
+import { peekSnapshot } from "../brain-core/entitlement/store.js";
 import type { StoredMessage } from "../conversation/history-store.js";
 import { getImageDescription } from "../conversation/image-description-store.js";
 import { loadStoredImage } from "../conversation/media-store.js";
@@ -15,7 +17,7 @@ import type { ModelOverride } from "./llm-provider.js";
 import { classifyModelVision } from "./model-vision-detection.js";
 import { nganSachAnToan } from "./token-estimate.js";
 import { catNguCanhTheoNganSach, type KetQuaCat } from "./trim-context-to-budget.js";
-import { describeImage, ensureDescriptionsFor } from "./vision-sidecar.js";
+import { describeImage, ensureDescriptionsFor, type VisionIdentity } from "./vision-sidecar.js";
 
 import { getTuning } from "../config/runtime-tuning-settings.js";
 
@@ -38,9 +40,12 @@ export type ImageContextMode = "native" | "describe" | "hybrid" | "blind";
 
 export async function resolveImageContextMode(override?: ModelOverride): Promise<ImageContextMode> {
   const kind = await classifyModelVision(override);
-  // Agent của TENANT không được dùng sidecar (khoá của cell) - R-B2B2C-ZH §5:
-  // đọc ảnh chỉ qua model chính on-behalf (native) hoặc mù, tới khi Hub có VB-2.
-  const sidecar = (override?.tenantId ?? 0) > 0 ? false : isSidecarConfigured();
+  // [2026-10-18 06:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — trước đây agent của TENANT bị cấm sidecar hẳn (R-B2B2C-ZH §5, "tới khi Hub có VB-2") ⇒ mọi
+  // ảnh gửi tới số của tenant chạy model không đọc ảnh (deepseek) đều "mù" (ca thật 18/10 18:38-18:39, bot nhóm "Truyền - Phiên Bản Số": "em không xem
+  // được ảnh đính kèm"). Từ PHASE-0.85 §Z4.7b sidecar đã ghi token theo tenant (recordSideCallUsage) và có cổng quyền `read_image` (cùng cổng tool
+  // read_image + đọc ảnh trong tài liệu dùng) ⇒ tenant được mô tả ảnh khi gói có `read_image`; không có ⇒ vẫn mù như cũ.
+  const tenantId = override?.tenantId ?? 0;
+  const sidecar = isSidecarConfigured() && (tenantId <= 0 || decideCapability(peekSnapshot(tenantId), "read_image", new Date()).ok);
   switch (kind) {
     case "no-vision":
       return sidecar ? "describe" : "blind";
@@ -92,6 +97,8 @@ export async function buildTurnMessages(params: {
    * sau khi provider từ chối ảnh. Không muốn giới hạn thì truyền 0 tường minh.
    */
   tranToken: number;
+  /** [2026-10-13 07:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B32 (G3): danh tính (tenant / số / lượt) để ghi sổ lời gọi sidecar mô tả ảnh; vắng = không ghi như cũ */
+  vision?: VisionIdentity;
 }): Promise<{
   messages: ModelMessage[];
   imageMode: ImageContextMode;
@@ -106,7 +113,7 @@ export async function buildTurnMessages(params: {
     // Mô tả TRƯỚC các ảnh history sắp vào context - gồm cả ảnh passive-listen
     // chưa từng qua lượt agent nào (nhóm gửi vé số rồi mới @mention bot).
     // Build messages phía dưới chỉ đọc cache (qua cổng DB async), không gọi sidecar.
-    await ensureDescriptionsFor(collectImagesWithinBudget(params.history, imageLimit), loadStoredImage);
+    await ensureDescriptionsFor(collectImagesWithinBudget(params.history, imageLimit), loadStoredImage, undefined, params.vision);
   }
 
   const messages = await historyToModelMessages(
@@ -119,7 +126,7 @@ export async function buildTurnMessages(params: {
   // Cả batch của lượt này gộp thành ĐÚNG MỘT tin user - nên vùng bảo vệ khỏi
   // bị cắt là 1 tin cuối. Con số này phải khớp với dòng push ngay dưới; đổi
   // cách gộp batch thì phải đổi theo.
-  messages.push({ role: "user", content: await buildCurrentTurnContent(params.batch, imageMode) });
+  messages.push({ role: "user", content: await buildCurrentTurnContent(params.batch, imageMode, params.vision) });
 
   // Ngân sách suy từ trần bằng `nganSachAnToan` - MỘT hàm dùng chung với điều
   // kiện dừng trong lượt (`vuotTranToken`) và với lượt chốt. Trước đây chỗ này
@@ -138,6 +145,7 @@ export async function buildTurnMessages(params: {
 export async function buildCurrentTurnContent(
   batch: ParsedMessage[],
   imageMode: ImageContextMode,
+  vision?: VisionIdentity, // [2026-10-13 07:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B32 (G3)
 ): Promise<UserContent> {
   const parts: Exclude<UserContent, string> = [];
   let totalImages = 0;
@@ -165,7 +173,7 @@ export async function buildCurrentTurnContent(
 
       // describe/hybrid: sidecar mô tả (cache theo localPath)
       if (imageMode === "describe" || imageMode === "hybrid") {
-        const description = await describeImage({ ...downloaded, cacheKey: image.localPath });
+        const description = await describeImage({ ...downloaded, cacheKey: image.localPath }, undefined, vision);
         if (description) {
           parts.push({ type: "text", text: `[Mô tả ảnh người dùng vừa gửi: ${description}]` });
         } else if (imageMode === "describe") {

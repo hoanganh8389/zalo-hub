@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "media.photo_video.create",
+  "connector": "zalo_personal",
+  "label": "Tạo video từ ảnh",
+  "group": "media",
+  "domain": "media",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.video.output"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_photo_video"
+  ],
+  "meter": {
+    "label": "video từ ảnh"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "ghép mấy ảnh này thành video",
+      "làm video từ ảnh sản phẩm"
+    ],
+    "keywords": [
+      "video từ ảnh",
+      "ghép ảnh thành video",
+      "làm video từ ảnh"
+    ]
+  }
+}

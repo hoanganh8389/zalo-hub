@@ -5,6 +5,7 @@ import { foldVi } from "../../brain-core/knowledge/bm25.js";
 import { resolveResource, type ResourceTurn } from "../../brain-core/mcp/resources.js";
 import { buildResourceUri } from "../../brain-core/mcp/resource-uri.js";
 import type { CatalogItem } from "../../brain-core/packs/pack-items.js";
+import { asOfWithLocal } from "./as-of-local.js"; // [2026-10-11 10:05 PM Johnny Chu - Chu Hoàng Anh] giờ địa phương cạnh as_of (UTC)
 import { money } from "./owner-tools/read-owner-pack.js";
 import type { ToolContext } from "./tool-catalog-types.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
@@ -76,7 +77,7 @@ export function createProductLookupTool(ctx: Pick<ToolContext, "axis"> & Partial
           items = [];
         }
         const rows = matchCatalog(items, input);
-        const asOf = r.as_of || "không rõ";
+        const asOf = asOfWithLocal(r.as_of);
         if (rows.length === 0) {
           return `Danh mục sản phẩm (as_of ${asOf}) không có sản phẩm nào khớp "${input.query ?? input.product_id ?? ""}" - nói thật là chưa có thông tin giá của sản phẩm này, không đoán.`;
         }

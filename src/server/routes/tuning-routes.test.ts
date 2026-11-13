@@ -40,6 +40,7 @@ after(async () => {
 
 beforeEach(async () => {
   await database.getDb().exec("DELETE FROM runtime_settings WHERE key LIKE 'tuning_%';");
+  await database.getDb().exec("DELETE FROM account_settings WHERE key LIKE 'tuning_%';");
   // Xoá thẳng DB thì cache settings (settings-cache.ts) còn giữ giá trị cũ - nạp lại cho khớp
   await settings.refreshSettingsCache();
 });
@@ -238,5 +239,134 @@ describe("BOT_TIMEZONE - ô chuỗi tự do, hỏng là lệch giờ âm thầm"
     await settings.refreshSettingsCache();
     const { getTuning } = await import("../../config/runtime-tuning-settings.js");
     assert.equal(getTuning("BOT_TIMEZONE"), "Asia/Ho_Chi_Minh", "phải rơi về giá trị .env, không trả zone hỏng");
+  });
+});
+
+/**
+ * Z8-7 (D85-11 follow-up, 2026-10-02): /api/tuning/account/:accountId - đè
+ * nhóm "documents" riêng cho MỘT account, đứng trên cấu hình cell-wide ở trên.
+ */
+describe("/api/tuning/account/:accountId", () => {
+  const ACC = "acc-doc-tuning-test";
+
+  before(async () => {
+    const res = await app.request("/api/accounts", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ id: ACC, label: "Account đè tài liệu" }),
+    });
+    assert.ok(res.status === 201 || res.status === 409, `tạo account thất bại: ${res.status}`);
+  });
+
+  const docGet = (id: string) => app.request(`/api/tuning/account/${id}`, { headers: { cookie } });
+  const docSave = (id: string, values: Record<string, unknown>) =>
+    app.request(`/api/tuning/account/${id}`, {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ values }),
+    });
+
+  describe("GET", () => {
+    it("account không tồn tại -> 404", async () => {
+      assert.equal((await docGet("khong-ton-tai")).status, 404);
+    });
+
+    it("chưa đè gì -> mọi mục overridden=false, value = cellValue", async () => {
+      const r = await docGet(ACC);
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as {
+        group: string;
+        defs: Record<string, { group: string }>;
+        items: { key: string; value: unknown; cellValue: unknown; overridden: boolean }[];
+      };
+      assert.equal(body.group, "documents");
+      assert.ok(body.items.some((it) => it.key === "DOCUMENT_MAX_ROWS"));
+      // defs chỉ chứa khoá nhóm "documents" - UI không được thấy khoá nhóm khác ở route này
+      for (const def of Object.values(body.defs)) assert.equal(def.group, "documents");
+      for (const it of body.items) {
+        assert.equal(it.overridden, false);
+        assert.equal(it.value, it.cellValue);
+      }
+    });
+
+    it("chưa đăng nhập -> 401", async () => {
+      assert.equal((await app.request(`/api/tuning/account/${ACC}`)).status, 401);
+    });
+  });
+
+  describe("PUT", () => {
+    it("account không tồn tại -> 404, không ghi gì", async () => {
+      const r = await docSave("khong-ton-tai", { DOCUMENT_MAX_ROWS: 50 });
+      assert.equal(r.status, 404);
+    });
+
+    it("khoá ngoài nhóm documents bị chặn - kể cả khoá CÓ THẬT ở nhóm khác", async () => {
+      const r = await docSave(ACC, { LLM_MAX_STEPS: 5 });
+      assert.equal(r.status, 400);
+      assert.match((await r.json() as { error: string }).error, /LLM_MAX_STEPS/);
+    });
+
+    it("khoá bịa bị chặn", async () => {
+      const r = await docSave(ACC, { KHONG_CO_THAM_SO_NAY: 1 });
+      assert.equal(r.status, 400);
+    });
+
+    it("số ngoài khoảng cho phép bị chặn", async () => {
+      const r = await docSave(ACC, { DOCUMENT_MAX_ROWS: 999_999 });
+      assert.equal(r.status, 400);
+      assert.match((await r.json() as { error: string }).error, /trong khoảng/);
+    });
+
+    it("đặt đè -> GET phản ánh ngay, overridden=true", async () => {
+      const r = await docSave(ACC, { DOCUMENT_MAX_ROWS: 77 });
+      assert.equal(r.status, 200);
+      const saved = (await r.json()) as { items: { key: string; value: unknown; overridden: boolean }[] };
+      const o = saved.items.find((it) => it.key === "DOCUMENT_MAX_ROWS")!;
+      assert.equal(o.value, 77);
+      assert.equal(o.overridden, true);
+
+      const r2 = await docGet(ACC);
+      const body2 = (await r2.json()) as { items: { key: string; value: unknown; overridden: boolean }[] };
+      assert.equal(body2.items.find((it) => it.key === "DOCUMENT_MAX_ROWS")?.value, 77);
+    });
+
+    it("gửi null -> gỡ đè, quay về giá trị cell", async () => {
+      await docSave(ACC, { DOCUMENT_MAX_ROWS: 77 });
+      const r = await docSave(ACC, { DOCUMENT_MAX_ROWS: null });
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as { items: { key: string; value: unknown; cellValue: unknown; overridden: boolean }[] };
+      const o = body.items.find((it) => it.key === "DOCUMENT_MAX_ROWS")!;
+      assert.equal(o.overridden, false);
+      assert.equal(o.value, o.cellValue);
+    });
+
+    it("đè theo account KHÔNG đụng cấu hình cell-wide, và ngược lại", async () => {
+      await docSave(ACC, { DOCUMENT_MAX_ROWS: 77 });
+      // Đổi cell-wide qua PUT / - đè của account phải còn nguyên, và GET
+      // account phải thấy cellValue mới (vì account không đè khoá kia)
+      await luu({ DOCUMENT_MAX_PER_HOUR: 33 });
+
+      const r = await docGet(ACC);
+      const body = (await r.json()) as { items: { key: string; value: unknown; cellValue: unknown; overridden: boolean }[] };
+      const rows = body.items.find((it) => it.key === "DOCUMENT_MAX_ROWS")!;
+      assert.equal(rows.value, 77, "đè account không được bị cell-wide ghi đè");
+      assert.equal(rows.overridden, true);
+      const perHour = body.items.find((it) => it.key === "DOCUMENT_MAX_PER_HOUR")!;
+      assert.equal(perHour.overridden, false);
+      assert.equal(perHour.value, 33, "account không đè khoá này thì phải thấy giá trị cell MỚI");
+
+      // Dọn lại cho test sau
+      await docSave(ACC, { DOCUMENT_MAX_ROWS: null });
+      await luu({ DOCUMENT_MAX_PER_HOUR: null });
+    });
+
+    it("chưa đăng nhập -> 401", async () => {
+      const r = await app.request(`/api/tuning/account/${ACC}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ values: { DOCUMENT_MAX_ROWS: 10 } }),
+      });
+      assert.equal(r.status, 401);
+    });
   });
 });

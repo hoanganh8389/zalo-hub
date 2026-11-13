@@ -1,0 +1,41 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.learn.set",
+  "connector": "cell",
+  "label": "Đổi mức học tài liệu trong sổ",
+  "group": "document",
+  "domain": "brain",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "account",
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "chỉ đổi mức học của dòng sổ đã có (learning trong metadata)"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "learn_document"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.121 A3-1 (I-7): site document.learn.set - L2 (học kỹ) / stop; L3 bị từ chối (chỉ Bot Studio, Q121-23); tài liệu nhạy cảm không L2. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "học kỹ tài liệu TL-12 giúp anh",
+      "ngừng học sâu tài liệu này"
+    ],
+    "keywords": [
+      "học kỹ tài liệu",
+      "học sâu tài liệu",
+      "ngừng học tài liệu"
+    ]
+  }
+}

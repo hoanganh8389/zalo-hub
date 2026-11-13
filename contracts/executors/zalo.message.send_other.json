@@ -1,0 +1,41 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.message.send_other",
+  "connector": "zalo_personal",
+  "label": "Gửi tin thay chủ sang người / nhóm khác (nháp → chủ duyệt)",
+  "group": "contacts",
+  "domain": "contacts",
+  "risk": "R2",
+  "scope": "account",
+  "confirm": "always",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "send_to_contact",
+    "approve_outbound"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.120: chỉ chủ nhắn riêng; chỉ người đã từng nhắn với số (không gửi lạnh); chữ ký trợ lý; trần theo số OUTREACH_MAX_PER_DAY + trần theo thread",
+  "intents": {
+    "examples": [
+      "nhắn giúp anh cho chị Lan là mai giao hàng",
+      "gửi tin cho nhóm kho báo kiểm hàng"
+    ],
+    "keywords": [
+      "nhắn giúp",
+      "nhắn thay",
+      "gửi tin cho",
+      "nhắn cho chị"
+    ]
+  }
+}

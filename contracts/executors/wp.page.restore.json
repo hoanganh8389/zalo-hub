@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.page.restore",
+  "connector": "self_wp",
+  "label": "Hoàn tác trang về bản cũ (xem trước → xác nhận)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R2",
+  "confirm": "always",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "publish",
+  "journal": {
+    "when": "never",
+    "reason": "thay đổi website - lịch sử ở WordPress + nhật ký MCP"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.page.restore"
+  },
+  "cell_tools": [
+    "restore_landing_page"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L7: đưa trang về một snapshot (snapshot_id bắt buộc); bản đang có cũng thành snapshot; snapshot kiểm lại như spec mới; không đổi trạng thái đăng. Có mã + unit, chưa ca thật. Cửa của cell: restore_landing_page (hai bước).",
+  "scope": "site",
+  "intents": {
+    "examples": [
+      "hoàn tác trang landing về bản hôm qua",
+      "khôi phục trang về bản cũ"
+    ],
+    "keywords": [
+      "hoàn tác trang",
+      "quay lại bản cũ",
+      "khôi phục trang"
+    ]
+  }
+}

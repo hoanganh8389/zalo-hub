@@ -1,0 +1,33 @@
+{
+  "contract": "scenario-decide@1.0.0",
+  "name": "scenario.decide",
+  "status": "frozen — PHASE-0.94 S94-B7; the cell (zalo-hub bizcityDecideScenario) and the site (BizCity_Automation_Scenario_Decider, S94-CL-2) must return the same `expect` for every case",
+  "notes": [
+    "[2026-10-07 11:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B2 — Q94-6 (owner: yes) + D94-21 (owner: a publish request must resolve to a channel; unclear ⇒ ask; never use another channel's scenario). Cases = the 10 sentences × 3 contexts of the approved mockups, run by hand on 2026-10-07.",
+    "Items are referenced by slug from scenario.pack.v1.3.json; context `v41` = the pack the cell held before web_post existed (fb_post, tra_don, astro_van_han); `v42` = all four. Role `customer` = khách vãng lai.",
+    "`expect.matches` = slugs in order; `strength` keyword|name|channel; `would` per doc 50 §5. Publish intent is judged on the ACCENTED text (đăng ≠ đang)."
+  ],
+  "cases": [
+    { "name": "v42 owner · đăng web (sự cố 21:22)", "context": "v42", "role": "owner", "text": "đăng web chủ đề về dinh dưỡng đặc biệt cho người bệnh gout nhé", "expect": { "publish_intent": true, "channels": ["web"], "matches": ["web_post"], "strength": ["keyword"], "would": "explain_not_configured" } },
+    { "name": "v42 owner · đăng bài lên web (sự cố 21:21)", "context": "v42", "role": "owner", "text": "đăng bài lên web chủ đề về dinh dưỡng đặc biệt cho người bệnh gout nhé", "expect": { "publish_intent": true, "channels": ["web"], "matches": ["web_post"], "strength": ["keyword"], "would": "explain_not_configured" } },
+    { "name": "v42 owner · đăng bài chưa rõ kênh ⇒ hỏi", "context": "v42", "role": "owner", "text": "đăng bài về mẹo ngủ ngon cho khách", "expect": { "publish_intent": true, "channels": [], "matches": [], "would": "ask_channel", "ask": ["web", "facebook"] } },
+    { "name": "v42 owner · lên web (nhận theo kênh)", "context": "v42", "role": "owner", "text": "lên web giúp mình bài về mẹo ngủ ngon", "expect": { "publish_intent": true, "channels": ["web"], "matches": ["web_post"], "strength": ["channel"], "would": "explain_not_configured" } },
+    { "name": "v42 owner · viết blog (nhận theo kênh)", "context": "v42", "role": "owner", "text": "viết blog về mẹo ngủ ngon", "expect": { "publish_intent": true, "channels": ["web"], "matches": ["web_post"], "strength": ["channel"], "would": "explain_not_configured" } },
+    { "name": "v42 owner · đăng fb", "context": "v42", "role": "owner", "text": "đăng fb khuyến mãi gội đầu dưỡng sinh cuối tuần", "expect": { "publish_intent": true, "channels": ["facebook"], "matches": ["fb_post"], "strength": ["keyword"], "would": "ask_inputs" } },
+    { "name": "v42 owner · không dấu, chưa rõ kênh ⇒ hỏi", "context": "v42", "role": "owner", "text": "dang bai ve meo ngu ngon", "expect": { "publish_intent": true, "channels": [], "matches": [], "would": "ask_channel", "ask": ["web", "facebook"] } },
+    { "name": "v42 owner · đang ≠ đăng", "context": "v42", "role": "owner", "text": "đơn của em đang ở đâu vậy", "expect": { "publish_intent": false, "channels": [], "matches": [], "would": "no_match_chat" } },
+    { "name": "v42 owner · tra đơn thiếu mã", "context": "v42", "role": "owner", "text": "kiểm tra đơn hàng giúp em", "expect": { "publish_intent": false, "channels": [], "matches": ["tra_don"], "strength": ["keyword"], "would": "ask_inputs" } },
+    { "name": "v42 owner · tra đơn có mã", "context": "v42", "role": "owner", "text": "kiểm tra đơn DH2291 giúp em", "expect": { "publish_intent": false, "channels": [], "matches": ["tra_don"], "strength": ["keyword"], "would": "run" } },
+    { "name": "v42 owner · chuyện phiếm", "context": "v42", "role": "owner", "text": "hôm nay trời đẹp quá", "expect": { "publish_intent": false, "channels": [], "matches": [], "would": "no_match_chat" } },
+    { "name": "v41 owner · đăng web khi gói không có kịch bản web ⇒ nói thật", "context": "v41", "role": "owner", "text": "đăng web chủ đề về dinh dưỡng đặc biệt cho người bệnh gout nhé", "expect": { "publish_intent": true, "channels": ["web"], "matches": [], "would": "no_channel_scenario", "no_channel": "web" } },
+    { "name": "v41 owner · đăng bài lên web ⇒ nói thật, KHÔNG fb_post", "context": "v41", "role": "owner", "text": "đăng bài lên web chủ đề về dinh dưỡng đặc biệt cho người bệnh gout nhé", "expect": { "publish_intent": true, "channels": ["web"], "matches": [], "would": "no_channel_scenario", "no_channel": "web" } },
+    { "name": "v41 owner · đăng bài chưa rõ kênh, 1 kênh ⇒ vẫn hỏi", "context": "v41", "role": "owner", "text": "đăng bài về mẹo ngủ ngon cho khách", "expect": { "publish_intent": true, "channels": [], "matches": [], "would": "confirm_channel", "confirm": "fb_post" } },
+    { "name": "v41 owner · lên web ⇒ nói thật", "context": "v41", "role": "owner", "text": "lên web giúp mình bài về mẹo ngủ ngon", "expect": { "publish_intent": true, "channels": ["web"], "matches": [], "would": "no_channel_scenario", "no_channel": "web" } },
+    { "name": "v41 owner · đăng fb", "context": "v41", "role": "owner", "text": "đăng fb khuyến mãi gội đầu dưỡng sinh cuối tuần", "expect": { "publish_intent": true, "channels": ["facebook"], "matches": ["fb_post"], "strength": ["keyword"], "would": "ask_inputs" } },
+    { "name": "v42 customer · đăng web ⇒ khách không có kịch bản đăng", "context": "v42", "role": "customer", "text": "đăng web chủ đề về dinh dưỡng đặc biệt cho người bệnh gout nhé", "expect": { "publish_intent": true, "channels": ["web"], "matches": [], "would": "no_match_chat" } },
+    { "name": "v42 customer · đăng bài chưa rõ kênh ⇒ không hỏi kênh", "context": "v42", "role": "customer", "text": "đăng bài về mẹo ngủ ngon cho khách", "expect": { "publish_intent": true, "channels": [], "matches": [], "would": "no_match_chat" } },
+    { "name": "v42 customer · tra đơn có mã", "context": "v42", "role": "customer", "text": "kiểm tra đơn DH2291 giúp em", "expect": { "publish_intent": false, "channels": [], "matches": ["tra_don"], "strength": ["keyword"], "would": "run" } },
+    { "name": "v42 customer · chuyện phiếm", "context": "v42", "role": "customer", "text": "hôm nay trời đẹp quá", "expect": { "publish_intent": false, "channels": [], "matches": [], "would": "no_match_chat" } }
+  ],
+  "contexts": { "v41": ["fb_post", "tra_don", "astro_van_han"], "v42": ["web_post", "fb_post", "tra_don", "astro_van_han"] }
+}

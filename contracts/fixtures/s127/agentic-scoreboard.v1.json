@@ -1,0 +1,48 @@
+{
+  "contract": "agentic-scoreboard@1.0.0",
+  "notes": "PHASE-0.127 S127-B9 / B8 — GET /api/ops/scoreboard: M0–M4 of the 5 capabilities over the last 7 days, published level = the LOWEST (Q127-5). `cases` pins the level table of levelsOf (30-SCOREBOARD-MATURITY §4): flags of the code + a 7-day window ⇒ expected levels. Change the rules ⇒ change these cases in the same change.",
+  "valid": [
+    {
+      "contract": "agentic-scoreboard@1.0.0",
+      "window": { "from": "2026-10-15", "to": "2026-10-21", "days_measured": 2 },
+      "capabilities": ["autonomy", "planning", "tools", "memory", "feedback"],
+      "levels": { "autonomy": 2, "planning": 2, "tools": 2, "memory": 2, "feedback": 2 },
+      "published_level": 2,
+      "static": { "quest_runner": true, "plan_schema": true, "tool_registry": true, "replan_handled": true, "review_fail_closed": true, "session_compact": true, "tool_drop_reasons": 14, "skills_with_delegation": 3 },
+      "metrics": { "jobs_opened": 4, "replans": 0 }
+    }
+  ],
+  "invalid": [
+    { "why": "mức công bố không phải mức thấp nhất", "base": 0, "patch": { "published_level": 3 }, "code": "published_not_lowest" }
+  ],
+  "cases": [
+    {
+      "why": "hôm nay: mã đủ cờ, chưa có số liệu thật ⇒ mọi năng lực M2",
+      "static": { "quest_runner": true, "plan_schema": true, "tool_registry": true, "replan_handled": true, "review_fail_closed": true, "session_compact": true, "tool_drop_reasons": 14, "skills_with_delegation": 3 },
+      "window": { "days_measured": 0, "stable_days": 0, "jobs_real": 0, "jobs_no_rescue_rate": null, "duration_p95_min": null, "plan_first_valid_rate": null, "replans": 0, "replan_rate": null, "mcp_steps_receipt_rate": null, "tool_error_rate": null, "context_c_min": null, "journal_rows_per_job": null, "feedback_count": 0, "feedback_score": null, "lessons_to_draft": 0, "review_unsure_rate": null },
+      "levels": { "autonomy": 2, "planning": 2, "tools": 2, "memory": 2, "feedback": 2 },
+      "published": 2
+    },
+    {
+      "why": "chưa có gì: chỉ bộ nhớ (lịch sử + tóm tắt) và phản hồi (cổng mã + người soát) ở M1",
+      "static": { "quest_runner": false, "plan_schema": false, "tool_registry": false, "replan_handled": false, "review_fail_closed": false, "session_compact": false, "tool_drop_reasons": 0, "skills_with_delegation": 0 },
+      "window": { "days_measured": 0, "stable_days": 0, "jobs_real": 0, "jobs_no_rescue_rate": null, "duration_p95_min": null, "plan_first_valid_rate": null, "replans": 0, "replan_rate": null, "mcp_steps_receipt_rate": null, "tool_error_rate": null, "context_c_min": null, "journal_rows_per_job": null, "feedback_count": 0, "feedback_score": null, "lessons_to_draft": 0, "review_unsure_rate": null },
+      "levels": { "autonomy": 0, "planning": 0, "tools": 0, "memory": 1, "feedback": 1 },
+      "published": 0
+    },
+    {
+      "why": "một tuần tốt: 20 việc, 90 % không cứu, p95 4′, kế hoạch đúng lần đầu 85 %, 1 replan, biên nhận MCP đủ, 10 phản hồi điểm 0.7 ⇒ M3; lập kế hoạch M4 vì đã có 3 skill uỷ quyền và replan ≤ 10 %",
+      "static": { "quest_runner": true, "plan_schema": true, "tool_registry": true, "replan_handled": true, "review_fail_closed": true, "session_compact": true, "tool_drop_reasons": 14, "skills_with_delegation": 3 },
+      "window": { "days_measured": 7, "stable_days": 0, "jobs_real": 20, "jobs_no_rescue_rate": 0.9, "duration_p95_min": 4, "plan_first_valid_rate": 0.85, "replans": 1, "replan_rate": 0.05, "mcp_steps_receipt_rate": 1, "tool_error_rate": 0.01, "context_c_min": 3, "journal_rows_per_job": 1.2, "feedback_count": 10, "feedback_score": 0.7, "lessons_to_draft": 1, "review_unsure_rate": 0.02 },
+      "levels": { "autonomy": 3, "planning": 4, "tools": 3, "memory": 3, "feedback": 3 },
+      "published": 3
+    },
+    {
+      "why": "như trên nhưng ổn định 14 ngày ⇒ M4 cả năm",
+      "static": { "quest_runner": true, "plan_schema": true, "tool_registry": true, "replan_handled": true, "review_fail_closed": true, "session_compact": true, "tool_drop_reasons": 14, "skills_with_delegation": 3 },
+      "window": { "days_measured": 14, "stable_days": 14, "jobs_real": 20, "jobs_no_rescue_rate": 0.9, "duration_p95_min": 4, "plan_first_valid_rate": 0.85, "replans": 1, "replan_rate": 0.05, "mcp_steps_receipt_rate": 1, "tool_error_rate": 0.01, "context_c_min": 3, "journal_rows_per_job": 1.2, "feedback_count": 10, "feedback_score": 0.7, "lessons_to_draft": 1, "review_unsure_rate": 0.02 },
+      "levels": { "autonomy": 4, "planning": 4, "tools": 4, "memory": 4, "feedback": 4 },
+      "published": 4
+    }
+  ]
+}
