@@ -137,8 +137,18 @@ describe("PHASE-0.127 session-compact@1", () => {
     await db.run("INSERT INTO messages (account_id, thread_id, role, content, created_at) VALUES ('acc-c', '555', 'user', 'làm báo cáo', '2026-10-21T01:00:00.000Z')");
     const xml = await C.compactSession(9, "acc-c", "555", "2026-10-21T09:00:00.000Z");
     assert.match(xml, /<muc_tieu>Chủ cần báo cáo doanh thu tháng 9 bằng Excel<\/muc_tieu>/);
-    assert.equal(await C.readSessionCompact("acc-c", "555", Date.parse("2026-10-21T10:00:00.000Z")), xml);
-    assert.equal(await C.readSessionCompact("acc-c", "555", Date.parse("2026-10-30T10:00:00.000Z")), null, "older than 7 days ⇒ not used");
+    // [2026-11-15 08:17 PM Johnny Chu - Chu Hoàng Anh] owner 15/11: session resume is OFF by default (SESSION_ROLLOVER) ⇒ nothing is read back
+    const { env } = await import("../../config/env.js");
+    assert.equal(G.sessionRolloverOn(), false, "default off");
+    assert.equal(await C.readSessionCompact("acc-c", "555", Date.parse("2026-10-21T10:00:00.000Z")), null, "off ⇒ the old session is not carried into the next request");
+    (env as { SESSION_ROLLOVER: boolean }).SESSION_ROLLOVER = true;
+    try {
+      assert.equal(G.sessionRolloverOn(), true);
+      assert.equal(await C.readSessionCompact("acc-c", "555", Date.parse("2026-10-21T10:00:00.000Z")), xml);
+      assert.equal(await C.readSessionCompact("acc-c", "555", Date.parse("2026-10-30T10:00:00.000Z")), null, "older than 7 days ⇒ not used");
+    } finally {
+      (env as { SESSION_ROLLOVER: boolean }).SESSION_ROLLOVER = false;
+    }
     await db.run("INSERT INTO threads (account_id, thread_id, thread_type, summary) VALUES ('acc-c', '556', 0, '')");
     assert.equal(await C.compactSession(9, "acc-c", "556"), "");
   });

@@ -10,6 +10,7 @@ import type { HubMcpResult } from "../../brain-core/mcp/hub-mcp-client.js";
 import { createLogger } from "../../shared/logger.js";
 import { interpretMcpResult } from "../tools/mcp-result.js";
 import { groupSettingOf } from "./group-access.js";
+import { minutesOn } from "./owner-presence.js"; // [2026-11-17 11:38 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 Q153-3
 
 const log = createLogger("group-brief");
 
@@ -40,7 +41,7 @@ let defaults: BriefJobDeps = {};
 /** Mỗi tin nhóm (không phải tin của chính số) — chỉ nhóm đang theo dõi được đếm; đủ N ⇒ hẹn chạy sau SETTLE_MS */
 export function noteGroupMessage(account: Acc, gid: string, now = Date.now(), deps: BriefJobDeps = defaults): void {
   const s = groupSettingOf(account, gid, now);
-  if (!s.follow) return;
+  if (!s.follow && !minutesOn(account.id, gid)) return; // PHASE-0.153 Q153-3 — a group with the owner whose day minutes are on keeps a notebook too (no notice in the group)
   const key = `${account.id}:${gid}`;
   const c = counters.get(key) ?? { account, gid, count: 0, lastAt: now, running: false };
   c.account = account;
@@ -61,7 +62,7 @@ export async function sweepIdleGroups(now = Date.now(), deps: BriefJobDeps = def
   let n = 0;
   for (const c of counters.values()) {
     if (c.running || c.timer || c.count < IDLE_MIN_MESSAGES || now - c.lastAt < IDLE_MS || (c.retryAt ?? 0) > now) continue;
-    if (!groupSettingOf(c.account, c.gid, now).follow) {
+    if (!groupSettingOf(c.account, c.gid, now).follow && !minutesOn(c.account.id, c.gid)) {
       counters.delete(`${c.account.id}:${c.gid}`);
       continue;
     }

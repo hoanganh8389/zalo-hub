@@ -314,6 +314,9 @@ const envSchema = z.object({
   QUEST_THINK_MIN_SOURCES: z.coerce.number().int().min(4).max(20).catch(8).default(8),
   QUEST_G2_ENFORCE: z.preprocess(emptyToUndefined, z.stringbool().catch(false).default(false)),
   SESSION_IDLE_HOURS: z.coerce.number().int().min(1).max(48).catch(6).default(6),
+  // [2026-11-15 08:17 PM Johnny Chu - Chu Hoàng Anh] owner 15/11: "tắt đi, tạm thời chưa dùng … các quy định liên quan đến hết phiên, resume phiên" —
+  // ONE switch for the session rules of PHASE-0.120/0.127: idle ⇒ new session + notice, the "phiên mới" command, and reading the previous session's compact.
+  SESSION_ROLLOVER: z.preprocess(emptyToUndefined, z.stringbool().catch(false).default(false)),
   QUEST_STAFF: z.preprocess(emptyToUndefined, z.stringbool().catch(false).default(false)), // S127-B26: staff may open background jobs (default off)
   // [2026-10-24 02:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-B8 (TC-9/TC-12, doc 20 §5) — turn-context@1: one structured projection per chat turn (tuning group `context`, per number)
   TURN_CONTEXT_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().catch(true).default(true)),

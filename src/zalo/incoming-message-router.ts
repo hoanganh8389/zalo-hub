@@ -1,5 +1,6 @@
 import { reconcileIfUnconfigured } from "../wp-surface/config-reconciler.js";
 import { noteGroupMessage } from "../agent/group-secretary/group-brief-job.js"; // [2026-10-19 10:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W3
+import { reportOwnerPresence, zcaMemberReader } from "../agent/group-secretary/owner-presence.js"; // [2026-11-16 09:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 V4
 import type { API } from "zca-js";
 import type { AccountConfig } from "../config/account-store.js";
 import { getAccount } from "../config/account-store.js";
@@ -181,6 +182,10 @@ export async function routeIncomingMessage(
   }
   // [2026-10-19 10:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W3 — sổ ghi chép nhóm: đếm tin của nhóm ĐANG THEO DÕI (mọi tin, kể cả không @); đủ N / im 2 giờ ⇒ job ghi brief (không chặn tin)
   if (msg.isGroup && !msg.isSelf && msg.threadId) noteGroupMessage(config, msg.threadId);
+  // [2026-11-16 09:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 V4 — báo site chủ có trong nhóm không (chọn cột ma trận lưu); nền, không chặn tin
+  if (msg.isGroup && !msg.isSelf && msg.threadId && isHubAccount(config.id)) {
+    void reportOwnerPresence(config, msg.threadId, { readMemberIds: zcaMemberReader(api) }).catch(() => undefined);
+  }
 
   if (!decision.respond) {
     if (decision.record) {

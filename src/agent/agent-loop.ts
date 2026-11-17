@@ -86,7 +86,7 @@ import { intentFromTurnContext, notePolicy, statusNoteOf, turnRoute, type TurnRo
 import { turnContextSettingsFor } from "./turn-context/settings.js";
 import { diagForMeta } from "./turn-context/diag.js";
 import type { TurnContextResult } from "./turn-context/types.js";
-import { idleNotice, isIdleGap, lastJobRefOf, lastMessageOf, sessionIdleHours } from "./intake/session-gate.js"; // [2026-10-21 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B24
+import { idleNotice, isIdleGap, lastJobRefOf, lastMessageOf, sessionIdleHours, sessionRolloverOn } from "./intake/session-gate.js"; // [2026-10-21 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B24
 import { cellCommandOf } from "./intake/cell-command.js"; // [2026-10-22 01:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 W0 S128-B2
 import { ledgerOnlySentence, buildJobRequest, deliverableMissing, formatQuestion, jobRequestXml, peekSlotAsk, rememberSlotAsk, resolveFormatReply, resolveSwitchReply, singleToolOnly, skillSingleTool, skillSlotOf, SWITCH_OPTIONS, switchQuestion, takeSlotAsk, type SlotAsk } from "./intake/job-request.js"; // [2026-10-21 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B10/B23
 import { isContractRequest, runContractFlow, type ContractDeps } from "./contract-flow.js"; // [2026-10-18 15:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 doc 82
@@ -407,14 +407,16 @@ export async function runAgentTurn({
   // kể cả lượt chốt. Đọc lại giữa lượt là tự đổi phiên giữa chừng nếu có ai xóa
   // ngữ cảnh đúng lúc đó - vừa mất cache vừa khó truy nguyên nhân.
   // [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — chủ nhắn "phiên mới" (1-1): tạm quên đoạn trước, cell tự trả lời, không gọi model
-  if (!isolated && !laBuoc && axis?.role === "owner" && !latest.isGroup && isNewSessionCommand(latest.text ?? "")) {
+  // [2026-11-15 08:17 PM Johnny Chu - Chu Hoàng Anh] owner 15/11: both session gates below sit behind SESSION_ROLLOVER (default off)
+  const phienOn = sessionRolloverOn();
+  if (phienOn && !isolated && !laBuoc && axis?.role === "owner" && !latest.isGroup && isNewSessionCommand(latest.text ?? "")) {
     await compactSession(account.tenantId ?? 0, account.id, latest.threadId); // [2026-10-21 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B11: the session that ends is kept as XML (never throws)
     await startNewSession(account.id, latest.threadId);
     if (meta) meta.session = { signal: "command", compact: true };
     return { text: newSessionReply(), usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: 0, model: "cell-flow", costUsd: 0, cachedTokens: 0, reasoningTokens: 0 }, replyKind: "agent" };
   }
   // [2026-10-21 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B24 (D127-13) — owner / staff 1-1 back after ≥ N h idle (default 6): compact the old session, open a new one, say it in ONE line (Zalo prefixes it)
-  if (!isolated && !laBuoc && meta && (axis?.role === "owner" || axis?.role === "staff") && !latest.isGroup && axis?.surface === "zalo_personal") {
+  if (phienOn && !isolated && !laBuoc && meta && (axis?.role === "owner" || axis?.role === "staff") && !latest.isGroup && axis?.surface === "zalo_personal") {
     try {
       const last = await lastMessageOf(account.id, latest.threadId);
       const gio = sessionIdleHours(account.id); // S127-B18b: per number
@@ -2598,8 +2600,8 @@ export async function runAgentTurn({
   else if (pageGuard.fixedLinks > 0) log.warn({ fixedLinks: pageGuard.fixedLinks }, "Câu trả lời có link cùng website không phải link tool trả — thay bằng link xem trước thật");
   // [2026-10-18 05:17 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 doc 82 §12 D (ca 16:02–16:06): "đã gửi file / đã soạn xong / đã gọi công cụ / sẽ gửi trong 5 phút" mà lượt không giao file thật ⇒ đính chính
   // lượt đã dựng landing page thật ("đã tạo xong bản nháp trang …") không phải câu về file
-  const fileGuard = pageGuard.replaced || builtPageAnswers(buocThat as never).length > 0 || fileSauTraLoi /* W6-23: the file is really built right after this answer */ ? { text: pageGuard.text, replaced: false } : guardUnbackedFileClaim(pageGuard.text, buocThat as never);
-  if (fileGuard.replaced && !pageGuard.replaced) log.warn({ steps: result.steps.length, event: "unbacked_file_claim" }, "Câu trả lời khẳng định đã tạo/gửi file nhưng lượt không giao file thật — thay bằng đính chính");
+  const fileGuard = pageGuard.replaced || builtPageAnswers(buocThat as never).length > 0 || fileSauTraLoi /* W6-23: the file is really built right after this answer */ ? { text: pageGuard.text, replaced: false } : guardUnbackedFileClaim(pageGuard.text, buocThat as never, { userText: batch.map((m) => m.text ?? "").join("\n") });
+  if (fileGuard.replaced && !pageGuard.replaced) log.warn({ steps: result.steps.length, event: "unbacked_file_claim", claim: "claim" in fileGuard ? fileGuard.claim : undefined }, "Câu trả lời khẳng định đã tạo/gửi file nhưng lượt không giao file thật — thay bằng đính chính");
   if ("fakeCodes" in fileGuard && fileGuard.fakeCodes) log.warn({ removed: fileGuard.fakeCodes, event: "fake_ledger_code" }, "Bỏ dòng bịa \"đã lưu vào sổ … mã XX-123\" (mã sổ thật: TL-/JE-/OUT-)"); // [2026-10-18 07:20 PM Johnny Chu - Chu Hoàng Anh]
   // [2026-10-17 11:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — tin CHỈ nhờ tra người ("tìm trong danh bạ …"): câu trả lời đã được kết quả tra THẬT quyết định hết; model (deepseek, ~76k token vào) bỏ qua kết quả và nói "không có" (ca 23:11)
   // ⇒ cell tự viết câu từ kết quả và bỏ câu của model. Tin nhờ GỬI thì không đụng (model còn phải soạn nháp).

@@ -71,8 +71,72 @@ export function claimsFile(text: string): boolean {
   return CLAIMS.some((re) => re.test(p));
 }
 
-export function guardUnbackedFileClaim(text: string, steps: readonly ToolStep[] | undefined): { text: string; replaced: boolean; fakeCodes?: number } {
-  if (!turnDeliveredFile(steps) && claimsFile(text)) return { text: UNBACKED_FILE_NOTICE, replaced: true };
+// [2026-11-14 09:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 (ca thật 21:43 "hôm nay anh lưu gì" ⇒ the listing was replaced by "Em xin đính chính … CHƯA tạo, sửa hay gửi file nào") —
+// a past-tense sentence that names a ledger code which THIS turn's tools returned (journal_find / notebook_search …) REPORTS the record, it is not a claim of what the bot just did.
+// Only claim sentences without such a code still trip the guard ("đã gửi file cho anh" with nothing behind it).
+const LEDGER_CODE = /(?<![\p{L}\p{N}])(?:TL|JE|OUT|JB|EV|NB)-\d{1,12}(?![\p{N}])/giu;
+/** the ledger codes the tools of this turn returned. Pure. */
+export function codesInToolResults(steps: readonly ToolStep[] | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const s of steps ?? []) {
+    for (const r of s.toolResults ?? []) {
+      const o = r.output;
+      const t = textOf(o) || (o && typeof o === "object" ? JSON.stringify(o) : "");
+      for (const m of t.matchAll(LEDGER_CODE)) out.add(m[0].toUpperCase());
+    }
+  }
+  return out;
+}
+// [2026-11-17 11:02 AM Johnny Chu - Chu Hoàng Anh] ca thật nhóm ZEUS 16/11 23:53 + 23:55: "@Biz AI liệt kê / giới thiệu các tính năng" ⇒ cả câu trả lời bị thay bằng
+// "Em xin đính chính … CHƯA tạo, sửa hay gửi file nào". Một câu KỂ KHẢ NĂNG ("em có thể tạo ảnh…", "Boss gửi ý tưởng, em sẽ tạo ảnh…", "• Đang soạn hợp đồng → gửi file
+// Word") không phải lời nhận đã làm. Câu như vậy được bỏ qua khi nó KHÔNG ở thì quá khứ (không "đã / vừa"): câu có từ điều kiện / khả năng, hoặc là dòng liệt kê
+// trong một câu trả lời giới thiệu tính năng. "Đã gửi file cho anh" không có gì phía sau vẫn bị chặn như cũ.
+const PAST = /(?<!\p{L})(?:đã|vừa)\s/iu;
+const CAPABILITY_SENTENCE =
+  /(?<!\p{L})(?:có\s+thể|có\s+khả\s+năng|giúp\s+được|làm\s+được|hỗ\s+trợ|nếu|khi\s+(?:anh|chị|boss|bạn|sếp|mọi\s+người|khách)|ví\s+dụ|chẳng\s+hạn|(?:anh|chị|boss|bạn|sếp|khách)\s+(?:chỉ\s+cần\s+)?(?:gửi|nhắn|cần|muốn|yêu\s+cầu|nói|tag|gõ))(?!\p{L})|→|=>/iu;
+const CAPABILITY_REPLY = /(?<!\p{L})(?:tính\s+năng|chức\s+năng|em\s+có\s+thể|em\s+làm\s+được|em\s+hỗ\s+trợ|em\s+giúp\s+được|khả\s+năng\s+của\s+em)(?!\p{L})/iu;
+const LIST_LINE = /^\s*(?:[-•*+–]|\d{1,2}[.)]|[\p{Extended_Pictographic}️‍]+)\s*/u;
+/** a sentence that describes what the bot CAN do, not what it did. Pure. */
+export function describesCapability(sentence: string, capabilityReply: boolean): boolean {
+  if (PAST.test(sentence)) return false;
+  return CAPABILITY_SENTENCE.test(sentence) || (capabilityReply && LIST_LINE.test(sentence));
+}
+
+/** a claim sentence that names none of `codes` — the ones that still mean "the bot says it did something it did not". Pure. */
+export function unbackedClaims(text: string, codes: ReadonlySet<string>): number {
+  return unbackedClaimSentences(text, codes).length;
+}
+
+/** [2026-11-17 11:20 AM Johnny Chu - Chu Hoàng Anh] the claim sentences themselves — the log names the one that tripped the guard (owner: "vẫn là em xin đính chính" with no way to see why). Pure. */
+export function unbackedClaimSentences(text: string, codes: ReadonlySet<string>, capabilityQuestion = false): string[] {
+  const hits: string[] = [];
+  const p = plain(text);
+  const capabilityReply = CAPABILITY_REPLY.test(p) && p.split("\n").filter((l) => LIST_LINE.test(l)).length >= 3;
+  for (const sentence of p.split(/\n+|(?<=[.!?…])\s+/)) {
+    if (!CLAIMS.some((re) => re.test(sentence))) continue;
+    if (describesCapability(sentence, capabilityReply)) continue;
+    if (capabilityQuestion && !PAST.test(sentence)) continue; // the person asked what the bot CAN do: a present / future sentence answers that
+    const named = [...sentence.matchAll(LEDGER_CODE)].map((m) => m[0].toUpperCase());
+    if (named.some((c) => codes.has(c))) continue;
+    hits.push(sentence.trim());
+  }
+  return hits;
+}
+
+// [2026-11-17 11:21 AM Johnny Chu - Chu Hoàng Anh] ca nhóm ZEUS 17/11 11:20 (lần 3, log unbacked_file_claim có thật) — the person asked about the bot's features:
+// only past-tense claims ("đã gửi file …") still trip the guard.
+const ASKS_CAPABILITY =
+  /(?<!\p{L})(?:tính\s+năng|chức\s+năng|làm\s+được\s+(?:những\s+)?(?:gì|việc\s+gì)|giúp\s+được\s+(?:gì|những\s+gì)|khả\s+năng|giới\s+thiệu\s+(?:lại\s+)?(?:về\s+)?(?:em|bản\s+thân|các|những|tính))(?!\p{L})/iu;
+/** the person's message asks what the bot can do. Pure. */
+export function asksCapabilities(userText: string): boolean {
+  return ASKS_CAPABILITY.test(String(userText ?? "").normalize("NFC"));
+}
+
+export function guardUnbackedFileClaim(text: string, steps: readonly ToolStep[] | undefined, opts: { userText?: string } = {}): { text: string; replaced: boolean; fakeCodes?: number; claim?: string } {
+  if (!turnDeliveredFile(steps) && claimsFile(text)) {
+    const hits = unbackedClaimSentences(text, codesInToolResults(steps), asksCapabilities(opts.userText ?? ""));
+    if (hits.length > 0) return { text: UNBACKED_FILE_NOTICE, replaced: true, claim: hits[0]!.slice(0, 200) };
+  }
   const s = stripFakeLedgerCodes(text);
   return { text: s.text, replaced: false, ...(s.removed > 0 ? { fakeCodes: s.removed } : {}) };
 }

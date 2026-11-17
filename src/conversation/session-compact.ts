@@ -11,6 +11,7 @@
 // Mã tham chiếu (job id, tên tệp) không bao giờ bị cắt: cắt <muc_tieu> trước, rồi <da_lam> cũ nhất. Lưu `threads.compact_xml` (migration 059);
 // planner + lớp ý định đọc nó làm <ngu_canh_phien> cho yêu cầu kế tiếp ("làm tiếp cái file hôm qua"). Persona chat vẫn dùng threads.summary như cũ.
 import { getDb } from "../db/index.js";
+import { env } from "../config/env.js";
 import { createLogger } from "../shared/logger.js";
 
 const log = createLogger("session-compact");
@@ -107,6 +108,8 @@ export async function compactSession(tenantId: number, accountId: string, thread
 
 /** the stored compact of the previous session (≤ 7 days old), or null */
 export async function readSessionCompact(accountId: string, threadId: string, nowMs = Date.now()): Promise<string | null> {
+  // [2026-11-15 08:17 PM Johnny Chu - Chu Hoàng Anh] owner 15/11: no session resume while SESSION_ROLLOVER is off (a compact written before stays unread)
+  if (env.SESSION_ROLLOVER !== true) return null;
   try {
     const r = await getDb().get<{ compact_xml: string | null; compact_at: string | null }>("SELECT compact_xml, compact_at FROM threads WHERE account_id = ? AND thread_id = ?", [accountId, threadId]);
     if (!r?.compact_xml || !r.compact_at || nowMs - Date.parse(r.compact_at) > 7 * 86_400_000) return null;

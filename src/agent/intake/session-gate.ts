@@ -9,8 +9,17 @@
 import { getDb } from "../../db/index.js";
 import { SESSION_BOUNDARY } from "../../conversation/history-store.js";
 import { limitOf } from "../../config/agent-config.js";
+import { env } from "../../config/env.js";
 
 export const SESSION_IDLE_HOURS_DEFAULT = 6;
+
+/**
+ * [2026-11-15 08:17 PM Johnny Chu - Chu Hoàng Anh] owner 15/11: session end / resume rules are OFF until they are redesigned —
+ * env SESSION_ROLLOVER (default false). Off ⇒ no idle new session (no notice), no "phiên mới" command path, no previous-session compact read.
+ */
+export function sessionRolloverOn(): boolean {
+  return env.SESSION_ROLLOVER === true;
+}
 export type SessionSignal = "command" | "idle" | "new_job" | "job_closed";
 
 /**
