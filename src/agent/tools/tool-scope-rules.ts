@@ -45,7 +45,8 @@ export const FLOW_FRAME: Readonly<Record<Flow, FlowFrameEntry>> = {
     domains: ["brain", "research", "document", "media", "meeting", "schedule", "commerce", "zalo", "zalo_group"],
     cap: 16,
     role_cut: false,
-    priority: ["get_datetime", "send_site_media", "tag_member", "get_group_info", "notebook_search", "web_search", "group_brief", "group_save", "group_compile", "group_track", "read_file", "create_word_document", "create_excel_file", "add_reaction", "schedule_task", "send_file"],
+    // [2026-11-17 08:39 PM Johnny Chu - Chu Hoàng Anh] ca nhóm ZEUS 20:36 "tạo ảnh…" ⇒ "công cụ vẽ ảnh chưa được bật" although it is on: create_image was not in this list, so the cap (16) cut it after the site tools
+    priority: ["get_datetime", "send_site_media", "tag_member", "get_group_info", "notebook_search", "web_search", "create_image", "group_brief", "group_save", "group_compile", "group_track", "read_file", "create_word_document", "create_excel_file", "add_reaction", "schedule_task", "send_file"],
   },
   background: { domains: "*", cap: 3, role_cut: false },
   scheduled: { domains: "*", cap: null, role_cut: false },

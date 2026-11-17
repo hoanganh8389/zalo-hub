@@ -50,11 +50,13 @@ export function scopeVerdict(key: string, t: { flow: Flow; surface?: string; all
 }
 
 /** PURE — cắt theo trần của luồng: giữ `priority` trước, rồi tool không phải native (site MCP), rồi phần còn lại theo thứ tự cũ. `owner_chat` không cắt ở đây (vòng A/B/C). */
-export function capKeys(keys: readonly string[], flow: Flow, isNative: (k: string) => boolean): { keep: string[]; dropped: string[] } {
+// [2026-11-17 08:39 PM Johnny Chu - Chu Hoàng Anh] `asked`: tools the message itself asks for ("tạo ảnh …" ⇒ create_image) — never cut by the cap, they rank first
+export function capKeys(keys: readonly string[], flow: Flow, isNative: (k: string) => boolean, asked: ReadonlySet<string> = new Set()): { keep: string[]; dropped: string[] } {
   const frame = FLOW_FRAME[flow];
   if (flow === "owner_chat" || !frame.cap || keys.length <= frame.cap) return { keep: [...keys], dropped: [] };
   const pri = frame.priority ?? [];
   const rank = (k: string): number => {
+    if (asked.has(k)) return -1;
     const i = pri.indexOf(k);
     if (i >= 0) return i;
     return isNative(k) ? 1000 : 500;

@@ -81,7 +81,7 @@ export function buildAgentTools(ctx: ToolContext): Record<string, Tool> {
   const mergedOk = new Set<string>(); // [2026-11-13 08:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 7
   for (const def of listAvailableTools(
     { agent: ctx.agent, account: ctx.account },
-    { isolated: ctx.isolated, axis: ctx.axis, noZalo: ctx.port.zalo === null, guruNotebooks: (ctx.guruNotebookIds?.length ?? 0) > 0, catalog: ctx.catalogPack === true, sender: turnSenderOf(ctx.account, ctx.message), ...(ctx.toolDrops ? { drops: ctx.toolDrops } : {}), mergedOk },
+    { isolated: ctx.isolated, axis: ctx.axis, noZalo: ctx.port.zalo === null, guruNotebooks: (ctx.guruNotebookIds?.length ?? 0) > 0, catalog: ctx.catalogPack === true, sender: turnSenderOf(ctx.account, ctx.message), ...(ctx.toolDrops ? { drops: ctx.toolDrops } : {}), mergedOk, askedText: ctx.message?.text ?? "" },
   )) {
     // S89-Q3: a tool the Hub flipped to quota_reached mid-turn refuses with the reset time (tenant numbers only)
     // S139-HB16: + per-customer-per-day (`per_thread_day`) for a CUSTOMER principal (owner / staff never limited)
@@ -151,6 +151,7 @@ export function turnSenderOf(
 }
 
 import { capKeys, flowOfTurn, roleDomains, scopeVerdict, toolScopeOn } from "./tool-scope.js";
+import { editImageText, isCreateImageRequest } from "../image-flow.js"; // [2026-11-17 08:39 PM Johnny Chu - Chu Hoàng Anh] asked tool survives the cap
 import { CORE_MERGED, CORE_NEW_HOSTS, coreToolsetOn } from "./core-toolset.js";
 import { contextOfTurn, ctxEntry } from "./tool-context.js"; // [2026-11-13 10:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 B2 // [2026-11-13 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 (D001-3)
 import { siteToolDomain } from "./tool-scope-site.js"; // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B10 // [2026-10-26 11:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B8
@@ -161,7 +162,7 @@ const NATIVE_KEYS: ReadonlySet<string> = new Set(TOOL_KEYS);
 
 export function listAvailableTools(
   scope: ToolScope,
-  context: { isolated?: boolean; axis?: ToolAxisScope; noZalo?: boolean; guruNotebooks?: boolean; catalog?: boolean; sender?: TurnSender; /** PHASE-0.127 S127-B3: collects why each tool was left out */ drops?: ToolDrop[]; /** PHASE-001 S001-9: filled with the merged old tools that still pass every gate */ mergedOk?: Set<string> } = {},
+  context: { isolated?: boolean; axis?: ToolAxisScope; noZalo?: boolean; guruNotebooks?: boolean; catalog?: boolean; sender?: TurnSender; /** PHASE-0.127 S127-B3: collects why each tool was left out */ drops?: ToolDrop[]; /** PHASE-001 S001-9: filled with the merged old tools that still pass every gate */ mergedOk?: Set<string>; /** [2026-11-17 08:39 PM Johnny Chu - Chu Hoàng Anh] the turn's text: the tool it asks for survives the cap */ askedText?: string } = {},
 ): ToolDefinition[] {
   // Gộp hai danh sách TẮT thành một tập: tool nằm trong tập là bị loại, bất kể
   // bên nào tắt nó. Đây chính là phép giao của hai tập BẬT, viết theo chiều
@@ -256,7 +257,10 @@ export function listAvailableTools(
   });
   // [2026-10-26 11:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B8 (D141-6) — trần tool của luồng care / group (owner_chat do vòng A/B/C của toolset giữ ≤ 16): giữ tool ưu tiên, tool site MCP, rồi phần còn lại
   if (scopeFlow && (scopeFlow === "care" || scopeFlow === "group")) {
-    const { keep, dropped } = capKeys(passed.map((d) => d.key), scopeFlow, (k) => NATIVE_KEYS.has(k));
+    // [2026-11-17 08:39 PM Johnny Chu - Chu Hoàng Anh] the tool the message asks for survives the cap (case: "tạo ảnh …" in a group lost create_image to 16 other tools)
+    const askedText = context.askedText ?? "";
+    const asked = new Set<string>(isCreateImageRequest(askedText) || editImageText(askedText) !== null ? ["create_image"] : []);
+    const { keep, dropped } = capKeys(passed.map((d) => d.key), scopeFlow, (k) => NATIVE_KEYS.has(k), asked);
     if (dropped.length) {
       const gone = new Set(dropped);
       if (context.drops) for (const k of dropped) if (context.drops.length < 400) context.drops.push({ key: k, gate: "cap", native: NATIVE_KEYS.has(k) });

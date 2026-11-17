@@ -124,3 +124,16 @@ test("B9: nhóm định tuyến turn-router khớp lĩnh vực tool-scope", () =
     }
   }
 });
+
+// [2026-11-17 08:39 PM Johnny Chu - Chu Hoàng Anh] ca nhóm ZEUS 20:36 — "tạo ảnh …" in a group answered "công cụ vẽ ảnh chưa được bật" although it was on: the cap cut it
+test("group cap keeps create_image (priority) and always keeps the tool the message asks for", () => {
+  const site = Array.from({ length: 20 }, (_, i) => `site.tool_${i}`);
+  const keys = [...site, "create_image", "create_voice", "get_datetime"];
+  const native = (k: string) => !k.includes(".");
+  const r = capKeys(keys, "group", native);
+  assert.ok(r.keep.includes("create_image"), "create_image is a group priority now");
+  assert.ok(r.dropped.includes("create_voice"));
+  const asked = capKeys(keys, "group", native, new Set(["create_voice"]));
+  assert.ok(asked.keep.includes("create_voice"), "the tool the message asks for is never cut");
+  assert.equal(asked.keep.length, 16);
+});

@@ -1814,6 +1814,12 @@ export async function runAgentTurn({
             .filter((h) => h.role === "user")
             .map((h) => h.content)
             .slice(-6),
+        // [2026-11-17 08:53 PM Johnny Chu - Chu Hoàng Anh] the assistant's answers of this chat: "tạo ảnh tóm tắt các tính năng" draws that content
+        recentAnswers: async () =>
+          (await getRecentMessages(account.id, latest.threadId).catch(() => []))
+            .filter((h) => h.role !== "user")
+            .map((h) => h.content)
+            .slice(-8),
       });
       if (im) {
         const u = sumUsage(moiBuoc);

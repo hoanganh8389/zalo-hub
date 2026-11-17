@@ -73,3 +73,31 @@ describe("image-flow — câu thành công của tool vẽ", () => {
     assert.doesNotMatch(r!.reply, /chưa vẽ được/);
   });
 });
+
+// [2026-11-17 08:53 PM Johnny Chu - Chu Hoàng Anh] ca nhóm ZEUS 20:51 — "tạo ảnh tóm tắt các tính năng e có nhé" drew 9 empty cards: the prompt writer never saw the features
+describe("image flow — a summary picture draws the chat's content", () => {
+  const features = "@Chu Em có thể hỗ trợ:\n\n• Tra cứu thông tin mới trên web.\n• Tóm tắt nội dung nhóm.\n• Soạn và gửi file Word, Excel.\n• Đặt lịch nhắc.";
+  it("picks the newest list answer, skipping the cell's fixed lines", async () => {
+    const { contentToDraw } = await import("./image-flow.js");
+    const got = contentToDraw([features, "@Chu Em xin đính chính: ở lượt này em CHƯA tạo…", "@Lê Đình Truyền Em chưa vẽ ảnh được ở số này ạ: công cụ vẽ ảnh chưa được bật", "Đang vẽ ảnh, đợi 1-3 phút nhé…"]);
+    assert.ok(got.startsWith("Em có thể hỗ trợ:"), "mention dropped, content kept");
+    assert.ok(got.includes("Đặt lịch nhắc"));
+    assert.equal(contentToDraw(["ok", "Dạ"]), "");
+  });
+  it("hands that content to the prompt writer only when the request names it", async () => {
+    const { runImageFlow } = await import("./image-flow.js");
+    const seen: string[] = [];
+    const deps = {
+      draw: async () => "Đã vẽ và GỬI ảnh",
+      llm: (async (_s: string, user: string) => { seen.push(user); return "A clean infographic poster listing four features in Vietnamese cards"; }) as never,
+      batchHasImage: false,
+      hasRecentImage: async () => false,
+      refDescription: async () => "",
+      recentAnswers: async () => [features],
+    };
+    await runImageFlow("@Biz AI tạo ảnh tóm tắt các tính năng e có nhé", deps);
+    assert.ok(seen[0]!.includes("NỘI DUNG CẦN THỂ HIỆN") && seen[0]!.includes("Đặt lịch nhắc"));
+    await runImageFlow("tạo ảnh chúc mừng 20/11 cho cô giáo, nền hoa", deps);
+    assert.ok(!seen[1]!.includes("NỘI DUNG CẦN THỂ HIỆN"), "a request about something else gets no chat content");
+  });
+});
