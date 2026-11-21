@@ -406,7 +406,11 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
       if (acc.owner_agent === null) patch.ownerAgent = null;
       else {
         const { block, ignoredModes, ignoredStaff, warnings: oaWarnings } = ownerAgentFromBundle(acc.owner_agent);
-        patch.ownerAgent = block;
+        // [2026-11-21 02:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.156 HOTFIX — no groups[] in the bundle = the site could not read them (not "none"): keep the
+        // stored group-secretary settings, so the secretary keeps working and no "dừng nhiệm vụ" wave goes out (case 2026-11-21 13:55).
+        const keptGroups = block.groups === undefined ? current.ownerAgent?.groups : undefined;
+        if (keptGroups?.length) warnings.push(`accounts.${acc.account_id}.owner_agent: thiếu groups - giữ ${keptGroups.length} cài đặt thư ký nhóm đã lưu`);
+        patch.ownerAgent = keptGroups?.length ? { ...block, groups: keptGroups } : block;
         for (const m of ignoredModes) ignored.add(m === "principal.user_hash" ? `accounts.${acc.account_id}.owner_agent.principal.user_hash` : `accounts.${acc.account_id}.owner_agent.modes.${m}`);
         // W2-8: dòng staff hỏng/trùng ⇒ chỉ báo chỉ số dòng (không UID/hash); > 20 ⇒ cảnh báo, giữ 20 người đầu
         for (const s of ignoredStaff) ignored.add(`accounts.${acc.account_id}.owner_agent.${s}`);

@@ -19,6 +19,14 @@ export type FollowChange = { gid: string; on: boolean; setting: OwnerAgentGroup 
 
 /** Nhóm đổi trạng thái theo dõi giữa hai bản cài đặt (thuần) */
 export function followChanges(prev: readonly OwnerAgentGroup[] | undefined, next: readonly OwnerAgentGroup[] | undefined): FollowChange[] {
+  // [2026-11-21 02:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.156 HOTFIX — case 2026-11-21 13:55: a bundle came WITHOUT owner_agent.groups (site upload left the
+  // group secretary unloaded) ⇒ every followed group got "dừng nhiệm vụ thư ký". A missing list is UNKNOWN, never "all off". An unknown previous list
+  // (cell restart, or right after such a case) announces only a single newly followed group (the owner's first follow on the web), never a restore wave.
+  if (next === undefined) return [];
+  if (prev === undefined) {
+    const on = next.filter((g) => g.follow);
+    return on.length === 1 ? [{ gid: on[0]!.gid, on: true, setting: on[0]! }] : [];
+  }
   const before = new Map((prev ?? []).map((g) => [g.gid, g.follow]));
   const out: FollowChange[] = [];
   for (const g of next ?? []) if ((before.get(g.gid) ?? false) !== g.follow) out.push({ gid: g.gid, on: g.follow, setting: g });

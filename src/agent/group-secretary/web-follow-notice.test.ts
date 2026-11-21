@@ -25,6 +25,20 @@ describe("PHASE-0.124 B10 — web-follow-notice", () => {
     assert.deepEqual(wf.followChanges([g("1234", true)], [g("1234", true)]), []);
   });
 
+  // [2026-11-21 02:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.156 HOTFIX — case 2026-11-21 13:55: bundle without groups ⇒ "dừng nhiệm vụ" in every followed group.
+  it("bundle THIẾU groups (site không đọc được) ⇒ không báo dừng nhóm nào; khôi phục sau đó ⇒ không báo bắt đầu hàng loạt", async () => {
+    const followed = [g("900000011", true), g("900000012", true), g("900000013", true)];
+    assert.deepEqual(wf.followChanges(followed, undefined), [], "thiếu danh sách = không biết, không phải tắt hết");
+    assert.deepEqual(wf.followChanges(undefined, followed), [], "danh sách cũ không biết + nhiều nhóm đang theo dõi = khôi phục, không phải chủ vừa bật");
+    const sent: string[] = [];
+    const deps = { send: async (_g: string, t: string) => void sent.push(t), nameOf: async () => "Tly Huy Twinclaw, Hải Py" };
+    assert.equal(await wf.announceWebFollowChanges("acc-9", followed, undefined, deps), 0);
+    assert.equal(await wf.announceWebFollowChanges("acc-9", undefined, followed, deps), 0);
+    assert.deepEqual(sent, []);
+    assert.equal(wf.followChanges([], undefined).length, 0);
+    assert.equal(wf.followChanges([g("900000014", true)], []).length, 1, "danh sách rỗng TƯỜNG MINH vẫn là tắt thật");
+  });
+
   it("bật trên web ⇒ đúng một tin báo vào ĐÚNG nhóm, dùng tên nhóm và mẫu chủ đã duyệt", async () => {
     const sent: [string, string][] = [];
     const tpl = 'Thư ký nhóm "{nhóm}" bắt đầu. Người được giao: {người được giao}. Dừng: "@trợ lý tắt theo dõi".';
