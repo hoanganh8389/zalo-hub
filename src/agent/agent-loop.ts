@@ -2637,6 +2637,15 @@ export async function runAgentTurn({
       log.info({ chars: ban.reply.length }, "Cell nối nháp gửi file vừa tạo (bàn giao sau khi tạo)");
     }
   } catch (err) {
+  // [2026-11-22 08:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L4 — the answer used web pages of the Kho ⇒ their source lines, written by code (the model never writes a URL)
+  if (!degenerate.replaced && axis?.webSources?.length) {
+    const { webSourceLines } = await import("../link-learn/web-cite.js");
+    const nguon = webSourceLines(axis.webSources, finalText, botTimeZone());
+    if (nguon) {
+      finalText = `${finalText}\n\n${nguon}`;
+      log.info({ sources: axis.webSources.length, refs: axis.webSources.map((s) => s.ref) }, "Cell nối nguồn trang web đã đọc vào câu trả lời");
+    }
+  }
     log.warn({ err: forLog((err as { message?: unknown } | null)?.message, 200) }, "Bàn giao sau khi tạo lỗi - bỏ qua");
   }
   // [2026-10-22 05:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S127-SK4 / SK5 (Q-SK-5) — one small line by code: the skill this answer followed, or the skill being rebuilt; "" otherwise

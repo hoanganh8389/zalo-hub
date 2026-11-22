@@ -127,6 +127,8 @@ export type TurnAxis = {
   route?: TurnRoute;
   /** PHASE-0.88: one row per MCP tools/call of the turn (canonical tool name) - trace `mcp_calls`, never args/body */
   mcpCalls?: McpCallTrace[];
+  /** [2026-11-22 08:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L4 — web pages of the Kho this turn READ (vault.get); code appends their "Nguồn:" lines to the answer */
+  webSources?: import("../link-learn/web-cite.js").WebSource[];
   /** PHASE-0.90 (R-CONTACT-ID): ContactOut of the turn - hashes only, set by the adapter */
   contact?: import("../brain-core/trace/turn-meta.js").ContactOutTrace;
   /**

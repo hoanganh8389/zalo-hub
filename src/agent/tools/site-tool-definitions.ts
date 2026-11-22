@@ -42,6 +42,7 @@ import { bizcityRememberContactKnown, bizcityScenarioAskGate } from "./scenario-
 import { bizcityScenarioNeedsReadBack } from "./scenario-match.js";
 import { getRecentMessages } from "../../conversation/history-store.js";
 import { bizcityCapDeniedText } from "./cap-denied.js";
+import { addWebSource, webSourceOf } from "../../link-learn/web-cite.js"; // [2026-11-22 08:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L4
 import { captureGraphEvidence } from "../notebook-graph.js"; // [2026-10-27 11:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.143 — the model's own notebook_graph_ask feeds the gate too
 import { checkSiteArgs, siteArgsProblemText } from "./site-args-check.js"; // [2026-10-21 01:03 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 ACI (doc 96 P-6)
 
@@ -280,7 +281,9 @@ export function siteToolDefinition(d: SiteToolDescriptor, nativeKeys: ReadonlySe
           if (guestRun?.ok && interpretMcpResult(r).kind !== "ok") await guestRun.release().catch(() => {});
           recordMcpCall(axis as TurnAxis, { tool: d.name, ms: Date.now() - t0, ok: interpretMcpResult(r).kind === "ok", degraded: false });
           // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.98 S98-M1 — ảnh https của kết quả ⇒ danh sách cho phép của lượt (send_site_media)
-          { const o = interpretMcpResult(r); if (o.kind === "ok") bizcityCollectSiteMedia(axis as TurnAxis, o.data); if (o.kind === "ok") captureGraphEvidence(axis as TurnAxis, d.name, o.data); }
+          { const o = interpretMcpResult(r); if (o.kind === "ok") bizcityCollectSiteMedia(axis as TurnAxis, o.data); if (o.kind === "ok") captureGraphEvidence(axis as TurnAxis, d.name, o.data);
+            // [2026-11-22 08:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L4 — a web page of the Kho READ in this turn ⇒ its source line is appended by code at the end
+            if (o.kind === "ok") { const ax = axis as TurnAxis; addWebSource((ax.webSources ??= []), webSourceOf(d.name, o.data)); } }
           // write.idempotency: a timed-out write on a Zalo owner/staff 1-1 turn is retried in the background (same key)
           // and its result is delivered later into this thread; elsewhere (web, cap reached) the plain failure text stays
           if (!customer && !r.ok && r.kind === "timeout" && !d.readOnly && lateWriteEligible({ port: ctx.port, axis: axis as TurnAxis, isGroup: ctx.message?.isGroup !== false, isolated: ctx.isolated, simulate: ctx.simulate })) {
