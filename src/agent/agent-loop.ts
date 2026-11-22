@@ -2572,7 +2572,13 @@ export async function runAgentTurn({
     const chotGoc = chot?.trim();
     const chotSach = chotGoc ? stripFileDenial(chotGoc, fileSauTraLoi || fileMadeIn(result.steps as never), fileAsked) : { text: "", removed: 0 };
     if (chotSach.removed) log.warn({ event: "file_denial_removed", removed: chotSach.removed, path: "wrap_up" }, "Bỏ câu nói chưa có file trong khi file của lượt có gửi");
-    const chotText = chotGoc ? chotSach.text : chotGoc;
+    let chotText = chotGoc ? chotSach.text : chotGoc;
+    // [2026-11-22 09:19 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L4 — a turn that hit the step limit after reading Kho web pages cites them too
+    if (chotText && axis?.webSources?.length) {
+      const { withWebSources } = await import("../link-learn/web-cite.js");
+      const nguon = withWebSources(chotText, axis.webSources, botTimeZone());
+      if (nguon.added) { chotText = nguon.text; log.info({ sources: axis.webSources.length, path: "wrap_up" }, "Cell nối nguồn trang web đã đọc vào câu trả lời"); }
+    }
     cauTraLoiCuoi = chotText ?? ""; // W6-23: the file built after the answer reads this answer
     return {
       text: chotText || STEP_LIMIT_REPLY,
@@ -2639,11 +2645,11 @@ export async function runAgentTurn({
   } catch (err) {
   // [2026-11-22 08:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L4 — the answer used web pages of the Kho ⇒ their source lines, written by code (the model never writes a URL)
   if (!degenerate.replaced && axis?.webSources?.length) {
-    const { webSourceLines } = await import("../link-learn/web-cite.js");
-    const nguon = webSourceLines(axis.webSources, finalText, botTimeZone());
-    if (nguon) {
-      finalText = `${finalText}\n\n${nguon}`;
-      log.info({ sources: axis.webSources.length, refs: axis.webSources.map((s) => s.ref) }, "Cell nối nguồn trang web đã đọc vào câu trả lời");
+    const { withWebSources } = await import("../link-learn/web-cite.js");
+    const nguon = withWebSources(finalText, axis.webSources, botTimeZone());
+    if (nguon.added) {
+      finalText = nguon.text;
+      log.info({ sources: axis.webSources.length, refs: axis.webSources.map((s) => s.ref), path: "final" }, "Cell nối nguồn trang web đã đọc vào câu trả lời");
     }
   }
     log.warn({ err: forLog((err as { message?: unknown } | null)?.message, 200) }, "Bàn giao sau khi tạo lỗi - bỏ qua");
