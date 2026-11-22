@@ -1699,6 +1699,11 @@ export async function runAgentTurn({
       // [2026-10-18 06:16 PM Johnny Chu - Chu Hoàng Anh] doc 82 §13 FV-11 — file trùng tên một tài liệu đang làm nhưng byte khác mọi bản ⇒ hỏi "bản anh/chị tự sửa từ vN?"
       let hoiSuaTay = "";
       try {
+    // [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L2 (Q153-L1) — owner / staff sent ONLY a link (or answered the link question): the cell's own sentence, no model
+    if (axis?.linkReply && !isolated) {
+      log.info({ chars: axis.linkReply.length }, "Cell tự trả lời tin chỉ có link (câu hỏi / đã nhận link)");
+      return { text: axis.linkReply, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: 0, model: "cell-flow", costUsd: 0, cachedTokens: 0, reasoningTokens: 0 }, replyKind: "agent", reasoningEffort: effortLuot };
+    }
         const vs = versionStoreFor(account.id);
         for (const name of axis.captureAck.names) {
           const doc = listStoredDocuments(account.id, latest.threadId).filter((x) => x.fileName === name).sort((a, b) => b.savedAt - a.savedAt)[0];

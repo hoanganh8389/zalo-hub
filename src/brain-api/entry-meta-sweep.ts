@@ -434,8 +434,12 @@ let timer: ReturnType<typeof setInterval> | null = null;
 export function startEntryMetaSweep(deps: SweepDeps = {}): void {
   if (timer) return;
   // [2026-10-25] PHASE-0.134 D134-14 — the same beat (5 min since 2026-10-25) retries the readable copies of assistant-made files whose row was not TL- yet
-  timer = setInterval(() => { void sweepEntryMeta(deps).catch(() => 0); void flushGeneratedSources(deps.call ? { call: deps.call } : {}).catch(() => 0); }, SWEEP_MS);
+  // [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L2 — the same beat picks the link notes a person put in from the Kho dialog (journal.find kind common.link, pending)
+  timer = setInterval(() => { void sweepEntryMeta(deps).catch(() => 0); void flushGeneratedSources(deps.call ? { call: deps.call } : {}).catch(() => 0); void import("../link-learn/link-learn-sweep.js").then((m) => m.sweepLinkLearn(deps.call ? { call: deps.call } : {})).catch(() => 0); void import("../link-learn/site-crawl-sweep.js").then((m) => m.sweepSiteCrawl(deps.call ? { call: deps.call } : {})).catch(() => 0); }, SWEEP_MS); // [2026-11-22 07:02 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C2 — + website jobs (they start their own 60-second beat)
   timer.unref?.();
+  // [2026-11-22 07:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C2 — a website job waiting when the cell restarts is picked up ~30 s after boot, not 5 minutes later
+  const first = setTimeout(() => { void import("../link-learn/site-crawl-sweep.js").then((m) => m.sweepSiteCrawl(deps.call ? { call: deps.call } : {})).catch(() => 0); }, 30_000);
+  first.unref?.();
 }
 
 export function stopEntryMetaSweep(): void {

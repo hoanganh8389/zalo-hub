@@ -36,6 +36,8 @@ export type TurnAxis = {
   /** set by BC-13 when files of this batch were queued for the notebook - told to the model as one line */
   captureNote?: string;
   // [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — chủ CHỈ gửi tệp (không gõ chữ nào) và tệp đã vào hộp thư lưu: cell tự trả lời cố định, KHÔNG gọi model (model đọc lại lịch sử và làm lại các việc cũ, ca thật: gửi lại báo cáo thu chi)
+  /** [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L2 (Q153-L1) — a link-only message of the owner / staff: the cell's own sentence (the question, or "đã nhận link"), no model call */
+  linkReply?: string;
   captureAck?: { names: string[]; notebook: string; /** [2026-10-27 09:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B6 — photos of the same batch + messages the batcher cap dropped */ images?: number; overflow?: number };
   /** [2026-10-18 02:15 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 S121-M3 — set while a meeting is open in this chat (what was gathered so far) - told to the model as one line */
   meetingNote?: string;

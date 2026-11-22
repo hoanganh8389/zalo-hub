@@ -531,6 +531,37 @@ async function xuLyLuot(
         axis.captureNote = captureFilesOffLine(axis.role);
       }
 
+      // [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L2 (Q153-L1) — owner / staff 1-1, no file: a message that is ONLY a link ⇒ the cell asks "nghiên cứu để lưu
+      // vào Kho tri thức không?" (1 / 2 / 0); the answer is read by code ⇒ the link job starts in the background and its result comes back to this chat. Never in a group.
+      if (isAgentRole(axis.role) && !latest.isGroup && axis.capture.remember && axis.tenantId > 0 && axis.userHash && attachmentsOf(batch).length === 0) {
+        const { linkIntake } = await import("../link-learn/link-intake.js");
+        const { bizcityNotifyThread, bizcityStartLinkLearn, linkLearnOn } = await import("../link-learn/link-learn-sweep.js");
+        const said = batch.filter((m) => !m.isSelf).map((m) => m.text ?? "").join("\n").trim();
+        const step = linkLearnOn() ? linkIntake(`${config.id}|${latest.threadId}`, said, Date.now()) : null;
+        if (step) {
+          axis.linkReply = step.reply;
+          if (step.kind === "start") {
+            const out = bizcityStartLinkLearn(
+              { scope: { keyId: axis.tenantId, accountId: config.id, principalHash: axis.userHash, turnId: `lk-${turnId}` }, who: { accountId: config.id, threadId: latest.threadId }, url: step.url, depth: step.depth, folder: "05", from: "zalo" },
+              (text) => bizcityNotifyThread(config.id, latest.threadId, text),
+            );
+            if (out === "capped") axis.linkReply = "Hôm nay em đã đọc đủ 20 link cho số này rồi, Boss gửi lại link này vào ngày mai nhé.";
+            else if (out === "duplicate") axis.linkReply = "Em đang đọc đúng link này rồi, xong em báo kết quả ngay.";
+          } else if (step.kind === "site_start") {
+            // [2026-11-22 07:51 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C4 — "học cả website": the website job (same note + meta as the Kho dialog); a busy slot / a refused write
+            // is said back in this chat by the start itself; the result comes when the reading ends (≤ 2 messages after the answer)
+            const { bizcityStartSiteCrawl } = await import("../link-learn/site-crawl-sweep.js");
+            const { hostOf } = await import("../link-learn/link-url.js");
+            // [2026-11-22 08:09 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C4 — awaited: the ONE reply is the acceptance or the reason (busy / off / refused), never both
+            const started = await bizcityStartSiteCrawl(
+              { scope: { keyId: axis.tenantId, accountId: config.id, principalHash: axis.userHash, turnId: `sc-${turnId}` }, host: hostOf(step.url), url: step.url, folder: "05" },
+              (text) => bizcityNotifyThread(config.id, latest.threadId, text),
+            ).catch(() => ({ out: "failed" as const, text: "Em chưa xếp được việc học website này. Boss thử lại sau ít phút nhé." }));
+            axis.linkReply = started.text;
+          }
+          log.info({ step: step.kind }, "Tin chỉ có link: cell tự xử lý");
+        }
+      }
       // Circuit breaker LLM theo tenant (1c-3): mạch mở ⇒ không gọi Hub, ném
       // ra để nhánh catch ghi trace + im lặng (không nhắn câu lỗi cho khách).
       assertCircuitClosed(tenantIdOf(config.id));
