@@ -9,7 +9,7 @@ import type { TurnSurface } from "./turn-role.js";
  * rule absent). The owner's UID/user_hash never appear in the prompt.
  */
 
-export type PromptAxis = ToolAxisScope & { captureNote?: string; meetingNote?: string; fileHistoryNote?: string; /** BC-7: chỉ để chọn khối định dạng kênh (channel-format.ts) */ surface?: TurnSurface; focusNotebookId?: number; /** PHASE-0.143 S143-B2: the graph evidence block of the focused notebook */ evidenceNote?: string; /** PHASE-0.106 S106-B2/B6 */ cellChat?: { baseSummary?: string; preferTool?: string; preferLabel?: string } };
+export type PromptAxis = ToolAxisScope & { captureNote?: string; meetingNote?: string; fileHistoryNote?: string; /** BC-7: chỉ để chọn khối định dạng kênh (channel-format.ts) */ surface?: TurnSurface; focusNotebookId?: number; /** PHASE-0.143 S143-B2: the graph evidence block of the focused notebook */ evidenceNote?: string; /** PHASE-0.106 S106-B2/B6 */ cellChat?: { baseSummary?: string; preferTool?: string; preferLabel?: string }; /** [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — "Lời dặn của chủ" of this turn, above the Guru */ standingSection?: string };
 
 /** S89-B5: one line when the person asked inside one notebook (Ask Brain focus). No tool name (tool rules live elsewhere). */
 export function focusNoteLine(notebookId: number): string {

@@ -76,16 +76,26 @@ export async function skillForTurn(input: { tenantId: number; items: readonly Sk
  * No model / error / unreadable answer ⇒ the CODE fallback = today's behaviour: #1 if it is a "phrase" hit, otherwise nothing (a wrong pin hurts more than a miss).
  */
 export const skillChoiceSchema = z.object({ skill: z.string().max(64).nullable() }).strict();
-export type SkillChoice = { pick: SkillMatch | null; reason: "confirmed" | "denied" | "no_router_model" | "llm_error" | "unreadable" | "not_needed"; by: "model" | "code" };
+export type SkillChoice = { pick: SkillMatch | null; reason: "confirmed" | "denied" | "no_router_model" | "llm_error" | "unreadable" | "not_needed" | "chooser_off"; by: "model" | "code" };
+
+/**
+ * [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8 (doc 22 K8, R-ASSISTANT-FIRST AF-12: no LLM call before the turn to pick) — the small-model chooser sits behind `SKILL_CHOOSER` (env, way back):
+ * `off` (default, also when empty) ⇒ code only: the #1 candidate is pinned when it is an exact trigger-phrase hit, otherwise none (the model can still
+ * read a skill itself with `skills.get` inside its own loop) · `on` ⇒ the old chooser. Removed for good through R-REDUCTION-AUDIT after measurement.
+ */
+export function skillChooserMode(): "on" | "off" {
+  return (process.env.SKILL_CHOOSER ?? "off").trim().toLowerCase() === "on" ? "on" : "off";
+}
 
 /** pure: does this list need the router model? */
 export const skillNeedsChooser = (c: readonly SkillMatch[]): boolean => c.length >= 2 || (c.length === 1 && c[0]!.strength === "words");
 
-export async function chooseSkill(i: { text: string; candidates: readonly SkillMatch[]; descriptionOf: (name: string) => string; llm: SmallLlm | null }): Promise<SkillChoice> {
+export async function chooseSkill(i: { text: string; candidates: readonly SkillMatch[]; descriptionOf: (name: string) => string; llm: SmallLlm | null; /** [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8 */ off?: boolean }): Promise<SkillChoice> {
   const c = i.candidates.slice(0, 3);
   if (c.length === 0) return { pick: null, reason: "not_needed", by: "code" };
   if (!skillNeedsChooser(c)) return { pick: c[0]!, reason: "not_needed", by: "code" };
-  const fallback = (reason: "no_router_model" | "llm_error" | "unreadable"): SkillChoice => ({ pick: c[0]!.strength === "phrase" ? c[0]! : null, reason, by: "code" });
+  const fallback = (reason: "no_router_model" | "llm_error" | "unreadable" | "chooser_off"): SkillChoice => ({ pick: c[0]!.strength === "phrase" ? c[0]! : null, reason, by: "code" });
+  if (i.off) return fallback("chooser_off"); // [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8 — AF-12: no model call before the turn
   if (!i.llm) return fallback("no_router_model");
   const sys =
     `Bạn là ${SKILL_CONFIRM_MARKER} của trợ lý trên Zalo. Chủ đã duyệt các SKILL (mỗi skill là quy trình làm MỘT loại việc). Dưới đây là tối đa 3 skill ứng viên mà câu của chủ trùng chữ. ` +

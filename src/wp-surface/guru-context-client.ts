@@ -8,6 +8,7 @@ import { bizcityClampMinScore, CONSULT_DEFAULT_MIN_SCORE } from "../agent/consul
 import type { BizCityConsultTurn } from "../agent/turn-axis.js";
 // [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2/B6 — khối `policy` (brain-policy@1) cạnh `consult`
 import { bizcityBrainPolicyOf, type BrainPolicyTurn } from "../agent/policy/brain-policy.js";
+import { standingOfProfile, type StandingSkill } from "../skills/standing.js"; // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3
 
 const log = createLogger("guru-context");
 
@@ -49,6 +50,8 @@ export type GuruProfile = {
   /** [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — brain-policy@1.0.0 (INTERFACES I-1); cell cũ bỏ qua; đọc qua bizcityBrainPolicyOf */
   policy?: unknown;
   compose?: { prefer?: string; engine_rules?: string; engine_rules_text?: string; engine_rules_version?: string };
+  /** [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — doc 22 K4: the site's approved · always skills for everyone (optional; an older site sends none) */
+  standing?: unknown;
 };
 export type GuruBlock = { kind: string; label?: string; ref?: string; text: string };
 
@@ -82,6 +85,32 @@ export function invalidateGuru(keyId: number, refs: readonly string[]): number {
     }
   }
   return n;
+}
+
+// [2026-11-23 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K10 — which numbers of a key hold a cached profile of these refs (all refs when empty): the invalidate route pulls them again at once
+export function cachedGuruKeys(keyId: number, refs: readonly string[]): { accountId: string; ref: string }[] {
+  const want = new Set(refs);
+  const out: { accountId: string; ref: string }[] = [];
+  for (const k of profiles.keys()) {
+    const [key, accountId = "", ref = ""] = k.split("|");
+    if (Number(key) === keyId && (want.size === 0 || want.has(ref))) out.push({ accountId, ref });
+  }
+  return out;
+}
+
+/**
+ * [2026-11-23 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K10 — the "always · everyone" skills (name + version) this cell holds for one number right now,
+ * from the cached Guru profile(s) of that number (newest wins). `held: false` ⇒ nothing cached: the next message pulls a fresh profile. For the site's "đã nhận" check.
+ */
+export function standingHeld(keyId: number, accountId: string): { held: boolean; items: { name: string; version: number }[]; at: string } {
+  let best: { profile: GuruProfile; at: number } | null = null;
+  for (const [k, v] of profiles) {
+    const [key, acc] = k.split("|");
+    if (Number(key) === keyId && acc === accountId && (!best || v.at > best.at)) best = { profile: v.profile, at: v.at };
+  }
+  if (!best) return { held: false, items: [], at: "" };
+  const items = standingOfProfile((best.profile as { standing?: unknown }).standing).map((s) => ({ name: s.name, version: s.version }));
+  return { held: true, items, at: new Date(best.at).toISOString() };
 }
 
 /** Bản profile đã cache (bất kể tuổi) - A7.1 dùng khi lấy trước quá hạn */
@@ -206,6 +235,8 @@ export type GuruTurn = {
   productCatIds: number[];
   /** [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — brain-policy@1 của Guru (null = site chưa gửi ⇒ chạy như trước); guruToolsOff đã ánh xạ sang khoá tool cell */
   policy: BrainPolicyTurn | null;
+  /** [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — the Guru profile's always-skills for everyone (parsed); absent / old site ⇒ [] */
+  standing?: StandingSkill[];
 };
 
 /**
@@ -310,6 +341,7 @@ export async function guruForTurn(
     consult: bizcityGuruConsultOf(profile.consult, policy),
     productCatIds: bizcityProductCatIdsOf(profile.scope?.product_cat_ids),
     policy,
+    standing: standingOfProfile(profile.standing), // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3
     // [2026-10-12 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 D100-25 owner-only — bundle cũ còn `journal.guest_capture`/`guest_capture_threads`/`guest_journal_kinds` ⇒ bỏ qua, không đọc, không hành động
   };
 }

@@ -43,6 +43,7 @@ import { toolKeysRoutes } from "./routes/tool-keys-routes.js"; // [2026-10-13 09
 import { traceRoutes } from "./routes/trace-routes.js";
 import { tuningRoutes } from "./routes/tuning-routes.js";
 import { entryMetaRoutes } from "./routes/entry-meta-routes.js"; // [2026-10-25 04:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 old-file re-read status
+import { siteCrawlRoutes } from "./routes/site-crawl-routes.js"; // [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW — card "🌐 Học website"
 import { docReadsRoutes } from "./routes/doc-reads-routes.js"; // [2026-10-25 09:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-C1/C3 — menu "📄 Đọc tài liệu"
 import { turnContextRoutes } from "./routes/turn-context-routes.js"; // [2026-10-24 03:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-C2
 import { visionRoutes } from "./routes/vision-routes.js";
@@ -201,6 +202,7 @@ export function buildDashboardApp(): Hono {
   app.route("/api/consult", consultRoutes);
   app.route("/api/tuning/context", turnContextRoutes); // [2026-10-24 03:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-C2 — Turn Context: config · turns · preview · eval (mounted before /api/tuning)
   app.route("/api/entry-meta", entryMetaRoutes); // [2026-10-25 04:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 — re-read sweep status (read-only)
+  app.route("/api/site-crawl", siteCrawlRoutes); // [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW — GET status of the website jobs · POST /sweep (one beat now)
   app.route("/api/doc-reads", docReadsRoutes); // [2026-10-25 09:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-C1/C3 — nhật ký đọc tài liệu (GET daily · GET list · POST :id/reread)
   app.route("/api/tuning", tuningRoutes);
   app.route("/api/vision", visionRoutes);

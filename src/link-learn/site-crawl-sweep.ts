@@ -29,6 +29,16 @@ export type SiteSweepDeps = {
   step?: typeof stepSiteCrawl;
 };
 
+// [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW — what the last beat saw, for the dashboard "Học website" (in memory; a restart empties it until the next beat ≤ 30 s).
+//   One line per Kho scanned, plus the tenants whose numbers have NO owner (no principal hash / owner user) — their Kho is never scanned, so a job queued there waits forever.
+export type SiteSweepKho = { tenantId: number; accountId: string; owner: string; ok: boolean; code?: string; jobs: { ref: string; host: string; state: string; stored: number; kept: number; limit: number; found: number; updated_at: string; waiting: boolean; want?: string }[] };
+export type SiteSweepStatus = { on: boolean; at: string | null; ms: number; beat60: boolean; running: number; accounts: number; kho: SiteSweepKho[]; unowned: { tenantId: number; accounts: string[] }[]; error?: string };
+let last: SiteSweepStatus = { on: false, at: null, ms: 0, beat60: false, running: 0, accounts: 0, kho: [], unowned: [] };
+export function siteCrawlStatus(): SiteSweepStatus {
+  return { ...last, on: siteCrawlOn(), beat60: !!timer };
+}
+
+let unownedLoggedAt = 0; // one line / 30 min, the 60-second beat would repeat it
 let sweeping = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -56,12 +66,21 @@ export async function sweepSiteCrawl(deps: SiteSweepDeps = {}): Promise<number> 
   if (sweeping) return -1;
   sweeping = true;
   let running = 0;
+  const t0 = Date.now();
+  const kho: SiteSweepKho[] = [];
+  const unowned = new Map<number, string[]>();
+  let error: string | undefined;
+  let nAcc = 0;
   try {
     const accounts = await (deps.accounts ?? listEnabledAccounts)().catch(() => []);
+    nAcc = accounts.length;
     const seen = new Set<string>();
+    const ownedTenants = new Set(accounts.filter((a) => a.ownerAgent?.principal?.userHash && (a.ownerUserId ?? "").trim()).map((a) => a.tenantId));
     for (const acc of accounts) {
       const hash = acc.ownerAgent?.principal?.userHash;
       const owner = (acc.ownerUserId ?? "").trim();
+      // [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW — a number without owner is listed (its tenant has no scanned Kho when none of its numbers has one)
+      if ((!hash || !owner) && !ownedTenants.has(acc.tenantId)) unowned.set(acc.tenantId, [...(unowned.get(acc.tenantId) ?? []), acc.id]);
       if (!hash || !owner || seen.has(`${acc.tenantId}|${owner}`)) continue;
       seen.add(`${acc.tenantId}|${owner}`);
       const scope: SiteToolScope = { keyId: acc.tenantId, accountId: acc.id, principalHash: hash, turnId: `scs-${acc.tenantId}-${Date.now().toString(36)}` };
@@ -69,11 +88,13 @@ export async function sweepSiteCrawl(deps: SiteSweepDeps = {}): Promise<number> 
       // [2026-11-22 07:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C2 — a refused find and a found website job each leave one line (a silent beat could not be told from a beat that never ran)
       if (!r?.ok || !Array.isArray(r.data.items)) {
         log.warn({ tenant: acc.tenantId, code: r && !r.ok ? r.code : "no_answer" }, "Học website: site không trả danh sách việc");
+        kho.push({ tenantId: acc.tenantId, accountId: acc.id, owner, ok: false, code: r && !r.ok ? String(r.code ?? "error") : "no_answer", jobs: [] });
         continue;
       }
       const sites = (r.data.items as Record<string, unknown>[]).map((row) => siteJobOf(row as never)).filter((j): j is NonNullable<typeof j> => !!j);
       if (sites.length) log.info({ tenant: acc.tenantId, jobs: sites.map((j) => `${j.ref}:${j.crawl.state}`) }, "Học website: tìm thấy việc");
       const allowed = runnableOf(sites);
+      kho.push({ tenantId: acc.tenantId, accountId: acc.id, owner, ok: true, jobs: sites.map((j) => ({ ref: j.ref, host: j.host, state: j.crawl.state, stored: j.crawl.stored ?? 0, kept: j.crawl.kept ?? 0, limit: j.crawl.limit ?? 200, found: j.crawl.found ?? 0, updated_at: j.crawl.updated_at ?? "", waiting: !allowed.has(j.entryId), ...(j.want && j.want.at > (j.crawl.want_seen ?? "") ? { want: j.want.do } : {}) })) });
       for (const job of sites) {
         if (!allowed.has(job.entryId)) { running++; continue; } // PHASE-0.153 S153-C5 — waits in the queue (still counts: the 60-second beat keeps going)
         const state = await (deps.step ?? stepSiteCrawl)(job, { ...scope, turnId: `sc-${job.entryId}-${Date.now().toString(36)}` }, { accountId: acc.id, ownerKey: `${acc.tenantId}|${owner}` }, deps.crawl ?? {});
@@ -81,10 +102,13 @@ export async function sweepSiteCrawl(deps: SiteSweepDeps = {}): Promise<number> 
       }
     }
   } catch (err) {
-    log.warn({ err: err instanceof Error ? err.message : String(err) }, "Vòng học website lỗi");
+    error = err instanceof Error ? err.message : String(err);
+    log.warn({ err: error }, "Vòng học website lỗi");
   } finally {
     sweeping = false;
   }
+  last = { on: true, at: new Date().toISOString(), ms: Date.now() - t0, beat60: !!timer, running, accounts: nAcc, kho, unowned: [...unowned].map(([tenantId, ids]) => ({ tenantId, accounts: ids })), ...(error ? { error } : {}) };
+  if (unowned.size && Date.now() - unownedLoggedAt > 30 * 60_000 && (unownedLoggedAt = Date.now())) log.info({ tenants: [...unowned.keys()] }, "Học website: tenant chưa có số của chủ — Kho không được quét");
   if (running && !timer) {
     timer = setInterval(() => {
       void sweepSiteCrawl(deps).then((n) => {
@@ -158,4 +182,5 @@ export function resetSiteCrawlSweepForTest(): void {
   if (timer) clearInterval(timer);
   timer = null;
   sweeping = false;
+  last = { on: false, at: null, ms: 0, beat60: false, running: 0, accounts: 0, kho: [], unowned: [] };
 }

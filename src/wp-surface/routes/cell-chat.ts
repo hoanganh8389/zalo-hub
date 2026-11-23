@@ -9,6 +9,7 @@ import { quickCreateBuiltins } from "../../agent/cell-chat/quick-create.js";
 import { listPacks } from "../../brain-core/packs/store.js";
 import { getRecentMessages, type StoredMessage } from "../../conversation/history-store.js";
 import { getSkillPlan } from "../../skills/skill-plan-store.js";
+import { standingHeld } from "../guru-context-client.js";
 import { fail } from "../errors.js";
 import { accountOfTenant, notFoundAccount, type WpEnv } from "../middleware.js";
 
@@ -120,5 +121,6 @@ export const cellChatRoutes = new Hono<WpEnv>()
       ok: true,
       pack: pack ? { version: pack.version, as_of: pack.asOf, stale: pack.stale, synced_at: pack.syncedAt } : null,
       plans,
+      standing: standingHeld(keyId, acc.id), // [2026-11-23 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K10 — the "always · everyone" skills this number holds (names + versions, never text)
     });
   });

@@ -123,6 +123,8 @@ export type TurnAxis = {
   skillPlan?: SkillPlan;
   // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B7 — tên skill đã duyệt của lượt (từ gói) — schedule_task kiểm `skill` trong danh sách này
   skillNames?: string[];
+  /** [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — "Lời dặn của chủ" of this turn (always-skills that fit its channel + role, inside the budget); the prompt puts it above the Guru */
+  standingSection?: string;
   /** PHASE-0.89 S89-R2 (turn-route@1): set ONLY in router mode `on` with a confident route; absent = behave as without a router */
   route?: TurnRoute;
   /** PHASE-0.88: one row per MCP tools/call of the turn (canonical tool name) - trace `mcp_calls`, never args/body */

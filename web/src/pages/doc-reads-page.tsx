@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { BOOK_LABEL, DOC_TYPE_LABEL, docReadsApi, MEDIA_LABEL, METHOD_LABEL, shiftDay, STATUS_LABEL, todayVn, type DocReadItem, type DocReadsDaily, type EntryMetaStatus } from "../doc-reads-api";
 import { PageHeader } from "../layout/page-header";
+import { SiteCrawlCard } from "./site-crawl-card"; // [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW
 import { fmtNum, useUrlFilters } from "../shared/client-tree";
 import { IconFileText } from "../shared/dashboard-icons";
 import { Badge, formatTime } from "../shared/ui-bits";
@@ -244,6 +245,9 @@ export function DocReadsPage() {
         <Tile label="Đọc trung vị" value={t ? fmtMs(t.median_ms) : "…"} />
         <Tile label="Hàng đợi còn" value={status0 ? fmtNum(queueLeft) : "—"} sub="tệp chờ đọc lại (lượt quét gần nhất)" />
       </div>
+
+      {/* [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW — website jobs the cell sees (PHASE-0.153 Lane C) */}
+      <SiteCrawlCard />
 
       {daily && (
         <div className="mb-4 grid gap-4 lg:grid-cols-2">

@@ -311,6 +311,8 @@ const envSchema = z.object({
   // [2026-10-22 04:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 doc 65 G-6 (PC-11 "nghĩ rộng"): research / extract steps fan out into N angles + one merge; G-7 (GE-7): G2 refuses for real
   QUEST_THINK_WIDE: z.enum(["off", "research", "all"]).catch("research").default("research"),
   QUEST_THINK_FANOUT: z.coerce.number().int().min(2).max(3).catch(2).default(2),
+  // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 (doc 22 K3) — bytes of "Lời dặn của chủ" (always-skills) one turn may load after the channel + role filter; the rest are only named
+  STANDING_BUDGET_BYTES: z.coerce.number().int().min(0).max(1048576).catch(0).default(0), // [2026-11-23 10:53 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K12 — 0 = no limit (default)
   QUEST_THINK_MIN_SOURCES: z.coerce.number().int().min(4).max(20).catch(8).default(8),
   QUEST_G2_ENFORCE: z.preprocess(emptyToUndefined, z.stringbool().catch(false).default(false)),
   SESSION_IDLE_HOURS: z.coerce.number().int().min(1).max(48).catch(6).default(6),

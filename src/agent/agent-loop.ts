@@ -28,6 +28,7 @@ import { getRecentMessages, type StoredMessage } from "../conversation/history-s
 import { getMemoriesForContext, getMemoriesOfPerson, type MemoryContext } from "../conversation/memory-store.js";
 import { bizcityMergeMemoryFacts, bizcityRecallPersonMemory } from "../conversation/memory-recall.js";
 import { isAgentRole } from "./turn-role.js";
+import { pickStanding, standingChannelOf, standingItemOf, type StandingSkill } from "../skills/standing.js"; // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3
 import { bizcityToolsOffFor } from "../brain-core/identity/user-workspace-store.js";
 import { routeWantsNotebook } from "./turn-router.js";
 import { createCiteCollector } from "./citations.js";
@@ -139,7 +140,7 @@ import { chayStream } from "./stream-text-result.js";
 import { bizcityScenarioDecisionForTurn, dungTinChenTrongNganSach, taoBoChenTin } from "./mid-turn-injection.js";
 import { bizcityPackTruncated } from "./tools/scenario-match.js";
 import { skillFileAction, skillFileWrapUpPrompt, skillStepCap, urlsInText, type SkillMatch, type SkillPlan } from "../skills/skill-plan.js"; // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B2/B3
-import { chooseSkill, refreshSkillPlans, skillForTurn, skillNeedsChooser } from "../skills/skill-turn.js"; // [2026-10-22 11:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 W4 S127-SK1 — confirmSkillMatch ⇒ chooseSkill (top-3, one call)
+import { chooseSkill, skillChooserMode, refreshSkillPlans, skillForTurn, skillNeedsChooser } from "../skills/skill-turn.js"; // [2026-10-22 11:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 W4 S127-SK1 — confirmSkillMatch ⇒ chooseSkill (top-3, one call)
 import { loadSkillBody } from "../skills/skill-body.js"; // [2026-10-22 11:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 W4 S127-SK2
 import { skillProbeOf, skillProbeWithBody, skillReplyNote, type SkillProbe } from "../skills/skill-probe.js"; // [2026-10-22 05:28 PM Johnny Chu - Chu Hoàng Anh] S127-SK4/SK5 + skillReplyNote
 import { skillIsMultiStep } from "../jobs/quest-context.js"; // [2026-10-20 PHASE-0.125 B2] thuần, không vòng import
@@ -606,7 +607,7 @@ export async function runAgentTurn({
   const skillTried = tenantId > 0 && !isolated && !laBuoc && !!axis && isAgentRole(axis.role);
   let skillPackRead = false;
   let skillMatched: { name: string; strength: "phrase" | "words" | "scheduled"; score: number } | null = null;
-  let skillConfirm: "confirmed" | "denied" | "no_router_model" | "llm_error" | "unreadable" | null = null;
+  let skillConfirm: "confirmed" | "denied" | "no_router_model" | "llm_error" | "unreadable" | "chooser_off" | null = null; // [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8 — + chooser_off
   let skillStale: string[] = [];
   let skillCandidates: { name: string; strength: "phrase" | "words" | "scheduled"; score: number }[] = []; // [2026-10-22 11:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 W4 S127-SK1 — the top-3 the chooser saw
   let skillChooserRan = false;
@@ -619,6 +620,18 @@ export async function runAgentTurn({
       skillItems = sr.items;
       axis.skillNames = sr.items.map((i) => i.name); // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B7
       recordPackRead(axis, { kind: "skills", version: sr.pack.version, as_of: sr.pack.asOf });
+    }
+  }
+  // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 (doc 22 K3–K7) — "Lời dặn của chủ": the Guru profile's always-skills for everyone + (owner / staff turns only) the pack's always-skills "Dành cho chủ";
+  // filtered by this turn's channel + role, priority order, byte budget. Recorded by name / version / bytes only (never the text). Isolated / step turns skip it.
+  if (axis && !isolated && !laBuoc) {
+    const nguon: StandingSkill[] = [...(guru.standing ?? [])];
+    if (isAgentRole(axis.role)) for (const it of skillItems) if (it.apply === "always" && it.text) { const s = standingItemOf({ ...it, title: it.description }, it.audience === "all" ? "all" : "owner"); if (s) nguon.push(s); }
+    if (nguon.length) {
+      const pick = pickStanding(nguon, { role: axis.role, channel: standingChannelOf(axis.surface, axis.channelRef), budgetBytes: getTuning("STANDING_BUDGET_BYTES") });
+      if (pick.section) axis.standingSection = pick.section;
+      if (meta) meta.standing = { loaded: pick.loaded.map((l) => `${l.name}@v${l.version}`), named_only: pick.namedOnly.length, bytes: pick.bytes, considered: pick.considered };
+      log.info({ event: "standing", role: axis.role, channel: standingChannelOf(axis.surface, axis.channelRef) || null, loaded: pick.loaded.map((l) => `${l.name}@v${l.version}`), namedOnly: pick.namedOnly.length, bytes: pick.bytes, considered: pick.considered }, "Lời dặn của chủ cho lượt");
     }
   }
   // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B2/B3 — K1 khớp skill theo kế hoạch đã dịch ⇒ K2 ghim (khối cuối prompt + trần bước Q102-3); kế hoạch thiếu/cũ ⇒ dịch lại ở nền, lượt này như cũ
@@ -636,11 +649,13 @@ export async function runAgentTurn({
     const cands = "candidates" in st && st.candidates ? st.candidates : st.match ? [st.match] : [];
     if (!axis.jobDue?.skill && skillNeedsChooser(cands)) {
       const ov = routerModelOverride(modelOverride);
+      const chooserOff = skillChooserMode() === "off"; // [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8 — AF-12: SKILL_CHOOSER off (default) ⇒ code fallback, no model call
       const c = await chooseSkill({
+        off: chooserOff,
         text: routeQuery,
         candidates: cands,
         descriptionOf: (n) => skillItems.find((it) => it.name === n)?.description ?? "",
-        llm: routerModelReady(modelOverride) ? makeSmallLlm(resolveModel(ov, { accountId: account.id, threadId: latest.threadId, contextEpoch }), (s) => skillConfirmSteps.push(s), abortSignal, resolveReasoningOptions(ov) as Record<string, unknown> | undefined) : null,
+        llm: !chooserOff && routerModelReady(modelOverride) ? makeSmallLlm(resolveModel(ov, { accountId: account.id, threadId: latest.threadId, contextEpoch }), (s) => skillConfirmSteps.push(s), abortSignal, resolveReasoningOptions(ov) as Record<string, unknown> | undefined) : null,
       });
       skillChooserRan = true;
       skillCandidates = cands.map((m) => ({ name: m.name, strength: m.strength, score: m.score }));

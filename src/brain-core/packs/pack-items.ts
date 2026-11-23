@@ -145,8 +145,9 @@ const STOCK_LABELS: Record<string, CatalogItem["stock"]> = { instock: "instock",
  */
 // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B1 — `hash` = 16 hex sha256 thân (khớp `skill_plans.body_hash`); tools nhận cả tool của cell (web_search, create_excel_file…)
 // [2026-10-22 05:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S127-SK3 (G-SK-7) — `ref` = the KN- code of the skill's definition row in the client's journal (site S126-K1); kept, not re-derived
-export type SkillItem = { name: string; description: string; tools: string[]; scope: "site" | "number"; version: number; updated_at: string; hash?: string; ref?: string };
-export const SKILLS_PACK_MAX_ITEMS = 60;
+// [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — + targeting (doc 22 K2) and `text` = the body of an owner always-skill (only those carry a body); an older site sends none of them
+export type SkillItem = { name: string; description: string; tools: string[]; scope: "site" | "number"; version: number; updated_at: string; hash?: string; ref?: string; apply?: "always" | "on_match"; audience?: "owner" | "all"; channels?: string[]; roles?: string[]; priority?: number; text?: string };
+export const SKILLS_PACK_MAX_ITEMS = 1000; // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — owner 23/11: skills are not limited (was 60)
 const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const SKILL_TOOL_RE = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+){0,3}$/; // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B1 — {0,3}: tool cell không có dấu chấm
 const SKILL_HASH_RE = /^[a-f0-9]{16}$/;
@@ -422,6 +423,13 @@ function cleanOne(kind: PackKind, o: O): unknown | null {
         updated_at: str(o.updated_at, 32),
         ...(SKILL_HASH_RE.test(str(o.hash, 16)) ? { hash: str(o.hash, 16) } : {}),
         ...(SKILL_REF_RE.test(str(o.ref, 16)) ? { ref: str(o.ref, 16) } : {}), // [2026-10-22 05:28 PM Johnny Chu - Chu Hoàng Anh] S127-SK3
+        // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — targeting + the owner's always-text
+        ...(o.apply === "always" || o.apply === "on_match" ? { apply: o.apply } : {}),
+        ...(o.audience === "all" || o.audience === "owner" ? { audience: o.audience } : {}),
+        ...(Array.isArray(o.channels) ? { channels: strList(o.channels, 4, 16, true).filter((c) => ["zalo", "zalo_oa", "facebook", "web"].includes(c)) } : {}),
+        ...(Array.isArray(o.roles) ? { roles: strList(o.roles, 3, 16, true).filter((r) => ["owner", "staff", "customer"].includes(r)) } : {}),
+        ...(Number.isFinite(Number(o.priority)) && o.priority !== null && o.priority !== "" ? { priority: Math.max(0, Math.min(9999, Math.floor(Number(o.priority)))) } : {}),
+        ...(o.apply === "always" && typeof o.text === "string" && o.text.trim() ? { text: o.text.trim().slice(0, 8192) } : {}),
       };
       return row;
     }

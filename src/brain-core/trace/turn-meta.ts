@@ -54,6 +54,8 @@ export type TurnMeta = {
   skill_dropped?: { name: string; strength: string; reason: string };
   /** [2026-10-21 10:18 PM Johnny Chu - Chu Hoàng Anh] skill-probe@1 — discovery (catalog size) · best match · confirm · loaded / dropped(reason) · stale plans. Names + codes only. */
   skill_probe?: import("../../skills/skill-probe.js").SkillProbe;
+  /** [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — always-skills loaded this turn: name@v, how many were only named (over budget), bytes, how many were considered. Never the text. */
+  standing?: { loaded: string[]; named_only: number; bytes: number; considered: number };
   /** [2026-10-24 01:02 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B4 — brain-api@1 calls of the chat turn (fn · tool · ms · rows · source · door · gate), next to skill_probe (AC-16). Codes and counts only. */
   brain_api?: import("../../brain-api/types.js").BrainApiTraceEntry[];
   /** [2026-10-24 03:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-B7 (TC-11) — the redacted Turn Context diagnostic of the chat turn: counts, codes, truncated, source_checks, route. Never message text; dropped after DIAG_RETENTION_H. */

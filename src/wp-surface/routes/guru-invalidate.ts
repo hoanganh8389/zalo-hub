@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { scheduleKnowledgeSync } from "../../brain-core/knowledge/sync.js";
-import { invalidateGuru } from "../guru-context-client.js";
+import { cachedGuruKeys, getGuruProfile, invalidateGuru } from "../guru-context-client.js";
 import { invalidateSiteTools } from "../../brain-core/mcp/site-tools.js";
 import { invalidateKnowledgeMcpCache } from "../../brain-core/knowledge/mcp-cache.js";
 import { fail } from "../errors.js";
@@ -24,7 +24,11 @@ export const guruInvalidateRoutes = new Hono<WpEnv>().post("/guru/invalidate", a
   if (!parsed.success) return fail(c, 400, "invalid_param", "Thân invalidate không hợp lệ", "Cần key_id, refs[] dạng guru:<id>, notebooks[].");
   const keyId = c.get("tenant").keyId;
   if (parsed.data.key_id !== keyId) return fail(c, 403, "tenant_mismatch", "key_id của thân khác X-BizCity-Key-Id");
+  // [2026-11-23 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K10 — the numbers that held a cached profile pull it again NOW (not at the next message), so the site's
+  // "cell đã nhận" check turns green within seconds of a skill save. Fire and forget: getGuruProfile fails open and never throws.
+  const again = cachedGuruKeys(keyId, parsed.data.refs);
   const invalidated = invalidateGuru(keyId, parsed.data.refs);
+  for (const k of again.slice(0, 50)) void getGuruProfile(keyId, k.accountId, k.ref).catch(() => null);
   // PHASE-0.88 L1-1: thay đổi phía site ⇒ danh sách tool MCP của mọi số thuộc key này hỏi lại ở lượt sau
   invalidateSiteTools(keyId);
   // PHASE-0.91 M-1: a Guru / notebook change ⇒ cached site knowledge answers of the key are stale

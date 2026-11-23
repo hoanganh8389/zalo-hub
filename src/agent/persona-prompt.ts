@@ -350,6 +350,9 @@ export function buildSystemPrompt(
   // PHASE-0.89 S89-B1: vertical brain mode - extra instruction of the recipe (never replaces the persona)
   if (axis?.vertical?.instruction) sections.push(axis.vertical.instruction);
 
+  // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 (doc 22 K5) — the owner's always-skills stand ABOVE the Guru persona (after the engine's safety rules, which stay first — GS-6)
+  if (axis?.standingSection) sections.push(axis.standingSection);
+
   if (agent.persona.trim()) {
     sections.push(`Persona riêng của bạn (tên agent: ${agent.name}):\n${agent.persona.trim()}`);
   }

@@ -29,7 +29,7 @@ export const SKILL_BODY_MISS_CODES = ["version_mismatch", "hash_mismatch", "not_
 
 const skillName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/);
 // [2026-10-23 07:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-OR8 — + `single_tool`: the sentence is only a ledger entry (one tool call), the matched skill does not run as a background job
-export const SKILL_PROBE_REASONS = ["no_skills", "no_match", "denied", "no_router_model", "llm_error", "unreadable", "plan_stale", "pack_unread", "single_tool"] as const;
+export const SKILL_PROBE_REASONS = ["no_skills", "no_match", "denied", "no_router_model", "llm_error", "unreadable", "plan_stale", "pack_unread", "single_tool", "chooser_off"] as const; // [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8 — + chooser_off
 
 export const skillProbeSchema = z
   .object({
@@ -39,7 +39,7 @@ export const skillProbeSchema = z
     /** matching: the best trigger match of the sentence (one — the matcher keeps the best only) */
     matched: z.object({ name: skillName, strength: z.enum(["phrase", "words", "scheduled"]), score: z.number().int().min(0) }).strict().nullable(),
     /** a "words" match is confirmed by the router model before it is pinned (B1); phrase / scheduled need no check */
-    confirm: z.enum(["confirmed", "denied", "no_router_model", "llm_error", "unreadable", "not_needed"]).nullable(),
+    confirm: z.enum(["confirmed", "denied", "no_router_model", "llm_error", "unreadable", "not_needed", "chooser_off"]).nullable(),
     /** activation: the skill plan that was pinned (its version) */
     loaded: z
       .object({
@@ -65,7 +65,7 @@ export const skillProbeSchema = z
 export type SkillProbe = z.infer<typeof skillProbeSchema>;
 
 type Strength = "phrase" | "words" | "scheduled";
-type Confirm = "confirmed" | "denied" | "no_router_model" | "llm_error" | "unreadable";
+type Confirm = "confirmed" | "denied" | "no_router_model" | "llm_error" | "unreadable" | "chooser_off";
 
 /** pure: the probe of one turn from what the skill block already knows */
 export function skillProbeOf(i: {
@@ -161,4 +161,5 @@ const DROP_SAY: Record<(typeof SKILL_PROBE_REASONS)[number], string> = {
   plan_stale: "kế hoạch skill đang dựng lại",
   pack_unread: "không đọc được danh mục skill",
   single_tool: "việc chỉ là một lần ghi sổ — em làm thẳng, không mở việc nền",
+  chooser_off: "chỉ trùng từ, không trùng nguyên câu kích hoạt (không gọi model chọn trước lượt — AF-12)", // [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8
 };

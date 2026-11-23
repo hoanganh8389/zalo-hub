@@ -29,6 +29,7 @@ const SKILLS = [
 ];
 
 before(async () => {
+  process.env.SKILL_CHOOSER = "on"; // [2026-11-23 06:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K8 — this suite tests the chooser itself, now behind SKILL_CHOOSER (default off, AF-12)
   dataDir = setupTestEnv();
   loop = await import("../agent/agent-loop.js");
   packs = await import("../brain-core/packs/store.js");
@@ -36,6 +37,7 @@ before(async () => {
   database = await import("../conversation/database.js");
 });
 after(async () => {
+  delete process.env.SKILL_CHOOSER;
   await database.closeDatabase();
   cleanupTestEnv(dataDir);
 });
