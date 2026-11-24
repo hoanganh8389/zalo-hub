@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.group.brief",
+  "connector": "zalo_personal",
+  "label": "Đọc và tóm tắt nhóm Zalo (thư ký nhóm)",
+  "group": "zalo_group",
+  "domain": "zalo_group",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "group_brief"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.124 W1: đọc tin nhóm ở site (MCP group.messages, group-transcript@1) cho chủ hoặc người được giao của nhóm; site xếp bậc lại theo requester_uid. Có mã + unit, chưa có ca chạy thật.",
+  "intents": {
+    "examples": [
+      "nhóm kế toán tuần này bàn gì",
+      "tóm tắt nhóm ABC hôm nay",
+      "trong nhóm có quyết định gì mới không"
+    ],
+    "keywords": [
+      "tóm tắt nhóm",
+      "nhóm bàn gì",
+      "nội dung nhóm",
+      "nhóm đang theo dõi"
+    ]
+  }
+}

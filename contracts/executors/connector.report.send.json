@@ -1,0 +1,40 @@
+{
+  "contract": "executor-registry@1",
+  "id": "connector.report.send",
+  "connector": "cell",
+  "label": "Báo cáo Fanpage hằng ngày: xem, đổi giờ, hủy, gửi thử",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "channel",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "báo cáo gửi chủ - sổ máy của connector"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "connected_apps_report"
+  ],
+  "status": "coded",
+  "note": "Gửi về chính Zalo của chủ, không ra ngoài. Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "đổi giờ báo cáo fanpage hằng ngày sang 21 giờ",
+      "gửi thử báo cáo fanpage ngay"
+    ],
+    "keywords": [
+      "báo cáo fanpage",
+      "báo cáo fanpage hằng ngày",
+      "giờ báo cáo fanpage"
+    ]
+  }
+}

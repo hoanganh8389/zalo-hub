@@ -215,7 +215,7 @@ export function AgentSttSection({
               title={coTheTest ? undefined : "Cần Base URL + Model + API key STT"}
               className={`select-none rounded-lg border px-4 py-2 text-[14px] font-medium disabled:opacity-50 ${
                 trangThai === "recording"
-                  ? "border-red-500 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"
+                  ? "border-red-500 bg-red-50 text-red-700"
                   : "border-line bg-surface text-ink hover:bg-tile"
               }`}
             >
@@ -225,10 +225,10 @@ export function AgentSttSection({
               <p
                 className={`text-[13px] leading-[1.6] ${
                   ketQua.tone === "green"
-                    ? "text-emerald-600 dark:text-emerald-400"
+                    ? "text-emerald-600"
                     : ketQua.tone === "blue"
-                      ? "text-sky-600 dark:text-sky-400"
-                      : "text-red-600 dark:text-red-400"
+                      ? "text-neutral-700"
+                      : "text-red-600"
                 }`}
               >
                 {ketQua.text}

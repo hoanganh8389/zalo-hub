@@ -33,13 +33,15 @@ const SITE_FACING = [
 const EXPECTED = [
   "tenant-snapshot.v11", "tenant-snapshot.v11.no-image", "usage-batch.mixed", "usage-batch.tool-error",
   "unit-prices", "usage-summary", "usage-by-tool", "usage-by-account", "usage-by-day", "usage-by-request",
-  "usage-budget", "brain-usage", "brain-uptime", "alerts", "crm-ai-usage.overview",
+  "usage-budget", "brain-usage", "brain-uptime", "alerts", "crm-ai-usage.overview", "brain-overview.plan",
+  // C85-8 (nội bộ cell: server ↔ dashboard, không qua Hub) - thêm 2026-10-02
+  "platform-media.view", "platform-media.view.no-config",
 ];
 
 const LEAK_PATTERNS = [/sk-/, /127\.0\.0\.1/, /\bprovider_cost\b/, /\bcommission\b/];
 
 describe("s85 fixtures (Z0)", () => {
-  it("đủ 15 file của C85-1…C85-7, mỗi file có contract/name/notes, checksum khớp", () => {
+  it("đủ 18 file của C85-1…C85-8, mỗi file có contract/name/notes, checksum khớp", () => {
     const files = listFixtureFiles(s85Dir()).map((f) => f.replace(/\.json$/, ""));
     assert.deepEqual([...files].sort(), [...EXPECTED].sort());
     for (const f of files) {
@@ -47,7 +49,7 @@ describe("s85 fixtures (Z0)", () => {
       assert.equal(j.name, f, `${f}: name`);
       assert.match(
         String(j.contract),
-        /^(bizcity-provider-plane\/1\.1|bizcity-usage-read\/1\.0|zalo-hub-bridge\/1\.2|bizcity-alerts\/1\.0|bizcity-crm-ai-usage\/1\.0)$/,
+        /^(bizcity-provider-plane\/1\.1|bizcity-usage-read\/1\.0|zalo-hub-bridge\/1\.2|bizcity-alerts\/1\.0|bizcity-crm-ai-usage\/1\.0|bizcity-platform-media-view\/1\.0)$/,
         `${f}: contract`,
       );
       assert.ok(String(j.notes ?? "").length > 40, `${f}: notes`);
@@ -153,6 +155,28 @@ describe("s85 fixtures (Z0)", () => {
     ], "overview");
     assert.ok(Array.isArray(overview.series_30d) && (overview.series_30d as unknown[]).length >= 1);
     for (const s of ["hub", "cell"]) assert.ok(["ok", "stale", "error"].includes(String(at(overview, `sources.${s}`))));
+  });
+
+  it("C85-8 platform-media view: 5 mục cố định, configured boolean, biến thể no-config toàn false/rỗng", () => {
+    const view = at(load("platform-media.view"), "response.body") as Json;
+    for (const section of ["tts", "stt", "music", "video", "apify"]) {
+      assert.ok(at(view, `${section}.configured`) === true, `${section}.configured phải true ở bản đã cấu hình`);
+    }
+    hasAll(view, [
+      "tts.provider", "tts.baseUrl", "tts.model", "tts.voice", "tts.format", "tts.apiKeyMasked", "tts.hasApiKey",
+      "stt.baseUrl", "stt.model", "stt.apiKeyMasked", "stt.hasApiKey",
+      "music.provider", "music.model", "music.apiKeyMasked", "music.hasApiKey",
+      "video.model", "video.apiKeyMasked", "video.hasApiKey",
+      "apify.tokenMasked", "apify.hasToken", "apify.actorFacebook", "apify.actorTiktok", "apify.actorYoutube", "apify.actorShopee",
+    ], "platform-media.view");
+
+    const noConfig = at(load("platform-media.view.no-config"), "response.body") as Json;
+    for (const section of ["tts", "stt", "music", "video", "apify"]) {
+      assert.equal(at(noConfig, `${section}.configured`), false, `${section}.configured phải false khi chưa cấu hình`);
+    }
+    assert.equal(at(noConfig, "tts.hasApiKey"), false);
+    assert.equal(at(noConfig, "apify.hasToken"), false);
+    assert.equal(at(noConfig, "tts.apiKeyMasked"), "chưa cấu hình", "maskSecret() rỗng ⇒ \"chưa cấu hình\", không phải chuỗi rỗng hay null");
   });
 
   it("không rò khoá/host nội bộ/giá gốc trên các fixture phía site", () => {

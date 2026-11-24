@@ -1,0 +1,38 @@
+{
+  "contract": "executor-registry@1",
+  "id": "drive.find",
+  "connector": "drive",
+  "label": "Tìm tệp Google Drive",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLEDRIVE_FIND_FILE",
+    "op": "drive.find"
+  },
+  "status": "coded",
+  "note": "Có mã + test, chưa gọi thật (T113-*): trạng thái giữ planned tới khi có ca thật (T113-2)",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "tìm file hợp đồng trên google drive",
+      "trên drive có file báo giá tháng 10 không"
+    ],
+    "keywords": [
+      "tìm file drive",
+      "google drive",
+      "tìm tệp drive",
+      "file trên drive"
+    ]
+  }
+}

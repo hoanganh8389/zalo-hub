@@ -1,0 +1,32 @@
+{
+  "contract": "fb-webhook@1.0.0",
+  "name": "fb-webhook.messenger",
+  "notes": "PHASE-0.109 S109-B0b (doc 60/62). A Messenger customer message as META calls the cell's public webhook `POST https://bizcity.vn/fb-hook/<route_id>` (Apache ProxyPass -> cell :FB_HOOK_PORT). The cell verifies `X-Hub-Signature-256` = `sha256=` + hex(HMAC-SHA256(app secret, RAW body bytes)) BEFORE reading anything; a wrong or missing signature is 403 and touches nothing. `raw_body` below is the exact byte string that was signed with `app_secret` (a fixture secret, never a real one). The tenant is NEVER read from the body: it is the page's stored connection (channel-config@1). `expect.inbound` is the channel-inbound@1.5.0 body the cell builds from it - the same shape `runChannelTurn` takes (R-CID-3: no role / tenant_id / person_id).",
+  "route_id": "shared",
+  "app_secret": "fixture-app-secret-123",
+  "headers": { "content-type": "application/json", "x-hub-signature-256": "sha256=f9ecf512c4689e9235790d70892fb22ce25a842ffe50c128c0a0765d4b7993f6" },
+  "raw_body": "{\"object\":\"page\",\"entry\":[{\"id\":\"109638961896174\",\"time\":1791000000000,\"messaging\":[{\"sender\":{\"id\":\"24681357\"},\"recipient\":{\"id\":\"109638961896174\"},\"timestamp\":1791000000000,\"message\":{\"mid\":\"m_AbCd1234\",\"text\":\"Shop còn hộp 500g không?\"}}]}]}",
+  "handshake": { "query": "hub.mode=subscribe&hub.verify_token=<verify token of the route>&hub.challenge=CHALLENGE_42", "response_body": "CHALLENGE_42" },
+  "expect": {
+    "response": { "status": 200, "body": { "ok": true, "accepted": 1, "duplicate": 0, "ignored": {} } },
+    "inbound": {
+      "contract": "channel-inbound@1.5.0",
+      "kind": "message",
+      "idem": "cm:messenger:109638961896174:m_AbCd1234",
+      "trace_id": "CHTRACE1A146A11843ACE18",
+      "contact": { "platform": "messenger", "channel_ref": "109638961896174", "platform_uid": "24681357" },
+      "channel": { "platform": "messenger", "channel_ref": "109638961896174" },
+      "thread_key": "24681357",
+      "message": { "id": "m_AbCd1234", "text": "Shop còn hộp 500g không?", "sent_at": "2026-10-03T04:00:00Z" },
+      "platform_meta": { "kind": "message", "window_24h_until": "2026-10-04T04:00:00Z", "comment_parent": null }
+    }
+  },
+  "refusals": [
+    { "case": "wrong signature", "status": 403 },
+    { "case": "missing signature header", "status": 403 },
+    { "case": "body changed after signing", "status": 403 },
+    { "case": "body larger than 262144 bytes", "status": 413 },
+    { "case": "unknown route_id", "status": 200, "body": { "ok": true, "accepted": 0 } },
+    { "case": "page bound to another route (route_mismatch)", "status": 200, "body": { "ok": true, "accepted": 0, "duplicate": 0, "ignored": {} } }
+  ]
+}

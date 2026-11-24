@@ -1,0 +1,15 @@
+{
+  "contract": "phase-0.128/gate-bridge",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "agent-task.v1.json": "98dde79a3a58b22d32aa9a3a974fb6a190e52c09a990f57151feb1b4c30c3001",
+    "bridge-log.v1.json": "83400c4db3acbc7785eb66a398a29a30dd8a60f9db34e58484ef080f80544412",
+    "final-output.v1.json": "130d765775f9e80e055d1bc7221d9743cc75d82a7f3493fe10b75ef110ad9b36",
+    "gate-report.v1.json": "824a53462f0422357131a6e497447da5cde0dc321180b3a50aae01ad8a09504f",
+    "plan.v2.json": "9d08f5bc21fe9f9199551a78f456cc44d6e27f4bf203be8714c5ce9ca588a845",
+    "registry-view.v1.json": "830f76a2dbea646c739fec935986422e9316d5327376ba1b99f81879377bc0b8",
+    "step-output.v2.json": "602800c7b6d12eadd9f7396f0e9a943d58ab1bbd4ee8d407c799f5bb92057ce6",
+    "worker-registry.v1.json": "1929f0b76bc68b2f4544811206a588e8de6b9db87c6c7dd97773ddd6863b5684"
+  }
+}

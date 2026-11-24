@@ -63,12 +63,12 @@ export function ChangePasswordSection() {
       </div>
 
       {loi && (
-        <div className="mb-3 rounded-lg border border-red-100 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-[13px] text-red-700 dark:text-red-300">
+        <div className="mb-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-[13px] text-red-700">
           {loi}
         </div>
       )}
       {xong && (
-        <div className="mb-3 rounded-lg border border-emerald-100 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-[13px] text-emerald-800 dark:text-emerald-200">
+        <div className="mb-3 rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800">
           {xong}
         </div>
       )}
@@ -104,7 +104,7 @@ export function ChangePasswordSection() {
           type="button"
           onClick={() => void doiMatKhau()}
           disabled={dangGui || chuaDu}
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-zalo-500 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-zalo-600 disabled:opacity-50"
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
         >
           <IconLock size={15} />
           {dangGui ? "Đang đổi..." : "Đổi mật khẩu"}

@@ -4,6 +4,7 @@ import { isAgentRole } from "../../agent/turn-role.js";
 import { getBinding, listLocalNotebooks, loadNotebookChunks } from "../knowledge/store.js";
 import { brainLogger } from "../log.js";
 import type { CatalogItem, CustomerItem } from "../packs/pack-items.js";
+import { bizcityCatalogMapForTurn, bizcityCatalogMapGroupDetail, type BizCityCatalogMapGroup } from "../packs/catalog-map.js";
 import { isPackKind, readPack, type NotebookMetaItem, type OwnerKnowledgeItem, type PackKind, type PackRefusal, type StoredPack } from "../packs/store.js";
 import { postHubMcp, type HubMcpDeps } from "./hub-mcp-client.js";
 import { buildResourceUri, guruUriRefOf, parseResourceUri, type ResourceRef } from "./resource-uri.js";
@@ -21,6 +22,7 @@ const log = brainLogger("mcp-resources");
  *   bizcity://guru/{ref}/notebook/{id}       → C-4 knowledge store - only the Guru answering this number (R-GP-3)
  *   bizcity://customer/{contact_id}/context  → pack `customers` (per person for a CRM lead/agent, D-TAA-7)
  *   bizcity://product/catalog | /{id}        → pack `catalog` (audience base: customers read it too)
+ *   bizcity://product/group/{id}            → pack `catalog_map` (audience base; customer turn: only groups in the Guru scope) — [2026-10-09 03:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2
  *   bizcity://guru/{ref}                     → no cell cache (profile lives in the bundle) ⇒ MCP only
  *
  * Cache miss ⇒ ONLY for an owner/staff turn (`mcpEligible`) the cell asks the site `resources/read` through the Hub
@@ -57,6 +59,8 @@ export type ResourceTurn = McpTurnFacts & {
   /** evidence collectors of a TurnAxis (optional) */
   packsRead?: { kind: string; version: string; as_of: string }[];
   mcpCalls?: { tool: string; ms: number; ok: boolean; degraded: boolean }[];
+  /** [2026-10-09 03:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2b — phạm vi danh mục Woo của Guru (lượt khách); [] / vắng = mọi nhóm */
+  productCatIds?: readonly number[];
 };
 
 type Miss = { miss: true };
@@ -129,6 +133,14 @@ async function fromCache(ref: ResourceRef, uri: string, turn: ResourceTurn): Pro
       if (ref.type === "product_catalog") return ok(uri, JSON_MIME, JSON.stringify({ version: p.pack.version, as_of: p.pack.asOf, items: p.items }), p.pack.asOf);
       const item = p.items.find((x) => x.id === ref.productId);
       return item ? ok(uri, JSON_MIME, JSON.stringify({ ...item, as_of: p.pack.asOf }), p.pack.asOf) : MISS;
+    }
+    case "product_group": {
+      // [2026-10-09 03:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2/F2b — chi tiết một nhóm từ bản cell; lượt khách chỉ thấy nhóm trong phạm vi Guru (+ con cháu)
+      const p = await pack<BizCityCatalogMapGroup>(turn, "catalog_map");
+      if (isOutcome(p)) return p;
+      const groups = isAgentRole(turn.role) ? p.items : bizcityCatalogMapForTurn(p.items, turn.productCatIds);
+      const g = bizcityCatalogMapGroupDetail(groups, ref.groupId);
+      return g ? ok(uri, JSON_MIME, JSON.stringify({ ...g, as_of: p.pack.asOf }), p.pack.asOf) : MISS;
     }
     case "guru_notebook": {
       // R-GP-3: only the Guru answering this number; any other ref is "not found" for this turn (never listed, never read)

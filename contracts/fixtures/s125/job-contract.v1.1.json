@@ -1,0 +1,277 @@
+{
+  "contract": "job-contract@1.1.0",
+  "notes": "PHASE-0.125 Q0 — fixture dùng chung cho cell (zod `src/jobs/quest-contracts.ts`) và site (soi gương). Hai small win của Q1 (D125-4): sw1 = research → Word → gửi (ca 22:06), sw2 = viết bài → ảnh → đăng FB → trả link. invalid[].patch: đường dẫn chấm → giá trị ({\"$delete\":true} = xoá); code `schema` = lược đồ từ chối, còn lại = mã lỗi hàm kiểm phải trả. valid[i] khớp plan.v1.json valid[i] (jobMatchesPlan).",
+  "valid": [
+    {
+      "contract": "job-contract@1.1.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "idempotency_key": "0d544d7c6be0251f2e99f70bdbc1aa602cb67b7af15bed0ed2c23a0a0ff1a096",
+      "tenant_ref": "t_4464",
+      "owner_user_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+      "identity_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+      "actor": {
+        "type": "user",
+        "ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01"
+      },
+      "origin": {
+        "surface": "zalo_1_1",
+        "account_id": "100015",
+        "turn_id": "13140"
+      },
+      "skill": {
+        "id": "plan:pln_20261019_sw1",
+        "version": 0,
+        "hash": "sha256:dc7f7e7215534c77037296be7a59e53e4d31fe2cb9254b812af87f8e90603349"
+      },
+      "plan_ref": {
+        "plan_id": "pln_20261019_sw1",
+        "hash": "sha256:dc7f7e7215534c77037296be7a59e53e4d31fe2cb9254b812af87f8e90603349",
+        "round": 0
+      },
+      "steps": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "position": 1,
+          "executor": "research.paper.search",
+          "group": "research",
+          "depends_on": [],
+          "side_effect": "read",
+          "risk": "R0",
+          "review": false,
+          "product_kind": null
+        },
+        {
+          "step_id": "viet_word",
+          "position": 2,
+          "executor": "document.write.create",
+          "group": "document",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "side_effect": "draft",
+          "risk": "R1",
+          "review": true,
+          "product_kind": "file"
+        }
+      ],
+      "inputs": {},
+      "execution_policy": {
+        "allowed_executors": [
+          "research.paper.search",
+          "document.write.create"
+        ],
+        "approvals": [],
+        "deadline_s": 600,
+        "max_repairs": 2,
+        "report": {
+          "per_step": true,
+          "quest_link": true
+        }
+      },
+      "acceptance": [
+        {
+          "step": "tim_nghien_cuu",
+          "need": "sources"
+        },
+        {
+          "step": "viet_word",
+          "need": "journal_row"
+        },
+        {
+          "step": "viet_word",
+          "need": "file_version"
+        },
+        {
+          "step": "viet_word",
+          "need": "review_pass"
+        },
+        {
+          "step": "assemble",
+          "need": "review_pass"
+        }
+      ]
+    },
+    {
+      "contract": "job-contract@1.1.0",
+      "job_id": "job_01JB125SW2FBPOST",
+      "idempotency_key": "fefb6c99576feed018d9f8c5af48db666fae9adc3f13deba88bcac9d71078c29",
+      "tenant_ref": "t_4464",
+      "owner_user_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+      "identity_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+      "actor": {
+        "type": "user",
+        "ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01"
+      },
+      "origin": {
+        "surface": "zalo_1_1",
+        "account_id": "100015",
+        "turn_id": "13152"
+      },
+      "skill": {
+        "id": "plan:pln_20261019_sw2",
+        "version": 0,
+        "hash": "sha256:5ccbbb75b2466879e7b6e71d9ba54c8b6657c4d1b65aba04c53f32c156f28895"
+      },
+      "plan_ref": {
+        "plan_id": "pln_20261019_sw2",
+        "hash": "sha256:5ccbbb75b2466879e7b6e71d9ba54c8b6657c4d1b65aba04c53f32c156f28895",
+        "round": 0
+      },
+      "steps": [
+        {
+          "step_id": "viet_bai",
+          "position": 1,
+          "executor": null,
+          "group": "document",
+          "depends_on": [],
+          "side_effect": "read",
+          "risk": "R0",
+          "review": true,
+          "product_kind": "text"
+        },
+        {
+          "step_id": "tao_anh",
+          "position": 2,
+          "executor": "media.image.create",
+          "group": "media",
+          "depends_on": [
+            "viet_bai"
+          ],
+          "side_effect": "draft",
+          "risk": "R1",
+          "review": true,
+          "product_kind": "image"
+        },
+        {
+          "step_id": "dang_fb",
+          "position": 3,
+          "executor": "fb.post.create_photo",
+          "group": "social",
+          "depends_on": [
+            "viet_bai",
+            "tao_anh"
+          ],
+          "side_effect": "external_send",
+          "risk": "R2",
+          "review": false,
+          "product_kind": "post"
+        }
+      ],
+      "inputs": {},
+      "execution_policy": {
+        "allowed_executors": [
+          "media.image.create",
+          "fb.post.create_photo"
+        ],
+        "approvals": [
+          "dang_fb"
+        ],
+        "deadline_s": 900,
+        "max_repairs": 2,
+        "report": {
+          "per_step": true,
+          "quest_link": true
+        }
+      },
+      "acceptance": [
+        {
+          "step": "viet_bai",
+          "need": "review_pass"
+        },
+        {
+          "step": "tao_anh",
+          "need": "journal_row"
+        },
+        {
+          "step": "tao_anh",
+          "need": "review_pass"
+        },
+        {
+          "step": "dang_fb",
+          "need": "approval"
+        },
+        {
+          "step": "dang_fb",
+          "need": "post_link"
+        },
+        {
+          "step": "dang_fb",
+          "need": "journal_row"
+        },
+        {
+          "step": "assemble",
+          "need": "review_pass"
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "why": "bỏ duyệt bước đăng FB",
+      "base": 1,
+      "patch": {
+        "execution_policy.approvals": []
+      },
+      "code": "dang_fb:approval_mismatch"
+    },
+    {
+      "why": "đổi executor khác kế hoạch đã kiểm",
+      "base": 1,
+      "patch": {
+        "steps.2.executor": "fb.post.create"
+      },
+      "code": "dang_fb:executor_mismatch"
+    },
+    {
+      "why": "job của người khác kế hoạch",
+      "base": 0,
+      "patch": {
+        "identity_ref": "2f0427533fcd023f185f98b9652c59a6dfa50a908ccf7313959e42892914344a"
+      },
+      "code": "identity_mismatch"
+    },
+    {
+      "why": "không có kế hoạch",
+      "base": 0,
+      "patch": {
+        "plan_ref": null
+      },
+      "code": "plan_ref_mismatch"
+    },
+    {
+      "why": "thiếu soát trước khi ghép",
+      "base": 0,
+      "patch": {
+        "acceptance": [
+          {
+            "step": "tim_nghien_cuu",
+            "need": "sources"
+          },
+          {
+            "step": "viet_word",
+            "need": "journal_row"
+          },
+          {
+            "step": "viet_word",
+            "need": "file_version"
+          },
+          {
+            "step": "viet_word",
+            "need": "review_pass"
+          }
+        ]
+      },
+      "code": "assemble_review_missing"
+    },
+    {
+      "why": "thiếu identity_ref",
+      "base": 0,
+      "patch": {
+        "identity_ref": {
+          "$delete": true
+        }
+      },
+      "code": "schema"
+    }
+  ]
+}

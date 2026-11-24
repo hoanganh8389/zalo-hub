@@ -1,0 +1,27 @@
+{
+  "contract": "wallet-view@1",
+  "name": "token-packs",
+  "notes": "PHASE-0.107 vòng 4 (66 §5). GET /wp-json/bizcity/v1/account/token-packs, Bearer site API key. The list of Woo products at the Hub that carry `_bizcity_token_pack = yes`, for the 'Mua thêm token' button. `usd` = the product meta `_bizcity_usd_credit` (the wallet is credited EXACTLY this, never derived from the VND price - D107-22). `vnd` = the Woo sale price. `token_estimate` is an ESTIMATE and always travels with `estimate_basis` (reference model + price date, meta `_bizcity_token_ref_model` / `_bizcity_token_ref_price`) - the UI must print the word 'ước tính' (D107-29). Packs: 100K, 200K, 500K, 1M, 2M (Q107-17, no USD bonus yet). `buy_url` is the product's add-to-cart URL on the Hub blog. Sorted by vnd ascending. A product without a usd credit meta is NOT listed.",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/account/token-packs",
+    "headers": { "Authorization": "Bearer <site_api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "wallet-view@1",
+      "usd_vnd_rate": 25000,
+      "packs": [
+        { "product_id": 9101, "label": "Gói 100K", "vnd": 100000, "usd": 4, "token_estimate": 5200000, "estimate_basis": { "model": "openai/gpt-5.6-luna", "priced_at": "2026-10-13" }, "buy_url": "https://bizcity.vn/?add-to-cart=9101" },
+        { "product_id": 9102, "label": "Gói 200K", "vnd": 200000, "usd": 8, "token_estimate": 10400000, "estimate_basis": { "model": "openai/gpt-5.6-luna", "priced_at": "2026-10-13" }, "buy_url": "https://bizcity.vn/?add-to-cart=9102" },
+        { "product_id": 9103, "label": "Gói 500K", "vnd": 500000, "usd": 20, "token_estimate": 26000000, "estimate_basis": { "model": "openai/gpt-5.6-luna", "priced_at": "2026-10-13" }, "buy_url": "https://bizcity.vn/?add-to-cart=9103" },
+        { "product_id": 9104, "label": "Gói 1 triệu", "vnd": 1000000, "usd": 40, "token_estimate": 52000000, "estimate_basis": { "model": "openai/gpt-5.6-luna", "priced_at": "2026-10-13" }, "buy_url": "https://bizcity.vn/?add-to-cart=9104" },
+        { "product_id": 9105, "label": "Gói 2 triệu", "vnd": 2000000, "usd": 80, "token_estimate": 104000000, "estimate_basis": { "model": "openai/gpt-5.6-luna", "priced_at": "2026-10-13" }, "buy_url": "https://bizcity.vn/?add-to-cart=9105" }
+      ]
+    }
+  },
+  "variants": {
+    "empty": { "status": 200, "body": { "contract": "wallet-view@1", "usd_vnd_rate": null, "packs": [] } }
+  }
+}

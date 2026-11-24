@@ -1,0 +1,71 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.tts",
+  "notes": "PHASE-0.107 vòng 8 (78) R5 - S107-X3. POST /wp/llm/v1/audio/speech. Same conventions as cell-llm.chat.json (Bearer cell secret + X-BizCity-Key-Id, X-BizCity-Caller / Client-Site / User-Id / Idempotency-Key, error envelope {error:{code,message,hint?,retry_after_s?}}, budget gate 402 BEFORE the provider, per-tenant concurrency cap 429 cell_busy, ledger identity platform `gateway` / account `web-<key_id>` / surface `gateway:<caller or 'tts'>`, x_bizcity). The CELL speaks with the platform TTS settings it already has (Dịch vụ nền tảng › Giọng nói: provider elevenlabs | vbee | google-ai-studio | openai-compatible, via the same client as the agent tool create_voice); the provider key never leaves the cell. Request body = `{text (<= 5000 chars; `input` accepted as an alias), voice?, format?, model?}`; voice / format / model, when sent, override the cell platform setting for this call only (providers that do not take a field ignore it; unknown format falls back to the provider default). SYNCHRONOUS (the TTS client returns the whole audio): the Hub relay must allow >= 90 s. Response 200 is JSON, NOT raw bytes (so x_bizcity and the idempotency replay travel with it): `{success:true, audio_b64, mime_type, ext, bytes, provider, model, chars, latency_ms, x_bizcity}`; the Hub/client decodes audio_b64 (mime_type e.g. audio/mpeg for mp3, audio/wav, audio/ogg for opus, audio/flac, audio/aac). ACCOUNTING: ONE `tool` ledger row per successful call (recordToolUsage: tool `tts`, unit `call`, units 1 - the providers do not report audio seconds reliably; chars of the input are in the body `chars` for reference only), provider cost null, + the Hub `tool_usage` event; NO `llm` row; x_bizcity.billed_usage is 0/0/0 and x_bizcity.units = {unit:'call', units:1}; the Hub multiplies by its tool unit price (the cell never prices tools; the Hub needs a `tts` / `call` price row). A provider failure writes an error row (units 0, ref `<request_id>-err`) so a retry with the same Idempotency-Key can still write the success row. Idempotency replay: same key => same body (same bytes), nothing synthesized or billed twice. Platform TTS not configured => 503 tts_not_ready (no provider call, no row). Never returns a key, a key suffix or a base URL.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/audio/speech",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Site": "tranghana.vn",
+      "X-BizCity-Caller": "bot_media_tts",
+      "X-BizCity-User-Id": "7",
+      "Idempotency-Key": "gw:123:tts-0001",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "text": "Xin chào, đây là bản tin buổi sáng.",
+      "voice": "",
+      "format": "mp3",
+      "model": ""
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "audio_b64": "SUQzBAAAAAAAI1RTU0UAAAAPAAAD...",
+      "mime_type": "audio/mpeg",
+      "ext": "mp3",
+      "bytes": 48213,
+      "provider": "elevenlabs",
+      "model": "eleven_multilingual_v2",
+      "chars": 36,
+      "latency_ms": 2140,
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "gw-123-8a4b5c6d7e8f",
+        "ledger_seq": 18420,
+        "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+        "served_model": "eleven_multilingual_v2",
+        "lane": "cell",
+        "op": "tts",
+        "tool": "tts",
+        "units": { "unit": "call", "units": 1 }
+      }
+    }
+  },
+  "ledger_row": {
+    "note": "the cell token_ledger row (entry_kind tool). Event to the Hub: tool_usage {tool:'tts', unit:'call', units:1, tool_kind:'builtin', ledger_seq}. No llm row.",
+    "entry_kind": "tool",
+    "tool": "tts",
+    "tool_kind": "builtin",
+    "units": 1,
+    "platform": "gateway",
+    "account_id": "web-123",
+    "channel_ref": "gateway",
+    "thread_id": null,
+    "actor_role": "system",
+    "surface": "gateway:bot_media_tts",
+    "ref_request_id": "zh-123-web-123-x-gw-123-8a4b5c6d7e8f-tts"
+  },
+  "errors": {
+    "missing_text": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Thiếu text", "hint": "missing_text" } } },
+    "text_too_long": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "text tối đa 5000 ký tự", "hint": "text_too_long" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "tts_not_ready": { "status": 503, "body": { "error": { "code": "tts_not_ready", "message": "Cell chưa cấu hình dịch vụ giọng nói (TTS)" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "tts: ElevenLabs 401: ..." } } }
+  }
+}

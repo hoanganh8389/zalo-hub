@@ -1,0 +1,27 @@
+{
+  "contract": "harness-job@1.0.0",
+  "name": "job.request",
+  "notes": "[2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-W3 — tin đầu của phiên harness (doc 20 §3.1), do cell dựng trong src/harness/harness-client.ts buildHarnessPrompt(). Không chép dữ liệu tenant; chỉ tham chiếu. Dữ liệu giả: key 123, số 1711111111111.",
+  "request": {
+    "method": "POST",
+    "path": "/v1/chat/completions",
+    "headers": { "authorization": "Bearer <OPENCLAW_GATEWAY_TOKEN>", "x-openclaw-session-key": "harness:hj_test0001" },
+    "body": {
+      "model": "openclaw/twin-worker",
+      "user": "hj_test0001",
+      "stream": false,
+      "messages": [ { "role": "user", "content": "<prompt chứa khối JSON job bên dưới>" } ]
+    }
+  },
+  "job": {
+    "contract": "harness-job@1.0.0",
+    "job_id": "hj_test0001",
+    "role": "owner",
+    "kind": "analysis@1",
+    "goal": "Vì sao doanh số tuần này giảm?",
+    "tools_allowed": ["sales.summary", "commerce.list_orders", "crm.customer.lookup"],
+    "caps": { "timeout_s": 600, "max_steps": 25, "max_tool_calls": 40, "max_web_fetch": 20, "max_output_kb": 8 },
+    "skills_in": [ { "name": "doc-sut-giam-doanh-so", "description": "Đọc sụt giảm doanh số theo nhóm hàng, kiểm tồn kho và khách sỉ trước khi kết luận." } ],
+    "mode": "dry"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "crm.customer.find",
+  "connector": "site",
+  "label": "Tìm khách trong CRM của website",
+  "group": "contacts",
+  "domain": "contacts",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "customers",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "crm.customer.lookup"
+  },
+  "cell_tools": [
+    "biz_customer_find",
+    "biz_query"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tìm khách tên Lan số đuôi 123",
+      "khách nào mua nhiều nhất tháng này"
+    ],
+    "keywords": [
+      "tìm khách",
+      "tìm khách hàng",
+      "khách mua nhiều nhất",
+      "số đuôi"
+    ]
+  }
+}

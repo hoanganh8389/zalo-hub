@@ -1,0 +1,49 @@
+{
+  "contract": "brain-standing@2",
+  "name": "brain-standing.v2",
+  "notes": "PHASE-0.144 S144-CELL2 (doc 35 C-BM4, doc 30 BM-8, owner 'code nhé' 2026-10-27). brain-standing@1 + six ADDITIVE fields per tenant, read from the cell's reputation ledger (audit_log action rep.point, idempotency key rep:<tenant>:<kind>:<ref>, points table C-BM3 in zalo-hub/src/brain-core/reputation/rep-points.ts). reputation_365 = sum of points of the last 365 days; form_30 = sum of the last 30 days; praise_30d / complaints_30d = guru.feedback events (complaints include redo) of the last 30 days; missions_done <= 60 ids, next_missions <= 3 ids; ids: connect_zalo, guru_bound, first_10_replies, case:<B145-xx>, group:<A-D>. A Hub that knows @2 accepts @1 and @2 (@1 => these fields 0 / []); an old Hub knows only @1 => DEPLOY THE HUB FIRST. Same route, same Bearer, same one-row-per-(tenant, day) rule as v1. Still no phone number, contact, message text or money.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/brain-standing",
+    "headers": { "Authorization": "Bearer <cell secret>", "Content-Type": "application/json" }
+  },
+  "body": {
+    "contract": "brain-standing@2",
+    "cell_id": "zh-hn-1",
+    "day": "2026-10-28",
+    "tenants": [
+      {
+        "tenant_id": 42,
+        "key_id": 42,
+        "numbers_total": 27,
+        "numbers_active_7d": 25,
+        "customer_turns_30d": 88410,
+        "customers_30d": 31400,
+        "groups_active_30d": 48,
+        "tool_calls_ok_30d": 2210,
+        "active_streak_days": 61,
+        "first_active_day": "2026-08-13",
+        "metric_rules": "cap20_customer_only@1",
+        "reputation_365": 1240,
+        "form_30": 310,
+        "praise_30d": 58,
+        "complaints_30d": 4,
+        "missions_done": ["connect_zalo", "guru_bound", "first_10_replies", "case:B145-15", "group:A"],
+        "next_missions": ["case:B145-16", "case:B145-21", "group:C"]
+      }
+    ]
+  },
+  "responses": {
+    "stored": { "status": 200, "body": { "ok": true, "state": "stored", "tenants": 1 } },
+    "unchanged": { "status": 200, "body": { "ok": true, "state": "unchanged", "tenants": 1 } },
+    "invalid": { "status": 400, "body": { "ok": false, "code": "invalid_payload", "reason_bucket": "invalid_param" } },
+    "unauthorized": { "status": 401, "body": { "ok": false, "code": "unauthorized", "reason_bucket": "service_auth_failed" } }
+  },
+  "rules": {
+    "reputation_365": "integer, may be negative (complaints -3, case_down_wrong -5); sum of rep.point rows whose day is within the last 365 days",
+    "form_30": "integer, may be negative; sum of the last 30 days — the monthly ranking of BM-10 uses this",
+    "missions_done": "<= 60 ids, order: start-up missions, case:<id> (a case_up row exists), group:<A-D>",
+    "next_missions": "<= 3 ids, guide cases not done first (the group with the most progress first), then that group, then missing start-up missions",
+    "vision": "the Hub adds the Brain Master tier missions (tier:m30 … tier:m1000) itself from subscription@1 days_purchased_total — the cell never sends them"
+  }
+}

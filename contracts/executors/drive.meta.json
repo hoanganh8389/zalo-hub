@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "drive.meta",
+  "connector": "drive",
+  "label": "Thông tin một tệp Drive",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLEDRIVE_GET_FILE_METADATA",
+    "op": "drive.meta"
+  },
+  "status": "coded",
+  "note": "Có mã + test, chưa gọi thật (T113-*): trạng thái giữ planned tới khi có ca thật",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "xem thông tin file báo cáo trên drive",
+      "file drive này sửa lần cuối khi nào"
+    ],
+    "keywords": [
+      "thông tin file drive",
+      "link file drive",
+      "ai sửa file drive"
+    ]
+  }
+}

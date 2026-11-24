@@ -1,0 +1,25 @@
+{
+  "contract": "phase-0.90/cid",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "channel-config.json": "fa03ffead2a1d5d0b1d4ac36e5d9a443fe738a76cf48144bed04e685f85e2661",
+    "channel-declaration.json": "2f3dd6cca062854aee6bbc3e128228def3993ed4bdf2a1c23aecd14809754b0e",
+    "channel-inbound.fb-comment.json": "d88d2379413fd7939a3b418f7481cd4637f3b81708fa046d29961b5aa4fb972f",
+    "channel-inbound.job-due.json": "276325cfac226e54650e61b0a02b9804dcceaf121703748d6fd6b5d1d6df516d",
+    "channel-inbound.job-get.json": "45038c61740e20ab6ba45819053c6d14fa7a4f98d88e8518ca95dd36b83fc600",
+    "channel-inbound.job-result.deliver-to.json": "592974513f89d684cba2a681102e6931edd64ac4af8791b516ef1337a8108f74",
+    "channel-inbound.job-result.json": "3aa0695991b493dc0e2439dfa74bdb2da12fb59b4a0721349679065a5e259a9e",
+    "channel-inbound.job-upsert.cancel.json": "9e700e75adde4c63e8f64fb0a61cbd199f024ea0a80b1b515ce84bba3b702132",
+    "channel-inbound.job-upsert.json": "670ddca64e254c16725a75e3e865ce444a3537ac1452c0f11925031a21301e85",
+    "channel-inbound.job-upsert.workflow.json": "8887646f9a2b7e5d31ba37d951dec6fac3b06699aafa4c24786d4e4f7b5f70ed",
+    "channel-inbound.messenger.json": "668913b2e3178e7535fc8718d3d576f505ec4a36acc7f063d355e3ad4a2f20fb",
+    "channel-outbound.json": "367a122f709904f93bdfa2da6436899816987ac53a63bda1e4099b8013c68c63",
+    "channel-record.json": "f154859d7c9c237fd2ec0ef728facc2a961b12a07a02901b80cdf8feac240b54",
+    "channel-tools.json": "1e2a39d86dbc6f73618637fcc965b59e9c16220726160aa90ca98ee1ea6a9124",
+    "channel-trace.json": "0da54fb92f7fd369a2c11033c3078b400f703a50eb41cdf11cc2761b1fa55076",
+    "contact.messenger.json": "2303bf87e3401d97be122abaf06e4fb906ee591360f3bba7b901cdca16a8a822",
+    "contact.out.json": "9212615f5cce0016b569402b77e4180c015e56e200f845637ed3b559330f8ffd",
+    "fb-webhook.messenger.json": "e07f70b0a5eb938d09ab2c56a8da16c6d3b01c85a45768c5f883750b9083e969"
+  }
+}

@@ -44,3 +44,33 @@ export async function guiFileKemCaption(
     }
   });
 }
+
+/**
+ * [2026-10-28 02:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B5 — như `guiFileKemCaption` nhưng
+ * NHIỀU tệp trong MỘT tin (thông báo nhóm hàng loạt, ≤ 5 tệp/lần gửi theo mặc định D146-08). Cùng đường
+ * lui khi Zalo từ chối caption có định dạng; không gửi lại khi lỗi khác (file có thể đã tới một phần).
+ */
+export async function guiNhieuFileKemCaption(
+  api: API,
+  threadKey: string,
+  threadId: string,
+  threadType: ThreadType,
+  filePaths: string[],
+  caption: string | undefined,
+): Promise<void> {
+  const tin = tinKemFile(caption);
+
+  await enqueueSend(threadKey, async () => {
+    try {
+      return await api.sendMessage({ ...tin, attachments: filePaths }, threadId, threadType);
+    } catch (err) {
+      if (!tin.styles?.length || !laLoiMayChuTuChoi(err)) throw err;
+
+      log.warn(
+        { threadId, soStyle: tin.styles.length, soTep: filePaths.length, err },
+        "Zalo từ chối caption có định dạng (nhiều tệp) - gửi lại dạng chữ trơn",
+      );
+      return await api.sendMessage({ msg: tin.msg, attachments: filePaths }, threadId, threadType);
+    }
+  });
+}

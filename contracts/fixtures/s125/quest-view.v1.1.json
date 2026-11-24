@@ -1,0 +1,141 @@
+{
+  "contract": "quest-view@1.1.0",
+  "notes": "PHASE-0.125 B4 (2026-10-20, doc 126 §50.3-4) — chỉ THÊM khối skill: kỹ năng chủ đã duyệt (tên + bản đang ghim) mà việc nền làm theo; version_ref = skill:<tên>@v<bản> (site đổi sang KN-<id>@v<bản> khi có S126-K1). Không có skill ⇒ giữ nguyên byte 1.0.0. Bản hợp lệ = sw1 xong (quest-view.v1.json valid[1]) làm theo skill nghien-cuu-dinh-duong v3.",
+  "valid": [
+    {
+      "contract": "quest-view@1.1.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "skill": {
+        "name": "nghien-cuu-dinh-duong",
+        "version": 3,
+        "version_ref": "skill:nghien-cuu-dinh-duong@v3"
+      },
+      "seq": 8,
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "status": "completed_verified",
+      "progress": {
+        "done": 2,
+        "total": 2,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 0,
+          "done": 2,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "n": 1,
+          "label": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 38000,
+          "tokens": 4810
+        },
+        {
+          "step_id": "viet_word",
+          "n": 2,
+          "label": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "group": "document",
+          "executor": "document.write.create",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": {
+            "kind": "file",
+            "title": "research-dinh-duong v4 sửa 20261019-2313.docx",
+            "ref": "fv:fv_3a9c0d1e2f4b:v4",
+            "version": 4,
+            "url": null
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": {
+            "round": 1,
+            "verdict": "pass"
+          },
+          "ms": 61000,
+          "tokens": 7500
+        }
+      ],
+      "assemble": {
+        "state": "done",
+        "review": {
+          "round": 1,
+          "verdict": "pass"
+        },
+        "artifact_ref": "fv:fv_3a9c0d1e2f4b:v4"
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 15020,
+        "llm_calls": 5
+      },
+      "updated_at": "2026-10-19T23:14:10+07:00"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "có skill mà nhãn hợp đồng còn 1.0.0",
+      "base": 0,
+      "patch": {
+        "contract": "quest-view@1.0.0"
+      },
+      "code": "skill_contract_mismatch"
+    },
+    {
+      "why": "nhãn 1.1.0 mà không có skill",
+      "base": 0,
+      "patch": {
+        "skill": {
+          "$delete": true
+        }
+      },
+      "code": "skill_contract_mismatch"
+    },
+    {
+      "why": "version_ref lệch tên / bản",
+      "base": 0,
+      "patch": {
+        "skill.version_ref": "skill:nghien-cuu-dinh-duong@v2"
+      },
+      "code": "skill_version_ref_mismatch"
+    },
+    {
+      "why": "tên skill có ký tự lạ",
+      "base": 0,
+      "patch": {
+        "skill.name": "nghiên cứu"
+      },
+      "code": "schema"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "contract": "executor-registry@1",
+  "id": "journal.note",
+  "connector": "zalo_personal",
+  "label": "Ghi nhật ký",
+  "group": "notebook",
+  "domain": "brain",
+  "requires": [
+    "file_in_turn"
+  ],
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "common.note",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "journal_note"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "phân loại giúp anh file vừa gửi là hợp đồng",
+      "gắn thẻ ảnh này là thực đơn bữa trưa",
+      "file này là hoá đơn tháng 10, lưu đúng loại nhé"
+    ],
+    "keywords": [
+      "gắn thẻ",
+      "phân loại file",
+      "phân loại ảnh",
+      "file vừa gửi",
+      "ảnh vừa gửi"
+    ]
+  }
+}

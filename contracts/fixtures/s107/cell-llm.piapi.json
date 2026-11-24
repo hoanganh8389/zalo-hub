@@ -1,0 +1,58 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.piapi",
+  "notes": "PHASE-0.107 vòng 6 (74) W-R3 · S107-B56. The cell executes Hub `piapi/router/v1` (faceswap · kling-vto · image-task + task poll) with the CELL's PiAPI key (`platform_piapi_api_key`, encrypted in runtime_settings; the Hub's `bizcity_piapi_api_key` is no longer used when the area is on the cell). Same auth/headers/error shape as cell-llm.chat.json; Idempotency-Key (or X-Idempotency-Key). It shares ONE core with cell-llm.video.json (faceswap/kling-vto exist under both video/ and piapi/ - same PiAPI call, same ledger tool; only the idempotency namespace and gateway_tasks.area differ): read that fixture's notes for the async create → status flow, ownership (403/404), replay (200 idempotency_replayed:true, persisted across restarts; 409 on a different body), the no-refund/no-reversal decision and the self-heal billing on first poll. Routes: POST /wp/llm/v1/piapi/faceswap {swap_image, target_image}; POST /wp/llm/v1/piapi/kling-vto {human_image, cloth_image}; POST /wp/llm/v1/piapi/image-task {operation:'remove_background', input:{image_url}, options?:{rmbg_model?}}; GET /wp/llm/v1/piapi/status/:task_id. Create = 202 {success:true, task_id, status:'pending', operation, idempotency_replayed:false, x_bizcity}. Status = the same normalised body as video (success, task_id, status, progress, video_url, image_url, output, error, operation, x_bizcity); a Hub task created on the old path is unknown to the cell ⇒ 404 task_not_found ⇒ the Hub adapter falls back to its own PiAPI poll. image-task input rules (as the Hub's): image_url must be https, public host (no user:pass, localhost, private/loopback/link-local IPv4, IPv6 literal) else 422 invalid_input_image; unknown operation ⇒ 422 unsupported_operation. The Hub's extra image check (download ≤ 10 MB, jpeg/png/webp, ≤ 25 MP) is NOT repeated on the cell (PiAPI fetches the URL, the cell never does): a bad image becomes a `failed` task at the provider, already billed at submission. Accounting: ONE `tool` row per task at successful submission, unit `task`, units 1: piapi_faceswap · piapi_kling_vto · piapi_image_task (ledger model = face-swap · kling-vto · remove_background); identity platform gateway, account web-<key_id>, actor_role system, surface gateway:<caller>; provider_cost_usd null (PiAPI does not report cost in the task response; the Hub prices the task from its tool unit-price table). Readiness: `ready.piapi` = a PiAPI key is configured.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/piapi/image-task",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123", "X-BizCity-Caller": "tool_image", "Idempotency-Key": "i-1" },
+    "body": { "operation": "remove_background", "input": { "image_url": "https://cdn.example/a.png" }, "options": { "rmbg_model": "RMBG-2.0" } }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "success": true,
+      "task_id": "task-img-1",
+      "status": "pending",
+      "operation": "remove_background",
+      "idempotency_replayed": false,
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "zh-123-web-123-x-52d0a91c7be4f318-piapi_image_task",
+        "ledger_seq": 18531,
+        "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+        "served_model": "remove_background",
+        "lane": "cell",
+        "op": "piapi.image_task",
+        "tool": "piapi_image_task",
+        "units": { "unit": "task", "units": 1 },
+        "provider": "piapi",
+        "billed": true
+      }
+    }
+  },
+  "flow": {
+    "faceswap_request": { "method": "POST", "path": "/wp/llm/v1/piapi/faceswap", "body": { "swap_image": "https://cdn.example/a.jpg", "target_image": "https://cdn.example/b.jpg" } },
+    "kling_vto_request": { "method": "POST", "path": "/wp/llm/v1/piapi/kling-vto", "body": { "human_image": "https://cdn.example/h.jpg", "cloth_image": "https://cdn.example/c.jpg" } },
+    "status_request": { "method": "GET", "path": "/wp/llm/v1/piapi/status/task-img-1", "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" } },
+    "status_completed": {
+      "status": 200,
+      "body": { "success": true, "task_id": "task-img-1", "status": "completed", "progress": 100, "video_url": "", "image_url": "https://cdn.piapi.ai/out.png", "output": { "image_url": "https://cdn.piapi.ai/out.png" }, "error": "", "operation": "piapi.image_task", "x_bizcity": { "contract": "cell-llm@1", "ledger_seq": 18531, "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 }, "served_model": "remove_background", "lane": "cell", "op": "piapi.image_task", "tool": "piapi_image_task", "units": { "unit": "task", "units": 1 }, "provider": "piapi", "billed": true } }
+    },
+    "status_failed": { "status": 200, "body": { "success": true, "task_id": "task-img-1", "status": "failed", "progress": 0, "video_url": "", "image_url": "", "output": null, "error": "Invalid input image", "operation": "piapi.image_task", "x_bizcity": { "billed": true } } }
+  },
+  "errors": {
+    "unsupported_operation": { "status": 422, "body": { "error": { "code": "unsupported_operation", "message": "Tác vụ ảnh chưa được hỗ trợ", "hint": "Hỗ trợ: remove_background" } } },
+    "invalid_input_image": { "status": 422, "body": { "error": { "code": "invalid_input_image", "message": "input.image_url phải là URL https công khai" } } },
+    "invalid_request": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Cần swap_image và target_image (URL)" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "permission_denied": { "status": 403, "body": { "error": { "code": "permission_denied", "message": "Tác vụ không thuộc khoá này" } } },
+    "task_not_found": { "status": 404, "body": { "error": { "code": "task_not_found", "message": "Không tìm thấy tác vụ", "hint": "Tác vụ không do cell này tạo hoặc đã hết hạn" } } },
+    "idempotency_conflict": { "status": 409, "body": { "error": { "code": "idempotency_conflict", "message": "Idempotency-Key đã dùng cho yêu cầu khác", "hint": "Tạo khoá mới rồi thử lại" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "provider_busy": { "status": 429, "headers": { "Retry-After": "5" }, "body": { "error": { "code": "provider_busy", "message": "piapi 429: ...", "retry_after_s": 5 } } },
+    "piapi_not_ready": { "status": 503, "body": { "error": { "code": "piapi_not_ready", "message": "Cell chưa cấu hình khoá nhà cung cấp cho tác vụ này" } } },
+    "provider_not_ready": { "status": 503, "body": { "error": { "code": "provider_not_ready", "message": "piapi: khoá của cell bị nhà cung cấp từ chối" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "piapi 500: ..." } } }
+  }
+}

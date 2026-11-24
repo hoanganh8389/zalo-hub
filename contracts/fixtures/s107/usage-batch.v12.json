@@ -1,0 +1,104 @@
+{
+  "contract": "bizcity-provider-plane/1.2",
+  "name": "usage-batch.v12",
+  "notes": "PHASE-0.107. Same route/auth as 1.1 (`POST <HUB>/zalo-hub/usage`, Bearer cell secret). 1.2 ADDS to `llm_usage`: billed_prompt_tokens, billed_completion_tokens, billed_tokens, revenue_usd, token_policy_id, markup_pct, ledger_seq, ledger_row_hash. `cost_usd` stays the REAL provider cost (giá vốn) - never multiplied (R-TOKEN-LEDGER-CELL). The Hub copies billed_* verbatim and charges the client `revenue_usd` with commission 0 (Q107-10); it NEVER computes tokens. `tool_usage` is unchanged except `tool_kind`; the Hub prices tools from its unit-price table using the cell's `units` (Q107-13). New event `ledger_close` (contract ledger-close@1): one per tenant per day; the Hub compares sums/seq range with rows it holds and answers in `closes[]`. A 1.1 Hub ignores unknown keys and unknown event types. Still no thread_id, phone number, actor or message text (R-B2B2C). ADDITIVE 2026-10-15 (PHASE-0.111, still contract 1.2: a Hub that does not know the keys ignores them): every event may carry `platform` (zalo_personal|web|messenger|fb|zalo_oa|...) and `channel_ref` (zp:<number> | web:<account> | the external channel ref); `tool_usage` also `surface` (zalo|cell_chat|gpt|twinchat|channel|system) and, for background jobs, an optional `measure` object of stage timings (numbers/strings, <= 4000 chars as JSON). The Hub stores them in the side table bizcity_llm_usage_dims (1:1 with the usage row) so usage can be viewed per Zalo number and per channel; account_id is still checked for ownership. Still no thread, user or contact (R-B2B2C).",
+  "request": {
+    "method": "POST",
+    "path": "/zalo-hub/usage",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "contract": "bizcity-provider-plane/1.2",
+      "cell_id": "zh-test-1",
+      "events": [
+        {
+          "request_id": "zh-123-100123-5521-0",
+          "key_id": 123,
+          "account_id": 100123,
+          "platform": "zalo_personal",
+          "channel_ref": "zp:100123",
+          "service": "zalo_hub",
+          "purpose": "bot_zalo",
+          "provider": "openrouter",
+          "model": "openai/gpt-4o-mini",
+          "prompt_tokens": 5230,
+          "completion_tokens": 180,
+          "cached_tokens": 0,
+          "reasoning_tokens": 0,
+          "cost_usd": 0.0014,
+          "billed_prompt_tokens": 6799,
+          "billed_completion_tokens": 234,
+          "billed_tokens": 7033,
+          "revenue_usd": 0.00182,
+          "token_policy_id": 2,
+          "markup_pct": 30,
+          "ledger_seq": 1,
+          "ledger_row_hash": "c4d17c3eeb3b406d986ac733e2e0fc0f12c370839317fba71d16dc9bfbb7b4a9",
+          "latency_ms": 2100,
+          "is_error": false,
+          "error_code": "",
+          "finish_reason": "stop",
+          "stream": true,
+          "ts": "2026-10-13T05:31:05Z"
+        },
+        {
+          "type": "tool_usage",
+          "request_id": "zh-123-100123-5521-2-create_image",
+          "key_id": 123,
+          "account_id": 100123,
+          "platform": "zalo_personal",
+          "channel_ref": "zp:100123",
+          "surface": "zalo",
+          "service": "zalo_hub",
+          "purpose": "tool",
+          "tool": "create_image",
+          "tool_kind": "builtin",
+          "provider": "openrouter",
+          "model": "google/gemini-2.5-flash-image",
+          "unit": "image",
+          "units": 1,
+          "provider_cost_usd": 0.039,
+          "tokens_prompt": 0,
+          "tokens_completion": 0,
+          "ledger_seq": 2,
+          "latency_ms": 61200,
+          "is_error": false,
+          "error_code": "",
+          "ts": "2026-10-13T05:31:40Z"
+        },
+        {
+          "type": "ledger_close",
+          "contract": "ledger-close@1",
+          "key_id": 123,
+          "day": "2026-10-12",
+          "timezone": "Asia/Ho_Chi_Minh",
+          "first_seq": 1,
+          "last_seq": 2,
+          "rows": 2,
+          "sum_real_tokens": 5410,
+          "sum_billed_tokens": 7033,
+          "sum_cost_usd": "0.04040000",
+          "sum_revenue_usd": "0.00182000",
+          "tool_calls": 1,
+          "last_hash": "caa55c0538785199364fed261644e9cf7834f33378417f5d3b325fc6532708fd",
+          "ts": "2026-10-13T00:10:00Z"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "accepted": 2,
+      "duplicate": 0,
+      "rejected": [],
+      "closes": [
+        { "key_id": 123, "day": "2026-10-12", "status": "match", "hub_rows": 2, "hub_billed_tokens": 7033 }
+      ]
+    }
+  },
+  "variants": {
+    "close_gap": { "key_id": 123, "day": "2026-10-12", "status": "gap", "missing_seq_from": 2 },
+    "close_mismatch": { "key_id": 123, "day": "2026-10-12", "status": "mismatch", "hub_rows": 2, "hub_billed_tokens": 7000 }
+  }
+}

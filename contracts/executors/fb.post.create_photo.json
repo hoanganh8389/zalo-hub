@@ -1,0 +1,51 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.post.create_photo",
+  "connector": "fb_composio",
+  "label": "Đăng bài kèm ảnh lên Fanpage",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R2",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "on_done",
+    "kind": "mkt.post.output",
+    "title_from": "title"
+  },
+  "reconcile": {
+    "via": "fb.post.list",
+    "match": [
+      "page_id",
+      "text"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_CREATE_PHOTO_POST",
+    "op": "facebook.create_photo_post"
+  },
+  "status": "coded",
+  "note": "Chỉ khi COMPOSIO_FB_PUBLISH bật; luôn qua người duyệt. Ảnh = link ảnh công khai của website (cell_output_ready → thư viện media); chưa kiểm slug/đối số trên Facebook thật",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "intents": {
+    "examples": [
+      "đăng ảnh này lên fanpage kèm nội dung",
+      "đăng bài có ảnh lên facebook"
+    ],
+    "keywords": [
+      "đăng ảnh",
+      "bài có ảnh",
+      "ảnh lên fanpage"
+    ]
+  }
+}

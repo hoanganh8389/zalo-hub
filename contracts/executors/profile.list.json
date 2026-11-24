@@ -1,0 +1,36 @@
+{
+  "contract": "executor-registry@1",
+  "id": "profile.list",
+  "connector": "cell",
+  "label": "Xem các đề xuất hồ sơ",
+  "group": "settings",
+  "domain": "settings",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "profile_list"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "xem các mẫu hồ sơ guru",
+      "có những hồ sơ guru nào"
+    ],
+    "keywords": [
+      "mẫu hồ sơ guru",
+      "hồ sơ guru",
+      "xem hồ sơ guru"
+    ]
+  }
+}

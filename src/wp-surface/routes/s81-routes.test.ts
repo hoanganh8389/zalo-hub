@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { mcpDir } from "../../../contracts/checksum.js";
 import { after, before, describe, it } from "node:test";
 import { bootWpTest, createTenantAccount, expectJson, hdr, type WpTestContext } from "../wp-test-harness.js";
 import { s81Fixture } from "../../brain-core/s81-fixture.js";
@@ -90,7 +93,10 @@ describe("C-6 /wp/providers/health (A8.3)", () => {
   it("khớp khoá của fixture, không có khoá thật", async () => {
     const b = await expectJson<Record<string, unknown>>(await ctx.app.request("/wp/providers/health", { headers: auth }), 200);
     const want = fx("providers-health").response.body;
-    assert.deepEqual(Object.keys(b).sort(), Object.keys(want).sort());
+    // PHASE-0.88 L3-5: `mcp` is additive - its shape is the `health_block` of mcp/capabilities.manifest.json
+    assert.deepEqual(Object.keys(b).filter((k) => k !== "mcp").sort(), Object.keys(want).sort());
+    const mcpWant = (JSON.parse(fs.readFileSync(path.join(mcpDir(), "capabilities.manifest.json"), "utf8")) as { health_block: { mcp: Record<string, unknown> } }).health_block.mcp;
+    assert.deepEqual(Object.keys(b.mcp as Record<string, unknown>).sort(), Object.keys(mcpWant).sort());
     const providers = b.providers as Record<string, unknown>[];
     assert.deepEqual(providers.map((p) => p.id), ["openrouter", "tavily"]);
     for (const p of providers) assert.deepEqual(Object.keys(p).sort(), Object.keys((want.providers as Record<string, unknown>[])[0]!).sort());

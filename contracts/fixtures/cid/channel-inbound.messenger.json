@@ -1,0 +1,19 @@
+{
+  "contract": "channel-inbound@1.0.0",
+  "name": "channel-inbound.messenger",
+  "notes": "PHASE-0.90 S90-F2/F3 (doc 50). A message from an EXTERNAL channel (customer care): the site adapter (A1) posts this to the Hub (`POST zalo-hub/channel/inbound`), the Hub relays it to the cell (`POST /wp/channel/inbound`). The body carries NO role, NO tenant_id, NO person_id (R-CID-3, R-BRAIN-CH-3): `tenant.key_id` is the site key the Hub already knows (mismatch => 403 tenant_mismatch, like twin-agent-turn); the cell decides the role from the contact row and an external platform is always `customer` (R-CID-8, D90-4); a body that carries one of `forbidden_in_request` is refused 400 invalid_param (the hint names the key) instead of being trusted or silently dropped. `thread_key` = the PSID (Messenger) or `<post_id>#<comment_id>` (comment). `history` is optional (<= 20, site-owned); the cell keeps its own conversation.",
+  "request": {
+    "contract": "channel-inbound@1.0.0",
+    "trace_id": "CHTRACE0000000000000001",
+    "tenant": { "key_id": 7 },
+    "contact": { "platform": "messenger", "channel_ref": "1234567890", "platform_uid": "24681357", "display_name": "Nguyễn A" },
+    "channel": { "platform": "messenger", "channel_ref": "1234567890" },
+    "thread_key": "24681357",
+    "message": { "id": "m_AbCd1234", "text": "Shop còn hộp 500g không?", "parts": [{ "type": "text", "text": "Shop còn hộp 500g không?" }], "sent_at": "2026-10-04T09:00:00Z" },
+    "platform_meta": { "kind": "message", "window_24h_until": "2026-10-05T09:00:00Z", "comment_parent": null },
+    "history": [{ "role": "user", "text": "Chào shop" }, { "role": "assistant", "text": "Chào bạn, mình giúp được gì ạ?" }]
+  },
+  "forbidden_in_request": ["role", "tenant_id", "person_id", "user_hash", "wp_user_id", "principal"],
+  "required_in_request": ["contract", "trace_id", "tenant", "contact", "channel", "thread_key", "message", "platform_meta"],
+  "expect": { "role": "customer", "conversation_key": ["messenger", "1234567890", "24681357", "24681357"] }
+}

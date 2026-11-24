@@ -235,14 +235,19 @@ const TEST_PIXEL_PNG_BASE64 =
 
 /** Gọi sidecar với ảnh test tí hon - trả lỗi nguyên văn cho UI hiển thị */
 export async function testSidecar(call: SidecarCaller = defaultCaller): Promise<string> {
+  return (await testSidecarMeasured(call)).text;
+}
+
+/** [2026-10-13 09:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8): như `testSidecar` nhưng trả thêm model + usage để route ghi sổ cái (tenant 0, dashboard_test) */
+export async function testSidecarMeasured(call: SidecarCaller = defaultCaller): Promise<{ text: string; model: string; usage: UsageReading | null }> {
   const settings = getVisionSettings();
   if (!isSidecarConfigured(settings)) {
     throw new Error("Chưa cấu hình đủ base URL + model + API key cho sidecar");
   }
-  const { text } = await call(
+  const { text, usage } = await call(
     settings.sidecar,
     { base64: TEST_PIXEL_PNG_BASE64, mediaType: "image/png" },
     DESCRIBE_PROMPT,
   );
-  return text;
+  return { text, model: settings.sidecar.model, usage: usage ?? null };
 }

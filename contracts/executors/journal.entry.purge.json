@@ -1,0 +1,29 @@
+{
+  "contract": "executor-registry@1",
+  "id": "journal.entry.purge",
+  "connector": "cell",
+  "label": "Xoá hẳn một mục Bộ não thứ hai",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "scope": "thread",
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "chính dòng sổ được thay bằng bia không nội dung; không ghi dòng mới"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "delete_document"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.122 S122-K1 (D122-14 xoá thật): site MCP journal.purge hai bước — xem trước + mã 4 số; bước 2 chỉ khi chủ tự gõ \"XOÁ <mã>\" (cell kiểm tin của chủ). Hai bước nằm trong tool nên confirm=never ở registry. Có mã + unit; chưa ca thật"
+}

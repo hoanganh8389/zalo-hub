@@ -199,6 +199,14 @@ describe("resolveImageContextMode + buildTurnMessages", () => {
     await visionStore.updateVisionSettings({ mode: "auto" });
   });
 
+  // [2026-10-18 06:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — tenant được mô tả ảnh khi gói có quyền `read_image` (cùng cổng tool read_image); không có gói ⇒ vẫn mù
+  it("tenant: sidecar configured but no entitlement snapshot ⇒ blind (never describes on the cell's key without the read_image gate)", async () => {
+    await visionStore.updateVisionSettings({ mode: "off", sidecarBaseUrl: "https://gemini.test/v1beta/openai", sidecarModel: "gemini-3.5-flash-lite", sidecarApiKey: "AIza-x" });
+    assert.equal(await content.resolveImageContextMode({ tenantId: 987_654_321 } as never), "blind");
+    assert.equal(await content.resolveImageContextMode(), "describe", "chủ cell vẫn describe");
+    await visionStore.updateVisionSettings({ mode: "auto", sidecarBaseUrl: "", sidecarModel: "", sidecarApiKey: "" });
+  });
+
   it("forceMode ép chế độ cho reactive fallback, bỏ qua auto-detect", async () => {
     const { imageMode, messages } = await content.buildTurnMessages({
       history: [],

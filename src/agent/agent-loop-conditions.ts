@@ -91,6 +91,20 @@ export function vuotTranToken(tranToken: number) {
 }
 
 /**
+ * [2026-10-22 11:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S128-B5 (case job_mvjp…a9: the research step spent 364 357 of a 300 000 job budget and the Word step never ran) —
+ * a background STEP's own token cap: the SUM of every model call of the turn (in + out), not the heaviest one. Reaching it stops the tool loop; the turn's closing
+ * call (canLuotChot) then makes the model hand over what it already has. 0 = no cap.
+ */
+export function tongTokenVuot(cap: number) {
+  return ({ steps }: { steps: readonly { usage?: { inputTokens?: number; outputTokens?: number } }[] }): boolean => {
+    if (cap <= 0) return false;
+    let tong = 0;
+    for (const s of steps) tong += (s.usage?.inputTokens ?? 0) + (s.usage?.outputTokens ?? 0);
+    return tong >= cap;
+  };
+}
+
+/**
  * Nhãn lý do vòng lặp dừng, cho dòng log mà người ta đọc để hiểu vì sao lượt cụt.
  *
  * Tách thành hàm thuần vì bản trước viết thẳng trong log và viết NHỊ PHÂN từ hồi

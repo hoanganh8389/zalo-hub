@@ -52,9 +52,10 @@ export const imageRoutes = new Hono()
   .post("/test", async (c) => {
     try {
       const { generateImage } = await import("../../images/image-generation-client.js");
-      const image = await generateImage({ prompt: "A simple red circle on a white background" });
+      const { meterDashboardTest } = await import("./dashboard-test-usage.js"); // [2026-10-13 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B36 (G8) — nút thử tiêu tiền thật ⇒ ghi sổ tenant 0, purpose dashboard_test
+      const image = await meterDashboardTest("image", { provider: "image_gen", unit: "image", units: 1 }, () => generateImage({ prompt: "A simple red circle on a white background" }));
       return c.json({ ok: true, kb: Math.round(image.data.length / 1024), ext: image.ext });
     } catch (err) {
-      return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 502);
+      return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 424);
     }
   });

@@ -7,11 +7,11 @@
  * đã dính. Chuyển cả app sang data router là việc riêng, đụng cả phần chặn
  * đăng nhập.
  *
- * Nên chốt nằm ngoài React, đúng nếp `use-theme.ts` đã dùng trong dự án: trang
- * đang sửa dở ĐĂNG KÝ một hàm hỏi, sidebar HỎI trước khi điều hướng.
+ * Nên chốt nằm ngoài React: trang đang sửa dở ĐĂNG KÝ một hàm hỏi, sidebar HỎI
+ * trước khi điều hướng.
  *
- * Chỉ MỘT ô đăng ký chứ không phải tập subscriber (khác `use-theme.ts`): mỗi
- * lúc chỉ có đúng một trang được mount, nên không có chuyện hai nơi cùng sửa dở.
+ * Chỉ MỘT ô đăng ký chứ không phải tập subscriber: mỗi lúc chỉ có đúng một trang
+ * được mount, nên không có chuyện hai nơi cùng sửa dở.
  *
  * Giới hạn còn lại, nói rõ để khỏi tưởng đã kín: nút Back của trình duyệt KHÔNG
  * đi qua đây (không có sự kiện nào chặn trước được). Đóng tab và F5 thì đã có

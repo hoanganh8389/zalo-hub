@@ -1,0 +1,73 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.ocr",
+  "notes": "PHASE-0.107 vòng 6 (74) wave R2 - S107-B51. POST /wp/llm/v1/ocr. Same conventions as cell-llm.chat.json and cell-llm.vision.json (auth, headers, error envelope, budget gate before the provider, concurrency cap, idempotency replay, ledger identity with surface `gateway:<caller or 'ocr'>`, x_bizcity). Request body = what the Hub receives at /llm/router/v1/tools/ocr: `{image_b64 | image_url, mime='image/png', lang='auto'|'vi'|'en'|..., prompt_hint?, model?, max_tokens (256..16000, default 4000)}`. `image_b64` may carry a `data:...;base64,` prefix (stripped/normalised); `image_url` is an http(s) URL passed through to the provider (the cell does not fetch it) or a data URL. Decoded image cap 8 MB (422 invalid_request hint image_too_large; Hub legacy 413), mime outside png/jpeg/jpg/webp/gif => 422 hint unsupported_mime (Hub legacy 415), no image => 422 hint missing_image (Hub legacy 400). The Hub-only tier gate (OCR is paid-plan only) stays at the Hub BEFORE the relay. Model: purpose `ocr` first, then `vision`; none configured => the cell vision sidecar settings; else 503 llm_not_ready (never the `chat` model). Temperature 0. Response 200 = Hub success shape `{success:true, text, model, fallback_used, usage, latency_ms, meta:{lang, modality:'ocr', engine:'vision_llm'}}` plus `x_bizcity`; no cost_usd. `text` is the trimmed plain text, `[NO_TEXT_DETECTED]` when the image has no text. ACCOUNTING: token-based => ONE `llm` ledger row per provider attempt with usage + cell token bonus; llm_usage event purpose `vision`.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/ocr",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Caller": "kg_hub_ocr",
+      "Idempotency-Key": "gw:123:oc-0001",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "image_b64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "mime": "image/png",
+      "lang": "vi",
+      "prompt_hint": "hóa đơn bán hàng",
+      "max_tokens": 4000
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "text": "HÓA ĐƠN BÁN HÀNG\nTổng cộng: 500.000đ",
+      "model": "openai/gpt-4o-mini",
+      "fallback_used": false,
+      "usage": { "prompt_tokens": 900, "completion_tokens": 60, "total_tokens": 960 },
+      "latency_ms": 1830,
+      "meta": { "lang": "vi", "modality": "ocr", "engine": "vision_llm" },
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "gw-123-6e2f3a4b5c6d",
+        "ledger_seq": 18412,
+        "billed_usage": { "prompt_tokens": 1170, "completion_tokens": 78, "total_tokens": 1248 },
+        "served_model": "openai/gpt-4o-mini",
+        "lane": "cell",
+        "op": "ocr"
+      }
+    }
+  },
+  "client_view": {
+    "note": "Hub answer to the client: usage = billed numbers, x_bizcity dropped.",
+    "usage": { "prompt_tokens": 1170, "completion_tokens": 78, "total_tokens": 1248 }
+  },
+  "ledger_row": {
+    "note": "one cell token_ledger row per provider attempt with usage",
+    "entry_kind": "llm",
+    "platform": "gateway",
+    "account_id": "web-123",
+    "channel_ref": "gateway",
+    "thread_id": null,
+    "actor_role": "system",
+    "surface": "gateway:kg_hub_ocr",
+    "ref_request_id": "gw-123-6e2f3a4b5c6d",
+    "prompt_tokens": 900,
+    "completion_tokens": 60,
+    "billed_prompt_tokens": 1170,
+    "billed_completion_tokens": 78,
+    "markup_pct": "30.00"
+  },
+  "errors": {
+    "missing_image": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Cần image_b64 hoặc image_url hợp lệ", "hint": "missing_image" } } },
+    "unsupported_mime": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Mime \"image/tiff\" không được hỗ trợ", "hint": "unsupported_mime" } } },
+    "image_too_large": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Ảnh quá lớn (tối đa 8388608 byte)", "hint": "image_too_large" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "llm_not_ready": { "status": 503, "body": { "error": { "code": "llm_not_ready", "message": "Cell chưa chọn model OCR" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "openrouter 502: upstream timeout" } } }
+  }
+}

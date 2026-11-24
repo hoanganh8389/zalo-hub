@@ -1,0 +1,8 @@
+{
+  "contract": "phase-0.89/catalog",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "cell-tool-catalog.json": "6390569190693654092d35249d1fac9e0851b97f280de7839b25fa9167c100e3"
+  }
+}

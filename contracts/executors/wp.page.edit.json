@@ -1,0 +1,29 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.page.edit",
+  "connector": "self_wp",
+  "label": "Sửa từng phần của trang nháp",
+  "group": "website",
+  "domain": "website",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "nội dung website - lịch sử bản sửa ở WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.page.edit"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L5: chỉ bản NHÁP do trợ lý dựng, ≤ 10 thao tác, khoá lạc quan base_spec_hash, không công khai. Idempotent. Có mã + unit; chưa ca thật"
+}

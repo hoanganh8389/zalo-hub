@@ -1,0 +1,44 @@
+{
+  "contract": "executor-registry@1",
+  "id": "commerce.payment.send",
+  "connector": "site",
+  "label": "Gửi thông tin thanh toán của đơn (chữ, QR, nút)",
+  "group": "commerce",
+  "domain": "commerce",
+  "risk": "R2",
+  "scope": "thread",
+  "confirm": "never",
+  "standing": "in_thread_reply",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "send_order_payment"
+  ],
+  "status": "coded",
+  "note": "Số tiền, STK, QR lấy từ order.pay_info của website, không từ lời model. Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "gửi em mã QR chuyển khoản",
+      "em chuyển khoản như nào",
+      "cho em số tài khoản thanh toán đơn"
+    ],
+    "keywords": [
+      "chuyển khoản",
+      "mã qr",
+      "thanh toán",
+      "số tài khoản"
+    ]
+  }
+}

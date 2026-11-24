@@ -1,0 +1,83 @@
+{
+  "contract": "zalo-hub-bridge/1.0",
+  "name": "scenario.dry-run",
+  "notes": [
+    "[2026-10-08 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B2 (doc 10 D94-13). Hub → cell `POST /wp/scenario/dry-run {account_id, text, role}`: the cell runs bizcityDecideScenario on the pack it holds, builds the hint block the model WOULD receive and a predicted `say` — no model call, no CRM write, no Zalo send, nothing stored, no quota. Site calls it through `POST bizcity/v1/zalo-hub/scenario/dry-run` (S94-H2, 30/min/key).",
+    "`would` is a rule-based prediction; the model remains the one deciding in a real turn (doc 10 G94-8). `text` ≤ 500 chars, never logged."
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/wp/scenario/dry-run",
+    "headers": {
+      "Authorization": "Bearer <cell-secret>",
+      "X-BizCity-Key-Id": "123"
+    },
+    "body": {
+      "account_id": "1711111111111",
+      "text": "đăng web chủ đề về dinh dưỡng đặc biệt cho người bệnh gout nhé",
+      "role": "owner"
+    }
+  },
+  "response": {
+    "ok": true,
+    "account_id": "1711111111111",
+    "pack": {
+      "version": "v-7c1e09a2",
+      "as_of": "2026-10-07T21:59:00+07:00"
+    },
+    "publish_intent": true,
+    "channels": [
+      "web"
+    ],
+    "matches": [
+      {
+        "slug": "web_post",
+        "score": 10101,
+        "strength": "keyword",
+        "status": "not_configured",
+        "target": "web"
+      }
+    ],
+    "would": "explain_not_configured",
+    "asks": [],
+    "hint_block": "Gợi ý kịch bản có thể khớp yêu cầu vừa nhắn (từ danh mục kịch bản đã chuẩn bị của website). CHỈ dùng khi công cụ sẵn có không làm trọn việc này; không khớp thì bỏ qua gợi ý:\n- «Trợ lý · Đăng bài lên website» (`web_post`) — đăng vào: Website example.test — CHƯA DÙNG ĐƯỢC: Chưa chọn chuyên mục bài viết. Nói thật với người nhắn, KHÔNG gọi kịch bản này.",
+    "say": "Mình có kịch bản «Đăng bài lên website» nhưng chưa chọn chuyên mục bài viết, nên chưa chạy được. Anh/chị vào Automation › Năng lực trợ lý để chọn nhé."
+  },
+  "response_no_pack": {
+    "ok": true,
+    "account_id": "1711111111111",
+    "pack": {
+      "version": "",
+      "as_of": ""
+    },
+    "publish_intent": true,
+    "channels": [
+      "web"
+    ],
+    "matches": [],
+    "would": "no_match_chat",
+    "asks": [],
+    "hint_block": "",
+    "say": "",
+    "code": "pack_missing"
+  },
+  "would_values": [
+    "run",
+    "ask_inputs",
+    "confirm_then_run",
+    "explain_not_configured",
+    "ask_channel",
+    "confirm_channel",
+    "no_channel_scenario",
+    "no_match_chat"
+  ],
+  "roles": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "errors": {
+    "invalid_param": 400,
+    "not_found_account": 404
+  }
+}

@@ -10,7 +10,6 @@
     "capability.json": "b3e67c7cdc9668d772b3f0dd996670bf5d3416ee7bd970a281221e3fb71a1735",
     "config_bundle.json": "8938319ddadf61098fcfbb5ee2afe354e8a3f2d850d798fc28c04cc27bbe2ed7",
     "inbound_forward.json": "370df29e5cf5259a7f9aa465fcd70faeade0e2b2b0ebf65fd3e3aae3a21b2c85",
-    "memory_upsert.json": "ed38c5598bc88469e5b91816ddb4eb25e4f744cee725b251d6d3ecb8c9a07f1f",
     "on_behalf.denied.json": "77680598f0b10c9a56b9046ab73d438905432641e7175be13b7d2f3fb52f90f4",
     "openai.chat.stream.json": "49ef6075f3a2e5fbdcc072af02795032189c8f250ce6d38ae073a133b0bc5bc6",
     "outbound.json": "6ebd4e53dfe17289ee3984515e29dce0d40a507ede3b2839df62c69aac479e30",

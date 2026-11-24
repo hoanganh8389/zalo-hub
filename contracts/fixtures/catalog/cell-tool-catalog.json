@@ -1,0 +1,45 @@
+{
+  "contract": "cell-tool-catalog@1",
+  "name": "cell-tool-catalog",
+  "notes": "PHASE-0.89 S89-C1/C2 (doc 10 §2-§3). The cell's WHOLE tool catalog, independent of any tenant: the response of `GET /wp/tools/catalog` (service auth only, NO X-BizCity-Key-Id, nothing of any tenant inside). The Hub reads it to build the plan form 'Nhóm 3 - Tool trên cell' and sets quotas itself (D89-1..5: the cell only publishes WHAT it has and its technical floors/ceilings; it never knows plans, prices or key counts). `capability` is the key the Hub puts in a tenant snapshot (`capabilities[capability] = {allowed, reason?, per_day?, ...}`); several tools may share one capability (the whole `create_file` group). `limits` is READ-ONLY: values copied from the cell's existing /tuning/* settings for display (D89-1), never new ceilings. `provider_ready:false` means the cell has no provider configured for it (the Hub form says so). MCP tools of a site are NOT listed one by one (they differ per site and travel over MCP): ONE row `mcp_site` stands for the whole group. `catalog_rev` is sha256 over the canonical content minus `generated_at` and changes when a tool, a provider readiness flag or a limit changes. This fixture is a representative SAMPLE (one tool per capability kind), not the full list: tests compare KEYS and the capability vocabulary, not the tool count.",
+  "response": {
+    "contract": "cell-tool-catalog@1",
+    "cell_id": "zh-test-1",
+    "catalog_rev": "sha256:5b1d0c7a9e3f4a28c6d1b07e8f92a3c4d5e6f708192a3b4c5d6e7f8091a2b3c",
+    "generated_at": "2026-10-05T09:00:00+07:00",
+    "groups": [
+      { "key": "media", "label": "Ảnh · âm thanh · video" },
+      { "key": "search", "label": "Tìm kiếm & thu thập" },
+      { "key": "file", "label": "Tạo tệp" },
+      { "key": "zalo_action", "label": "Hành động Zalo" },
+      { "key": "group_admin", "label": "Quản trị nhóm" },
+      { "key": "poll", "label": "Bình chọn" },
+      { "key": "memory", "label": "Ghi nhớ & lịch" },
+      { "key": "read", "label": "Đọc cơ bản" },
+      { "key": "owner_agent", "label": "Agent của chủ" },
+      { "key": "mcp", "label": "Tool của website (MCP)" }
+    ],
+    "tools": [
+      { "key": "create_image", "label": "Tạo ảnh", "group": "media", "capability": "create_image", "metered": true, "unit": "image", "provider_ready": true, "limits": { "files_per_hour": 10 }, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
+      { "key": "create_music", "label": "Tạo nhạc", "group": "media", "capability": "create_music", "metered": true, "unit": "song", "provider_ready": false, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
+      { "key": "web_search", "label": "Tìm trên web", "group": "search", "capability": "web_search", "metered": true, "unit": "search", "provider_ready": true, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
+      { "key": "create_word_document", "label": "Tạo tài liệu Word", "group": "file", "capability": "create_file", "metered": false, "unit": null, "provider_ready": true, "limits": { "files_per_hour": 10, "max_chars": 20000, "max_rows_per_table": 200 }, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
+      { "key": "add_reaction", "label": "Thả cảm xúc", "group": "zalo_action", "capability": "zalo_action", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": "zalo", "source": "cell" },
+      { "key": "kick_member", "label": "Mời thành viên ra khỏi nhóm", "group": "group_admin", "capability": "group_admin", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner"], "modes": null, "platform": "zalo", "source": "cell" },
+      { "key": "create_poll", "label": "Tạo bình chọn", "group": "poll", "capability": "poll", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": "zalo", "source": "cell" },
+      { "key": "save_memory", "label": "Ghi nhớ", "group": "memory", "capability": "memory_schedule", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
+      { "key": "get_datetime", "label": "Xem ngày giờ", "group": "read", "capability": "basic_read", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
+      { "key": "biz_sales", "label": "Doanh số", "group": "owner_agent", "capability": "owner_agent.sales", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff"], "modes": ["sales"], "platform": null, "source": "cell" },
+      { "key": "mcp_site", "label": "Tool của website (MCP) - cả nhóm", "group": "mcp", "capability": "mcp_site", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff"], "modes": null, "platform": null, "source": "site_mcp" }
+    ]
+  },
+  "capability_vocabulary": ["llm", "read_image", "stt", "create_voice", "create_image", "create_music", "create_video", "web_search", "search_free", "scrape_social_data", "create_file", "zalo_action", "group_admin", "poll", "memory_schedule", "basic_read", "mcp_site"],
+  "capability_prefixes": ["owner_agent."],
+  "tool_keys": ["key", "label", "group", "capability", "metered", "unit", "provider_ready", "limits", "roles", "modes", "platform", "source"],
+  "forbidden_anywhere": ["tenant", "key_id", "api_key", "secret", "token", "price", "plan", "per_day", "per_thread_day"],
+  "quota_reached_snapshot": {
+    "notes": "S89-Q3: what the Hub pushes when a key reaches its daily quota for a capability; the cell obeys the flag (it never counts business quotas) and answers with a clear reason.",
+    "capability": "create_image",
+    "entry": { "allowed": false, "reason": "quota_reached", "resets_at": "2026-10-06T00:00:00+07:00" }
+  }
+}

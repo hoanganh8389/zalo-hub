@@ -1,0 +1,29 @@
+{
+  "contract": "executor-registry@1",
+  "id": "cf7.form.update",
+  "connector": "cf7",
+  "label": "Sửa form liên hệ đã dựng (không đổi người nhận)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "cấu hình website - lịch sử ở WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "cf7.form.update"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L6: sửa ô/nhãn/nút của form do trợ lý dựng; người nhận thư đọc ra rồi ghi lại nguyên vẹn, mọi recipient_email bị từ chối; bản cũ giữ snapshot. Có mã + unit, chưa ca thật",
+  "scope": "site"
+}

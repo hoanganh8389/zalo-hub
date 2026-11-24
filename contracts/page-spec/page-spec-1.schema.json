@@ -1,0 +1,200 @@
+{
+    "type": "object",
+    "description": "page-spec@1: một trang landing. Chỉ dùng các loại phần đã liệt kê; chữ thường, không HTML (thẻ bị bỏ). Tối đa 12 phần, tối đa một phần \"form\". Muốn có form: tạo trước bằng cf7.form.create rồi dùng form_ref \"cf7:<form_id>\". Ảnh: chỉ \"media:<id>\" của thư viện.",
+    "required": [
+        "title",
+        "sections"
+    ],
+    "properties": {
+        "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "description": "Tiêu đề trang (bắt buộc)."
+        },
+        "slug": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "Đường dẫn: chữ thường, số, gạch ngang."
+        },
+        "kind": {
+            "type": "string",
+            "enum": [
+                "landing"
+            ]
+        },
+        "seo": {
+            "type": "object",
+            "properties": {
+                "meta_description": {
+                    "type": "string",
+                    "maxLength": 160
+                }
+            }
+        },
+        "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "required": [
+                            "type",
+                            "headline"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "hero"
+                            },
+                            "headline": {
+                                "type": "string",
+                                "maxLength": 120,
+                                "minLength": 1
+                            },
+                            "sub": {
+                                "type": "string",
+                                "maxLength": 240
+                            },
+                            "image_ref": {
+                                "type": "string",
+                                "pattern": "^media:[1-9][0-9]{0,9}$"
+                            },
+                            "cta": {
+                                "type": "object",
+                                "description": "Nút: label tối đa 30 ký tự; target là #anchor, tel:+số hoặc https://… (khác ⇒ \"#\").",
+                                "properties": {
+                                    "label": {
+                                        "type": "string",
+                                        "maxLength": 30
+                                    },
+                                    "target": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "type",
+                            "items"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "benefits"
+                            },
+                            "items": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 8,
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "title"
+                                    ],
+                                    "properties": {
+                                        "title": {
+                                            "type": "string",
+                                            "maxLength": 60,
+                                            "minLength": 1
+                                        },
+                                        "text": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "type",
+                            "body"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "text"
+                            },
+                            "title": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "body": {
+                                "type": "string",
+                                "maxLength": 1500,
+                                "minLength": 1
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "type",
+                            "form_ref"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "form"
+                            },
+                            "form_ref": {
+                                "type": "string",
+                                "pattern": "^cf7:[1-9][0-9]{0,9}$"
+                            },
+                            "title": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "anchor": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9_-]{1,30}$",
+                                "default": "form"
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "type",
+                            "headline"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "cta"
+                            },
+                            "headline": {
+                                "type": "string",
+                                "maxLength": 120,
+                                "minLength": 1
+                            },
+                            "button": {
+                                "type": "object",
+                                "properties": {
+                                    "label": {
+                                        "type": "string",
+                                        "maxLength": 30,
+                                        "minLength": 1
+                                    },
+                                    "tel": {
+                                        "type": "string",
+                                        "description": "Số điện thoại 8–15 chữ số, có thể có +."
+                                    },
+                                    "target": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}

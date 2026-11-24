@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.group.save",
+  "connector": "zalo_personal",
+  "label": "Lưu bản gốc tệp gửi trong nhóm Zalo vào sổ của chủ",
+  "group": "zalo_group",
+  "domain": "zalo_group",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "common.document",
+    "title_from": "file_name"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "group_save"
+  ],
+  "intents": {
+    "examples": [
+      "lưu file này giúp anh",
+      "lưu lại tài liệu khách vừa gửi",
+      "lưu mấy file trong nhóm vào sổ"
+    ],
+    "keywords": [
+      "lưu file",
+      "lưu tài liệu",
+      "lưu lại",
+      "lưu tệp"
+    ]
+  },
+  "status": "coded",
+  "note": "PHASE-0.124 W2 (R-JN-27 'nhắc lưu là lưu'): chủ hoặc người được giao của nhóm nhờ ⇒ site lấy URL tệp từ CRM (tin trích dẫn hoặc N phút gần nhất), lưu nền vào kho riêng tư / R2, dòng sổ source_type group_capture tag grp-<gid>; biên nhận TL- tới chủ. Có mã + unit, chưa có ca chạy thật."
+}

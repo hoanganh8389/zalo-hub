@@ -1,7 +1,10 @@
 // @axis twin-agent-axis@1 seam SEAM-1
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { runCellChatTurn } from "../../agent/cell-chat/cell-chat-turn.js"; // [2026-10-12 11:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.105 S105-B1
 import { runWebTurn, webTurnEnvelopeSchema, type WebFrame, type WebTurnDeps } from "../../agent/web-turn.js";
+import type { AccountConfig } from "../../config/account-store.js";
+import { ensureWebHomeAccount } from "../../conversation/web-home-store.js";
 import { fail } from "../errors.js";
 import { accountOfTenant, logWp, notFoundAccount, type WpEnv } from "../middleware.js";
 
@@ -22,8 +25,17 @@ export function makeTwinAgentTurnRoutes(deps: WebTurnDeps = {}) {
     const env = parsed.data;
     const keyId = c.get("tenant").keyId;
     if (env.tenant.key_id !== keyId) return fail(c, 403, "tenant_mismatch", "key_id của envelope khác khoá đang gọi", "Site chỉ được gửi lượt của chính key mình.");
-    const acc = await accountOfTenant(c, env.account_id);
-    if (!acc) return notFoundAccount(c);
+    // PHASE-0.90: a named number answers as before; otherwise the tenant's web home (a site with no Zalo number). An
+    // envelope with neither a number nor a web contact has nobody to answer as ⇒ 400.
+    let acc: AccountConfig | null;
+    if (env.account_id) {
+      acc = await accountOfTenant(c, env.account_id);
+      if (!acc) return notFoundAccount(c);
+    } else if (env.contact) {
+      acc = await ensureWebHomeAccount(keyId);
+    } else {
+      return fail(c, 400, "invalid_envelope", "Envelope thiếu account_id và contact", "Gửi account_id của số, hoặc contact {platform, channel_ref, platform_uid} của kênh web.");
+    }
 
     const abort = new AbortController();
     return streamSSE(c, async (sse) => {
@@ -35,7 +47,8 @@ export function makeTwinAgentTurnRoutes(deps: WebTurnDeps = {}) {
         const { type, ...data } = f;
         chain = chain.then(() => sse.writeSSE({ event: type, data: JSON.stringify(data) })).catch(() => abort.abort());
       };
-      const out = await runWebTurn(env, acc, send, { ...deps, abortSignal: abort.signal });
+      // PHASE-0.105 S105-B1: `mirror:"zalo_owner"` ⇒ Cell Chat (the owner's Zalo 1-1 turn typed in TwinChat); everything else is the web turn as before
+      const out = await (env.mirror === "zalo_owner" ? runCellChatTurn : runWebTurn)(env, acc, send, { ...deps, abortSignal: abort.signal });
       await chain;
       logWp(c, "twin_agent.turn", { surface: env.surface, role: out.axis.role, modes: out.axis.modes.length, packs: out.axis.packsRead.length, ok: out.ok });
     });

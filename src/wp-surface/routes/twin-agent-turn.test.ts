@@ -80,9 +80,26 @@ describe("POST /wp/twin-agent/turn (BC-8)", () => {
     const ev = JSON.parse(rows[0]!.payload) as Record<string, unknown>;
     assert.equal(ev.purpose, "chat_web");
     assert.equal(ev.channel, "web");
-    assert.equal(ev.request_id, `zh-${KEY}-100001-web.${env.trace_id}-0`);
+    // [2026-10-13 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B10 — lượt web có dòng agent_turns thật ⇒ request_id theo id lượt (không còn `web.<trace_id>`); trace_id giữ ở meta
+    const turn = await db.getDb().get<{ id: number; meta: string }>("SELECT id, meta FROM agent_turns WHERE account_id = ? ORDER BY id DESC LIMIT 1", ["100001"]);
+    assert.equal(ev.request_id, `zh-${KEY}-100001-${turn!.id}-0`);
+    assert.equal((JSON.parse(turn!.meta) as { trace_id?: string }).trace_id, env.trace_id);
     assert.equal(ev.prompt_tokens, 120);
     await store.deleteSnapshot(KEY);
     store.resetSnapshotCache();
+  });
+});
+
+describe("GET /wp/twin-agent/verticals (S89-B1)", () => {
+  it("cell secret + key ⇒ 13 entries without instruction/domains; no secret ⇒ 401", async () => {
+    const res = await app.request("/wp/twin-agent/verticals", { method: "GET", headers: hdr(KEY) });
+    assert.equal(res.status, 200);
+    const body = await json<{ contract: string; verticals: { id: string; roles: string[]; restricted_sources: boolean }[] }>(res);
+    assert.equal(body.contract, "brain-vertical@1");
+    assert.equal(body.verticals.length, 13);
+    assert.deepEqual(body.verticals.find((v) => v.id === "woo_bizops")!.roles, ["owner", "staff"]);
+    assert.equal(body.verticals.find((v) => v.id === "law")!.restricted_sources, true);
+    assert.doesNotMatch(JSON.stringify(body), /thuvienphapluat|Chế độ PHÁP LUẬT/, "recipe stays in the cell");
+    assert.equal((await app.request("/wp/twin-agent/verticals", { method: "GET" })).status, 401);
   });
 });

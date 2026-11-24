@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "contract.template.save",
+  "connector": "cell",
+  "label": "Lưu hợp đồng mẫu",
+  "group": "contract",
+  "domain": "contract",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "scope": "account",
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "common.document",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "save_contract_template"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.120 doc 70 CT1: lưu file gốc + trường vào kho mẫu của số; kiểm đoạn mẫu có thật trong file. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "lưu hợp đồng này làm mẫu",
+      "lưu file hợp đồng vừa gửi thành hợp đồng mẫu"
+    ],
+    "keywords": [
+      "lưu hợp đồng mẫu",
+      "lưu làm mẫu hợp đồng"
+    ]
+  }
+}

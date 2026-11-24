@@ -1,0 +1,47 @@
+{
+  "contract": "executor-registry@1",
+  "id": "web.search.run",
+  "connector": "cell",
+  "label": "Tìm trên web",
+  "group": "research",
+  "domain": "research",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "web_search"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tìm trên mạng giá vàng hôm nay",
+      "tra google xem lịch nghỉ tết 2027",
+      "search tin tức mới nhất về AI",
+      "tìm kiếm nghiên cứu về dinh dưỡng cho anh",
+      "tổng hợp các nghiên cứu mới về giấc ngủ",
+      "tìm hiểu giúp anh về luật đất đai mới"
+    ],
+    "keywords": [
+      "tìm kiếm",
+      "tìm hiểu",
+      "tra cứu",
+      "nghiên cứu",
+      "tổng hợp nghiên cứu",
+      "tìm trên mạng",
+      "tra google",
+      "search",
+      "tin tức mới",
+      "trên internet"
+    ]
+  }
+}

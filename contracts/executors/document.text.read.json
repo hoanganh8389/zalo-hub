@@ -1,0 +1,38 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.text.read",
+  "connector": "cell",
+  "label": "Đọc tài liệu trong sổ theo mã",
+  "group": "document",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "account",
+  "mode": "notebook",
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "read_document"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.121 A1-4 (I-3): site document.text.read (chữ đã trích, trang ≤ 6000 ký tự, quyền Q121-8); chưa có chữ ⇒ link ký 15 phút, cell tự tải + trích. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "đọc lại tài liệu TL-7209 cho anh",
+      "tóm tắt file TL-7212",
+      "trong hợp đồng TL-7215 điều 2 viết gì"
+    ],
+    "keywords": [
+      "đọc tài liệu",
+      "tóm tắt file",
+      "đọc lại file"
+    ]
+  }
+}

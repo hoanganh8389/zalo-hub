@@ -1,0 +1,147 @@
+{
+  "contract": "usage-ledger@1",
+  "name": "usage-ledger.v1",
+  "notes": "PHASE-0.107 vòng 2/3. Client projection of the cell token ledger, one batch per (tenant, account), ordered by account_seq, <= 200 rows. Cell outbox purpose `client_ledger` -> Hub `POST /zalo-hub/usage-ledger` (Bearer cell secret) -> site `POST <site>/wp-json/bizcity-channel/v1/usage/ledger-ingest`. The Hub is a pure FORWARDER (same boundary as turn-complete relay_axis_event): resolves the number by bridge id ON that cell, uses that number's callback_url + callback token, dedupes on idempotency_key, passes body and status through, stores nothing. Web account (`web-<key>`) has no bridge row: the cell sets `auth_account_id` to any active bridge id of the same tenant on that cell; the Hub authenticates with THAT row and adds header `X-BizCity-Auth-Account`. NEVER contains cost_usd, real/prompt/completion tokens, markup_pct, message text or raw WP user ids. `billed_usd` = cell revenue_usd (Hub commission 0, Q107-10); tool rows carry billed_usd = null - the site prices them with the Hub unit-price table (unit-prices.read.json). `row_ref` = last 8 hex of the cell row_hash. Site answers `{acked_to_account_seq}` or `{gap_from_account_seq}`; a Hub `duplicate:true` counts as ack of that batch. Vòng 5: the cell only MEASURES (ledger + token bonus %); it carries no plan, no allowance, no monthly rollup. The site computes used tokens from its own copy of this ledger.",
+  "request": {
+    "method": "POST",
+    "path": "/zalo-hub/usage-ledger",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contract": "usage-ledger@1",
+      "key_id": 123,
+      "account_id": 100123,
+      "auth_account_id": 100123,
+      "idempotency_key": "ul:123:100123:1-2",
+      "from_account_seq": 1,
+      "to_account_seq": 2,
+      "rows": [
+        {
+          "account_seq": 1,
+          "kind": "llm",
+          "at": "2026-10-13T05:31:05.000Z",
+          "row_ref": "fbb7b4a9",
+          "platform": "zalo_personal",
+          "account_id": "100123",
+          "channel_ref": "zp:100123",
+          "thread_ref": "t-8123456789",
+          "turn_ref": "5521",
+          "actor_role": "customer",
+          "actor_user_hash": null,
+          "contact_ref": "c1f0e2d3b4a5968778695a4b3c2d1e0f1a2b3c4d5e6f708192a3b4c5d6e7f809",
+          "surface": "zalo",
+          "model": "openai/gpt-4o-mini",
+          "tool": null,
+          "tool_kind": null,
+          "units": "0.0000",
+          "billed_tokens": 7033,
+          "billed_usd": "0.00182000",
+          "is_error": 0
+        },
+        {
+          "account_seq": 2,
+          "kind": "tool",
+          "at": "2026-10-13T05:31:40.000Z",
+          "row_ref": "532708fd",
+          "platform": "zalo_personal",
+          "account_id": "100123",
+          "channel_ref": "zp:100123",
+          "thread_ref": "t-8123456789",
+          "turn_ref": "5521",
+          "actor_role": "customer",
+          "actor_user_hash": null,
+          "contact_ref": "c1f0e2d3b4a5968778695a4b3c2d1e0f1a2b3c4d5e6f708192a3b4c5d6e7f809",
+          "surface": "zalo",
+          "model": "google/gemini-2.5-flash-image",
+          "tool": "create_image",
+          "tool_kind": "builtin",
+          "units": "1.0000",
+          "billed_tokens": 0,
+          "billed_usd": null,
+          "is_error": 0
+        }
+      ]
+    }
+  },
+  "forward": {
+    "method": "POST",
+    "path": "/wp-json/bizcity-channel/v1/usage/ledger-ingest",
+    "headers": {
+      "Authorization": "Bearer <callback_token of auth_account_id>",
+      "X-BizCity-Managed-Bridge": "1",
+      "X-BizCity-Auth-Account": "100123",
+      "Content-Type": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "contract": "usage-ledger@1",
+      "account_id": "100123",
+      "acked_to_account_seq": 2,
+      "inserted": 2,
+      "duplicate": 0
+    }
+  },
+  "variants": {
+    "gap": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "contract": "usage-ledger@1",
+        "account_id": "100123",
+        "acked_to_account_seq": 0,
+        "gap_from_account_seq": 1,
+        "inserted": 0,
+        "duplicate": 0
+      }
+    },
+    "hub_duplicate": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "duplicate": true
+      }
+    },
+    "site_missing_route": {
+      "status": 404,
+      "body": {
+        "code": "rest_no_route"
+      }
+    },
+    "web_account": {
+      "account_id": "web-123",
+      "auth_account_id": 100123,
+      "note": "cell picks any active bridge id of tenant 123 on this cell for auth; the forwarded header X-BizCity-Auth-Account names it; site verifies the Bearer against expected_inbound_token(<that id>)."
+    },
+    "subject_ref": {
+      "note": "PHASE-0.140 S140-B24 (additive, still usage-ledger@1). A row produced while the cell reads ONE file carries `subject_ref` = that file's reference: `TL-<journal id>` or `file:<msgId>` (regex ^(TL-\\d{1,12}|file:[A-Za-z0-9_.-]{1,64})$). The key is OMITTED when the cell row has no subject (all rows above), so old batches are byte-identical and old sites ignore it. It is part of the cell row hash only when non-null (row_ref below = last 8 hex of the hash of token-ledger.rows row 1 + subject_ref TL-4521). The Hub relays it verbatim; the site stores it in bizcity_usage_ledger.subject_ref and groups the Usage menu per file.",
+      "row": {
+        "account_seq": 1,
+        "kind": "llm",
+        "at": "2026-10-13T05:31:05.000Z",
+        "row_ref": "d4884d7e",
+        "platform": "zalo_personal",
+        "account_id": "100123",
+        "channel_ref": "zp:100123",
+        "thread_ref": "t-8123456789",
+        "turn_ref": "5521",
+        "actor_role": "customer",
+        "actor_user_hash": null,
+        "contact_ref": "c1f0e2d3b4a5968778695a4b3c2d1e0f1a2b3c4d5e6f708192a3b4c5d6e7f809",
+        "surface": "zalo",
+        "model": "openai/gpt-4o-mini",
+        "tool": null,
+        "tool_kind": null,
+        "units": "0.0000",
+        "billed_tokens": 7033,
+        "billed_usd": "0.00182000",
+        "is_error": 0,
+        "subject_ref": "TL-4521"
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import ExcelJS from "exceljs";
 import mammoth from "mammoth";
+import { cellText } from "./cell-text.js"; // [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1
+import { htmlToPlainText } from "./html-to-text.js"; // [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1
 // Type-only: entry point "legacy" dùng lúc CHẠY (`pdfjs-dist/legacy/build/pdf.mjs`,
 // import động bên dưới) không tự export tên type, nhưng .d.ts của nó là
 // `export * from "pdfjs-dist"` nên lấy type qua đường gốc vẫn đúng, không kéo
@@ -32,10 +34,14 @@ const log = createLogger("extract-document-text");
 /** Cắt bớt để 1 file dài hàng trăm trang không phình context 1 lượt agent */
 const MAX_EXTRACTED_CHARS = 20_000;
 
-function capText(text: string): string {
-  if (text.length <= MAX_EXTRACTED_CHARS) return text;
-  return `${text.slice(0, MAX_EXTRACTED_CHARS)}\n\n[... đã cắt bớt, tài liệu dài hơn]`;
+// [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1: `max` truyền được - đọc nền lúc nhận file giữ mức 20 000 ký tự như cũ; tool `read_file` đọc lại CẢ file rồi tự phân trang
+function capText(text: string, max: number = MAX_EXTRACTED_CHARS): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}\n\n[... đã cắt bớt, tài liệu dài hơn]`;
 }
+
+/** [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1: trần khi đọc lại cả file cho `read_file` (đủ cho hợp đồng/bảng tính cỡ vừa, vẫn chặn file khổng lồ) */
+export const MAX_FULL_READ_CHARS = 400_000;
 
 /**
  * Trang trích được ÍT chữ hơn mức này mới coi là "ứng viên" kiểm tra ảnh - đo
@@ -170,6 +176,7 @@ export async function extractPdfText(
   identity?: VisionIdentity,
   /** Xem ghi chú `allowed` ở `describePageImageIfAny` - mặc định `true` (chủ cell / không truyền = hành vi cũ) */
   imageDescribeAllowed = true,
+  maxChars: number = MAX_EXTRACTED_CHARS,
 ): Promise<string> {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   // Thiếu `standardFontDataUrl` (font chuẩn không nhúng trong PDF) chỉ sinh 1
@@ -190,7 +197,9 @@ export async function extractPdfText(
       try {
         const content = await page.getTextContent();
         const line = ghepDongTuTextItems(content.items);
-        if (line) pageTexts.push({ pageNum: i, text: line });
+        // [2026-10-25 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B3 (F4) — a page with NO text item (a scanned page) is kept as an EMPTY candidate so pass 2
+        // checks it for an image too; before, it was dropped here and a fully scanned PDF came back "". Empty pages with no image are dropped again below.
+        pageTexts.push({ pageNum: i, text: line });
       } finally {
         page.cleanup();
       }
@@ -220,7 +229,9 @@ export async function extractPdfText(
       for (const [pageNum, result] of results) descriptions.set(pageNum, result);
     }
 
-    const pages = pageTexts.map(({ pageNum, text }) => {
+    // [2026-10-25 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B3 — an empty page is kept ONLY when its image was really described; otherwise dropped as before, so a scan read
+    // with describing off still comes back "" and the caller's OCR ladder (documents/doc-read.ts) takes it (a "(chưa mô tả được)" note would look like text and hide the scan)
+    const pages = pageTexts.filter(({ pageNum, text }) => text !== "" || !!(descriptions.get(pageNum) as { description?: string | null } | undefined)?.description).map(({ pageNum, text }) => {
       const result = descriptions.get(pageNum);
       if (result?.hasImage && result.description) {
         return `=== Trang ${pageNum}/${doc.numPages} (ảnh - mô tả tự động) ===\n${result.description}`;
@@ -233,7 +244,7 @@ export async function extractPdfText(
       return `=== Trang ${pageNum}/${doc.numPages} ===\n${text}${note}`;
     });
 
-    let ketQua = capText(pages.join("\n\n").trim());
+    let ketQua = capText(pages.join("\n\n").trim(), maxChars);
     if (overflow > 0) {
       ketQua += `\n\n[... còn ${overflow} trang khác cũng là ảnh, chưa mô tả tự động - hỏi cụ thể số trang nếu cần]`;
     }
@@ -245,14 +256,28 @@ export async function extractPdfText(
   }
 }
 
-/** `extractRawText` (không phải `convertToMarkdown` - chính docs mammoth ghi rõ đường markdown đã deprecated) */
-export async function extractDocxText(data: Buffer): Promise<string> {
+/**
+ * [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1: `convertToHtml` rồi `htmlToPlainText` để GIỮ cấu trúc bảng (hợp đồng, báo giá: mỗi hàng một dòng, ô nối bằng " | ").
+ * `extractRawText` (đường cũ) tách mỗi ô thành một dòng riêng nên bảng giá đọc ra như danh sách rời. Lỗi chuyển HTML (file lạ) thì rơi về `extractRawText`.
+ */
+export async function extractDocxText(data: Buffer, maxChars: number = MAX_EXTRACTED_CHARS): Promise<string> {
+  try {
+    const html = await mammoth.convertToHtml({ buffer: data });
+    const text = htmlToPlainText(html.value);
+    if (text) return capText(text, maxChars);
+  } catch (err) {
+    log.debug({ err }, "convertToHtml lỗi - rơi về extractRawText");
+  }
   const result = await mammoth.extractRawText({ buffer: data });
-  return capText(result.value.trim());
+  return capText(result.value.trim(), maxChars);
 }
 
-/** Mỗi sheet 1 khối, các ô nối bằng tab - đủ để agent đọc số liệu, không cần đẹp */
-export async function extractXlsxText(data: Buffer): Promise<string> {
+/**
+ * Mỗi sheet 1 khối, các ô nối bằng tab - đủ để agent đọc số liệu, không cần đẹp.
+ * [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1: giá trị ô qua `cellText` (công thức → kết quả, chữ định dạng, liên kết, ngày) thay cho `String(v)` in ra "[object Object]";
+ * dừng dựng chuỗi khi đã vượt `maxChars` (bảng 100 000 dòng không được nạp hết vào RAM chỉ để bị cắt); sheet ẩn được ghi chú.
+ */
+export async function extractXlsxText(data: Buffer, maxChars: number = MAX_EXTRACTED_CHARS): Promise<string> {
   const workbook = new ExcelJS.Workbook();
   // exceljs tự khai `declare interface Buffer extends ArrayBuffer {}` trong
   // index.d.ts (không bọc trong `declare global`, nên merge thẳng vào type
@@ -262,15 +287,20 @@ export async function extractXlsxText(data: Buffer): Promise<string> {
   await workbook.xlsx.load(data as unknown as Parameters<typeof workbook.xlsx.load>[0]);
 
   const sheets: string[] = [];
+  let total = 0;
   workbook.eachSheet((sheet) => {
-    const lines: string[] = [`Sheet "${sheet.name}":`];
+    if (total > maxChars) return;
+    const hidden = sheet.state === "hidden" || sheet.state === "veryHidden" ? " (sheet ẩn)" : "";
+    const lines: string[] = [`Sheet "${sheet.name}"${hidden}:`];
     sheet.eachRow((row) => {
-      const cells = (row.values as unknown[]).slice(1).map((v) => (v == null ? "" : String(v)));
-      lines.push(cells.join("\t"));
+      if (total > maxChars) return;
+      const line = (row.values as unknown[]).slice(1).map((v) => cellText(v)).join("\t");
+      lines.push(line);
+      total += line.length + 1;
     });
     sheets.push(lines.join("\n"));
   });
-  return capText(sheets.join("\n\n").trim());
+  return capText(sheets.join("\n\n").trim(), maxChars);
 }
 
 /**
@@ -278,21 +308,55 @@ export async function extractXlsxText(data: Buffer): Promise<string> {
  * đĩa. Dùng `withTempFile` (không phải `withNamedTempFile`): file này không
  * bao giờ hiện tên cho ai xem, chỉ để lib đọc rồi xóa ngay.
  */
-export async function extractPptxText(data: Buffer): Promise<string> {
+export async function extractPptxText(data: Buffer, maxChars: number = MAX_EXTRACTED_CHARS): Promise<string> {
   const { default: PptxParser } = await import("node-pptx-parser");
   return withTempFile("tai-lieu.pptx", data, async (filePath) => {
     const parser = new PptxParser(filePath);
     const slides = await parser.extractText();
     const text = slides.map((slide) => slide.text.join("\n")).join("\n\n");
-    return capText(text.trim());
+    return capText(text.trim(), maxChars);
   });
 }
 
-export const SUPPORTED_DOCUMENT_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx"] as const;
+// [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1: thêm các định dạng CHỮ THUẦN (csv, tsv, txt, md, json, xml, html) - cùng đường đọc, không thư viện mới
+export const SUPPORTED_DOCUMENT_EXTENSIONS = ["pdf", "docx", "xlsx", "pptx", "csv", "tsv", "txt", "md", "json", "xml", "html", "htm"] as const;
 export type SupportedDocumentExtension = (typeof SUPPORTED_DOCUMENT_EXTENSIONS)[number];
 
 export function isSupportedDocumentExtension(ext: string): ext is SupportedDocumentExtension {
   return (SUPPORTED_DOCUMENT_EXTENSIONS as readonly string[]).includes(ext);
+}
+
+/**
+ * [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1: đuôi Office ĐỜI CŨ (nhị phân OLE, không phải zip): thư viện hiện có không đọc được, nên nói ĐÚNG lý do và cách xử lý
+ * thay vì câu chung "chưa hỗ trợ" (model dịch câu đó thành "không đọc được file Word" làm người dùng tưởng cả docx cũng hỏng).
+ */
+export const LEGACY_OFFICE_HINT: Readonly<Record<string, string>> = {
+  doc: "Word đời cũ (.doc)",
+  xls: "Excel đời cũ (.xls)",
+  ppt: "PowerPoint đời cũ (.ppt)",
+  rtf: "RTF",
+};
+export const isLegacyOfficeExtension = (ext: string): boolean => ext in LEGACY_OFFICE_HINT;
+
+const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(["csv", "tsv", "txt", "md", "json", "xml", "html", "htm"]);
+
+/**
+ * Giải mã file chữ: UTF-8 (`TextDecoder` tự bỏ BOM); nếu có byte không hợp lệ (file CSV xuất từ Excel Windows hay là Windows-1258) thì thử `windows-1258` rồi `latin1`
+ * - thà đọc sai dấu còn hơn không đọc. html/htm đi qua `htmlToPlainText`.
+ */
+export function extractPlainText(data: Buffer, ext: string, maxChars: number = MAX_EXTRACTED_CHARS): string {
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    try {
+      text = new TextDecoder("windows-1258").decode(data);
+    } catch {
+      text = data.toString("latin1");
+    }
+  }
+  if (ext === "html" || ext === "htm") text = htmlToPlainText(text);
+  return capText(text.trim(), maxChars);
 }
 
 /** Dispatch theo đuôi file - throw nếu đuôi lạ hoặc file hỏng, caller (media-store.ts) quyết định câu thông báo */
@@ -301,17 +365,20 @@ export async function extractDocumentText(
   ext: string,
   identity?: VisionIdentity,
   imageDescribeAllowed = true,
+  /** [2026-10-17 12:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119 S119-B1: mặc định 20 000 (đọc nền); `read_file` truyền `MAX_FULL_READ_CHARS` để đọc cả file */
+  maxChars: number = MAX_EXTRACTED_CHARS,
 ): Promise<string> {
   switch (ext) {
     case "pdf":
-      return extractPdfText(data, undefined, identity, imageDescribeAllowed);
+      return extractPdfText(data, undefined, identity, imageDescribeAllowed, maxChars);
     case "docx":
-      return extractDocxText(data);
+      return extractDocxText(data, maxChars);
     case "xlsx":
-      return extractXlsxText(data);
+      return extractXlsxText(data, maxChars);
     case "pptx":
-      return extractPptxText(data);
+      return extractPptxText(data, maxChars);
     default:
+      if (TEXT_EXTENSIONS.has(ext)) return extractPlainText(data, ext, maxChars);
       throw new Error(`Định dạng ".${ext}" chưa hỗ trợ đọc`);
   }
 }

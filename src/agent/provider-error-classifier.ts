@@ -71,6 +71,10 @@ const DAU_HIEU_TRAN_CONTEXT = [
   "prompt is too long",
   "reduce the length",
   "exceeds the maximum",
+  // [2026-10-18 11:29 PM Johnny Chu - Chu Hoàng Anh] ca thật 23:35 lượt 12811 (OpenRouter → DeepInfra 400): "The sum of prompt length (136143.0), query length (0)
+  // should not exceed max_num_tokens (32768)" ⇒ trước đây ra "unknown", không cắt, chủ nhận "trục trặc kỹ thuật"
+  "max_num_tokens",
+  "prompt length",
 ];
 
 /** Lỗi TẦNG MẠNG - chưa tới được provider, hoặc đứt giữa chừng */
@@ -115,6 +119,11 @@ export function maHttpCua(raw: unknown): number | undefined {
     if (typeof v === "number" && Number.isFinite(v)) return v;
   }
   return undefined;
+}
+
+/** Provider từ chối JSON schema của một tool ("Invalid JSON schema: regex lookaround is not supported…", code invalid_json_schema): lỗi của BỘ TOOL, không phải của tin nhắn */
+export function laLoiSchemaTool(raw: unknown): boolean {
+  return /invalid[_ ]json[_ ]schema|invalid schema for function|regex lookaround is not supported/.test(chuoiLoi(bocLoi(raw)));
 }
 
 export function phanLoaiLoiProvider(raw: unknown): LoaiLoiProvider {

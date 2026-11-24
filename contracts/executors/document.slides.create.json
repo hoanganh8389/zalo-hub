@@ -1,0 +1,46 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.slides.create",
+  "connector": "zalo_personal",
+  "label": "Tạo bài trình chiếu",
+  "group": "document",
+  "domain": "document",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.document.output",
+    "title_from": "file_name"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_powerpoint_file"
+  ],
+  "meter": {
+    "label": "bài trình chiếu"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "làm slide thuyết trình về sản phẩm",
+      "tạo file powerpoint giới thiệu dịch vụ",
+      "soạn bài trình chiếu 10 trang"
+    ],
+    "keywords": [
+      "slide",
+      "powerpoint",
+      "pptx",
+      "trình chiếu",
+      "thuyết trình"
+    ]
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "contract": "activity-day@1.1",
+  "name": "activity-day.v1",
+  "notes": "PHASE-0.112 S112-B5. One day (BOT_TIMEZONE) of ACTIVITY COUNTS of ONE number, counted by the cell from its own token ledger (D112-1: one ledger). Cell -> `POST <HUB>/zalo-hub/activity-day` (Bearer cell secret) -> Hub forwards verbatim (stores nothing) -> site `POST bizcity-channel/v1/usage/activity-day`, which OVERWRITES the whole (account_id, day) row: re-sends are harmless and the running day is refreshed whenever a count changes. Rules `cap20_customer_only@1`: replies = delivered customer turns (distinct turn), max 20 per (customer, day); customers = distinct customers; customers_new = no delivered reply before the day; groups_active = distinct group threads with a delivered reply; tasks = successful tool calls with activity_class=task, one per (turn, tool), any role; replies_failed = customer turns the channel did not accept. `measured:false` = the cell was not measuring activity yet on that day: the counts are zeros that MUST NOT be shown as '0 customers' (R-ACTIVITY-7). Gauges: groups_joined = group threads the number has (cell `threads`), connections_active = enabled channel_connections of the tenant (same value on every number of the tenant: take the max, never the sum). NEVER contains money, tokens, cost, price, markup, phone numbers, message text or contact refs (R-ACTIVITY-2): the cell throws before sending and the site rejects the batch if one such key appears at any depth. idempotency_key = ad:<key_id>:<account_id>:<day>:<first 12 hex of the sha256 of the counts> so a changed count is a new key and an unchanged one is not re-sent. `ledger_to_seq` / `ledger_row_ref` trace the figures back to the cell ledger head at compute time. VÒNG 3 (@1.1, doc 20): thêm `points` (điểm hoàn thành của ngày theo job-points@1, KHÔNG phải token), `jobs_done`, `jobs_failed`, `jobs_by_kind` (nhãn → số việc xong), `efficiency_score` (0–20, null = chưa đủ 20 việc trong 30 ngày để chấm; cell tính từ token của chính nó rồi chỉ gửi con số này), `points_rev` (phiên bản bảng điểm). Token của từng việc ở bảng `job_outcomes` của cell, KHÔNG bao giờ vào gói.",
+  "request": {
+    "method": "POST",
+    "path": "/zalo-hub/activity-day",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contract": "activity-day@1.1",
+      "rules": "cap20_customer_only@1",
+      "day": "2026-10-14",
+      "measured": true,
+      "ledger_to_seq": 5521,
+      "ledger_row_ref": "fbb7b4a9",
+      "events": {
+        "customers": 4,
+        "replies": 19,
+        "customers_new": 2,
+        "replies_failed": 0,
+        "groups_active": 3,
+        "tasks": 2,
+        "tasks_by_label": {
+          "lịch hẹn": 0,
+          "nhắc việc": 1,
+          "ảnh": 1
+        },
+        "by_channel": [
+          {
+            "platform": "zalo_personal",
+            "channel_ref": "zp:100123",
+            "label": "Zalo",
+            "customers": 3,
+            "replies": 14,
+            "comments": 0
+          },
+          {
+            "platform": "messenger",
+            "channel_ref": "109876543210",
+            "label": "Messenger",
+            "customers": 1,
+            "replies": 5,
+            "comments": 0
+          }
+        ]
+      },
+      "gauges": {
+        "groups_joined": 12,
+        "connections_active": 1
+      },
+      "streak_days": 6,
+      "points": 57,
+      "jobs_done": 21,
+      "jobs_failed": 1,
+      "jobs_by_kind": {
+        "nhắc việc": 1,
+        "trả lời": 19,
+        "ảnh": 1
+      },
+      "efficiency_score": 13.4,
+      "points_rev": "job-points@1:2026-10-17",
+      "key_id": 123,
+      "account_id": 100123,
+      "auth_account_id": 100123,
+      "idempotency_key": "ad:123:100123:2026-10-14:0f1e2d3c4b5a"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "contract": "activity-day@1",
+      "account_id": "100123",
+      "day": "2026-10-14",
+      "stored": true
+    }
+  },
+  "forbidden_anywhere": [
+    "billed",
+    "cost",
+    "revenue",
+    "usd",
+    "vnd",
+    "token",
+    "price",
+    "markup",
+    "contact",
+    "phone",
+    "message",
+    "text",
+    "content"
+  ],
+  "required_top_keys": [
+    "contract",
+    "rules",
+    "day",
+    "measured",
+    "ledger_to_seq",
+    "ledger_row_ref",
+    "events",
+    "gauges",
+    "streak_days",
+    "points",
+    "jobs_done",
+    "jobs_failed",
+    "jobs_by_kind",
+    "efficiency_score",
+    "points_rev",
+    "key_id",
+    "account_id",
+    "auth_account_id",
+    "idempotency_key"
+  ],
+  "required_event_keys": [
+    "customers",
+    "replies",
+    "customers_new",
+    "replies_failed",
+    "groups_active",
+    "tasks",
+    "tasks_by_label",
+    "by_channel"
+  ]
+}

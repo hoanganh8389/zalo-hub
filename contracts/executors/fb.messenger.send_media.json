@@ -1,0 +1,38 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.messenger.send_media",
+  "connector": "fb_composio",
+  "label": "Gửi ảnh Messenger (thẻ sản phẩm, QR)",
+  "group": "social",
+  "domain": "social",
+  "risk": "R2",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "reconcile": {
+    "via": "fb.message.list",
+    "match": [
+      "page_id",
+      "recipient_id"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_SEND_MEDIA_MESSAGE",
+    "op": "facebook.send_media"
+  },
+  "status": "coded",
+  "standing": "page_mode_auto",
+  "note": "Cell gọi nội bộ sau câu trả lời (thẻ + QR thanh toán), không đưa cho model; chưa có ảnh chụp chứng minh riêng",
+  "mode": "channel",
+  "cell_tools": []
+}

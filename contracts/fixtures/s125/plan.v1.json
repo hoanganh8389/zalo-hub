@@ -1,0 +1,309 @@
+{
+  "contract": "plan@1.0.0",
+  "notes": "PHASE-0.125 Q0 — fixture dùng chung cho cell (zod `src/jobs/quest-contracts.ts`) và site (soi gương). Hai small win của Q1 (D125-4): sw1 = research → Word → gửi (ca 22:06), sw2 = viết bài → ảnh → đăng FB → trả link. invalid[].patch: đường dẫn chấm → giá trị ({\"$delete\":true} = xoá); code `schema` = lược đồ từ chối, còn lại = mã lỗi hàm kiểm phải trả.",
+  "valid": [
+    {
+      "contract": "plan@1.0.0",
+      "plan_id": "pln_20261019_sw1",
+      "tenant_ref": "t_4464",
+      "identity_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+      "origin": {
+        "surface": "zalo_1_1",
+        "account_id": "100015",
+        "turn_id": "13140"
+      },
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "model": {
+        "purpose": "plan",
+        "name": "luna-pro"
+      },
+      "steps": [
+        {
+          "id": "tim_nghien_cuu",
+          "n": 1,
+          "do": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "agent": {
+            "group": "research",
+            "executor": "research.paper.search",
+            "purpose": "step",
+            "max_steps": 6,
+            "timeout_s": 180
+          },
+          "in": [],
+          "out": "nghien_cuu",
+          "depends_on": [],
+          "risk": "R0",
+          "approval": "none",
+          "review": false,
+          "acceptance": [
+            "sources"
+          ]
+        },
+        {
+          "id": "viet_word",
+          "n": 2,
+          "do": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "agent": {
+            "group": "document",
+            "executor": "document.write.create",
+            "purpose": "step",
+            "max_steps": 6,
+            "timeout_s": 240
+          },
+          "in": [
+            "nghien_cuu"
+          ],
+          "out": "file_word",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "risk": "R1",
+          "approval": "none",
+          "product": {
+            "kind": "file",
+            "versioned": true
+          },
+          "review": true,
+          "acceptance": [
+            "journal_row",
+            "file_version",
+            "review_pass"
+          ]
+        }
+      ],
+      "assemble": {
+        "do": "Gửi file Word bản mới vào chat này kèm 3 dòng: đã thêm gì, nguồn nào",
+        "review": true,
+        "deliver": "file"
+      },
+      "limits": {
+        "deadline_s": 600,
+        "max_repairs": 2
+      },
+      "repair_of": null,
+      "created_at": "2026-10-19T23:10:04+07:00"
+    },
+    {
+      "contract": "plan@1.0.0",
+      "plan_id": "pln_20261019_sw2",
+      "tenant_ref": "t_4464",
+      "identity_ref": "8f2c1a7d9b3e4f60a1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef01",
+      "origin": {
+        "surface": "zalo_1_1",
+        "account_id": "100015",
+        "turn_id": "13152"
+      },
+      "goal": "Viết bài về thực đơn cho người tiểu đường, tạo ảnh, đăng Fanpage, trả link",
+      "model": {
+        "purpose": "plan",
+        "name": "luna-pro"
+      },
+      "steps": [
+        {
+          "id": "viet_bai",
+          "n": 1,
+          "do": "Viết bài đăng Fanpage (≤ 1.200 chữ) giới thiệu thực đơn 1 ngày cho người tiểu đường, giọng của shop",
+          "agent": {
+            "group": "document",
+            "purpose": "step",
+            "max_steps": 1,
+            "timeout_s": 120
+          },
+          "in": [],
+          "out": "bai_viet",
+          "depends_on": [],
+          "risk": "R0",
+          "approval": "none",
+          "product": {
+            "kind": "text",
+            "versioned": false
+          },
+          "review": true,
+          "acceptance": [
+            "review_pass"
+          ]
+        },
+        {
+          "id": "tao_anh",
+          "n": 2,
+          "do": "Tạo 1 ảnh vuông minh hoạ thực đơn trong bài, chữ trên ảnh đúng chính tả",
+          "agent": {
+            "group": "media",
+            "executor": "media.image.create",
+            "purpose": "step",
+            "max_steps": 3,
+            "timeout_s": 300
+          },
+          "in": [
+            "bai_viet"
+          ],
+          "out": "anh",
+          "depends_on": [
+            "viet_bai"
+          ],
+          "risk": "R1",
+          "approval": "none",
+          "product": {
+            "kind": "image",
+            "versioned": false
+          },
+          "review": true,
+          "acceptance": [
+            "journal_row",
+            "review_pass"
+          ]
+        },
+        {
+          "id": "dang_fb",
+          "n": 3,
+          "do": "Đăng bài kèm ảnh lên Fanpage BizCoach (chờ anh duyệt trước khi đăng)",
+          "agent": {
+            "group": "social",
+            "executor": "fb.post.create_photo",
+            "purpose": "step",
+            "max_steps": 2,
+            "timeout_s": 120
+          },
+          "in": [
+            "bai_viet",
+            "anh"
+          ],
+          "out": "bai_dang",
+          "depends_on": [
+            "viet_bai",
+            "tao_anh"
+          ],
+          "risk": "R2",
+          "approval": "owner",
+          "product": {
+            "kind": "post",
+            "versioned": false
+          },
+          "review": false,
+          "acceptance": [
+            "approval",
+            "post_link",
+            "journal_row"
+          ]
+        }
+      ],
+      "assemble": {
+        "do": "Trả link bài đã đăng vào chat",
+        "review": true,
+        "deliver": "link"
+      },
+      "limits": {
+        "deadline_s": 900,
+        "max_repairs": 2
+      },
+      "repair_of": null,
+      "created_at": "2026-10-19T23:20:41+07:00"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "đăng FB (R2) không chờ chủ duyệt",
+      "base": 1,
+      "patch": {
+        "steps.2.approval": "none"
+      },
+      "code": "dang_fb:approval_required"
+    },
+    {
+      "why": "tạo ảnh dùng bài viết nhưng không phụ thuộc bước viết",
+      "base": 1,
+      "patch": {
+        "steps.1.depends_on": []
+      },
+      "code": "tao_anh:input_not_from_dependency"
+    },
+    {
+      "why": "phụ thuộc bước đứng SAU (vòng)",
+      "base": 1,
+      "patch": {
+        "steps.0.depends_on": [
+          "tao_anh"
+        ]
+      },
+      "code": "viet_bai:dep_not_earlier"
+    },
+    {
+      "why": "soát bước R2 (chủ duyệt mới là soát)",
+      "base": 1,
+      "patch": {
+        "steps.2.review": true
+      },
+      "code": "dang_fb:review_rule"
+    },
+    {
+      "why": "bỏ soát bước có sản phẩm còn sửa được",
+      "base": 1,
+      "patch": {
+        "steps.1.review": false
+      },
+      "code": "tao_anh:review_rule"
+    },
+    {
+      "why": "ảnh là sản phẩm nhưng không lấy bằng chứng từ journal",
+      "base": 1,
+      "patch": {
+        "steps.1.acceptance": [
+          "review_pass"
+        ]
+      },
+      "code": "tao_anh:product_needs_journal"
+    },
+    {
+      "why": "file có phiên bản mà không đòi bằng chứng phiên bản",
+      "base": 0,
+      "patch": {
+        "steps.1.acceptance": [
+          "journal_row",
+          "review_pass"
+        ]
+      },
+      "code": "viet_word:versioned_needs_file_version"
+    },
+    {
+      "why": "bước chỉ-model (không tool) nhưng rủi ro R1",
+      "base": 1,
+      "patch": {
+        "steps.0.risk": "R1"
+      },
+      "code": "viet_bai:compose_must_be_r0_text"
+    },
+    {
+      "why": "executor sai nhóm (registry thật)",
+      "base": 1,
+      "patch": {
+        "steps.1.agent.executor": "fb.post.create"
+      },
+      "code": "tao_anh:executor_group_mismatch",
+      "registry": true
+    },
+    {
+      "why": "quá 2 vòng sửa",
+      "base": 0,
+      "patch": {
+        "limits.max_repairs": 3
+      },
+      "code": "schema"
+    },
+    {
+      "why": "song song chưa có ở 1.0 (Q3 để sau)",
+      "base": 1,
+      "patch": {
+        "steps.1.parallel_group": "g1"
+      },
+      "code": "schema"
+    },
+    {
+      "why": "agent có registry riêng (không làm — agent = nhóm + model + trần)",
+      "base": 0,
+      "patch": {
+        "steps.0.agent.agent_id": "research_bot"
+      },
+      "code": "schema"
+    }
+  ]
+}

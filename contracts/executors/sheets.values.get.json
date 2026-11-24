@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "connector": "sheets",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "status": "coded",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "id": "sheets.values.get",
+  "label": "Đọc ô trong Google Sheets",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLESHEETS_BATCH_GET",
+    "op": "sheets.values"
+  },
+  "note": "PHASE-0.117 S117-X2: có mã + test (Composio giả), slug / đối số CHƯA kiểm trên tài khoản thật",
+  "intents": {
+    "examples": [
+      "đọc doanh số tuần trong google sheet",
+      "sheet công nợ đang ghi bao nhiêu"
+    ],
+    "keywords": [
+      "đọc google sheet",
+      "số liệu trong sheet",
+      "đọc ô sheet"
+    ]
+  }
+}

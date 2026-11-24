@@ -127,7 +127,7 @@ describe("xuLyDonDapNhom - đủ ngưỡng thì cảnh báo", () => {
     const api = fakeApi(sent, []);
     for (let i = 0; i < 3; i++) await response.xuLyDonDapNhom(BASE_ACCOUNT, api, fakeMsg());
     assert.equal(sent.length, 1);
-    assert.match(sent[0]!, /Phát hiện Bot Rác/);
+    assert.match(sent[0]!, /Cảnh báo: Bot Rác/);
   });
 
   it("autoKickFloodEnabled=false (mặc định) -> KHÔNG bao giờ gọi removeUserFromGroup dù nội dung lặp y hệt", async () => {
@@ -150,8 +150,8 @@ describe("xuLyDonDapNhom - đủ ngưỡng thì cảnh báo", () => {
     // chỉ xác nhận đã GỬI cảnh báo sắp-kick (phần lên lịch thật đã test riêng ở
     // group-flood-kick-scheduler.test.ts với vetoMs nhỏ).
     assert.equal(sent.length, 2);
-    assert.match(sent[0]!, /Phát hiện Bot Rác/);
-    assert.match(sent[1]!, /Sắp tự động đưa Bot Rác/);
+    assert.match(sent[0]!, /Cảnh báo: Bot Rác/);
+    assert.match(sent[1]!, /Bot Rác \(u-1\) có thể bị remove ra khỏi nhóm sau/);
     scheduler._resetPendingKicks();
   });
 

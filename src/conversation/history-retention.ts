@@ -2,6 +2,10 @@ import { getDb } from "../db/index.js";
 import { getTuning, getTuningForAccount } from "../config/runtime-tuning-settings.js";
 import { createLogger } from "../shared/logger.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
+// [2026-10-08 12:07 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-4 — cuộn gọn thay vì xoá trắng (D94-32)
+import { bizcityCompactStaleSummaries } from "./memory-rollup.js";
+import { bizcityPruneConsultTraces } from "./consult-trace-store.js";
+import type { SummaryGenerator } from "./thread-summarizer.js";
 
 const log = createLogger("history-retention");
 
@@ -63,7 +67,7 @@ export async function pruneThreadHistory(accountId: string, threadId: string): P
 }
 
 /** Dọn TTL cho mọi account của tenant. Chạy mỗi giờ (hub-sink) + lúc khởi động. */
-export async function pruneExpiredTenantHistory(now: number = Date.now()): Promise<{ messages: number; summaries: number }> {
+export async function pruneExpiredTenantHistory(now: number = Date.now(), compact?: SummaryGenerator): Promise<{ messages: number; summaries: number }> {
   const out = { messages: 0, summaries: 0 };
   const accounts = await getDb().all<{ id: string }>("SELECT id FROM accounts WHERE tenant_id > 0");
   for (const { id } of accounts) {
@@ -71,12 +75,11 @@ export async function pruneExpiredTenantHistory(now: number = Date.now()): Promi
     const cutoff = new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
     // Theo created_at chứ không theo mốc id: tin nhập từ drain/import mang created_at cũ với id mới.
     out.messages += (await getDb().run("DELETE FROM messages WHERE account_id = ? AND created_at < ?", [id, cutoff])).changes;
-    out.summaries += (
-      await getDb().run(
-        "UPDATE threads SET summary = '', summary_covers_to_message_id = 0 WHERE account_id = ? AND last_message_at IS NOT NULL AND last_message_at < ? AND summary <> ''",
-        [id, cutoff],
-      )
-    ).changes;
+    // [2026-10-08 12:07 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-4 (D94-32) — thread im lặng quá hạn: KHÔNG xoá trắng tóm tắt nữa; cuộn gọn (≤ 400 ký tự)
+    // vào memory_summaries (group/thread, có as_of) rồi mới dọn `threads.summary`. Nhóm quay lại sau 2 tuần vẫn được nhớ là gì.
+    out.summaries += await bizcityCompactStaleSummaries(id, cutoff, compact);
+    // [2026-10-09 04:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G5 — vết tư vấn (working memory) giữ CONSULT_TRACE_RETENTION_DAYS (30), cùng nhịp dọn mỗi giờ
+    await bizcityPruneConsultTraces(id, getTuningForAccount(id, "CONSULT_TRACE_RETENTION_DAYS"), now).catch((err) => log.warn({ err, accountId: id }, "Dọn vết tư vấn lỗi - thử lại giờ sau"));
   }
   if (out.messages > 0 || out.summaries > 0) log.info(out, "Đã dọn lịch sử tenant quá hạn lưu giữ (D-ZA-3)");
   return out;

@@ -1,0 +1,16 @@
+{
+  "contract": "journal-pipeline@1.145",
+  "name": "GET bizcity-knowledge/v2/journal/pipeline?batch_ref= — batch panel (doc 30 §2, doc 90 §1; S145-L8 ↔ S145-U1)",
+  "notes": "[2026-10-27 09:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 — no new column: stored = row with attachment; queued = meta_status pending with no by.op=extract in 10 min; extracting = pending + by.op=extract within 10 min; searchable = done + find_text not empty; failed; rejected = row state failed with a capture code; skipped. Rows already filtered by brain-access; a batch the viewer cannot read returns 403 with no counts.",
+  "response": {
+    "batch_ref": "CB-7f3a91",
+    "updated_at": "2026-10-27T20:14:00+07:00",
+    "counts": { "total": 3, "stored": 2, "queued": 0, "extracting": 1, "searchable": 1, "failed": 0, "rejected": 1, "skipped": 0, "duplicate": 0 },
+    "rows": [
+      { "entry_id": 101, "ref": "TL-7564", "title": "IMG_2938.jpg", "mime": "image/jpeg", "stage": "extracting", "keywords": [], "error": null },
+      { "entry_id": 100, "ref": "TL-7562", "title": "hop-dong-chau-au.docx", "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "stage": "searchable", "keywords": ["hợp đồng du lịch", "Châu Âu", "tour", "visa", "thanh toán"], "error": null },
+      { "entry_id": 103, "ref": null, "title": "video-tour.mp4", "mime": "video/mp4", "stage": "rejected", "keywords": [], "error": { "code": "too_large" } }
+    ]
+  },
+  "denied": { "status": 403, "body": { "code": "batch_forbidden" } }
+}

@@ -1,0 +1,28 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.group.transfer",
+  "connector": "zalo_personal",
+  "label": "Chuyển quyền chủ nhóm",
+  "group": "zalo_group",
+  "domain": "zalo_group",
+  "risk": "R3",
+  "scope": "account",
+  "confirm": "always",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "money",
+  "journal": {
+    "when": "never",
+    "reason": "cấu hình - nhật ký thay đổi"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "transfer_group_owner"
+  ],
+  "status": "coded",
+  "note": "NỢ: khai xác nhận luôn, nhưng mã hôm nay chạy ngay theo lệnh chủ (chưa có bước xác nhận). Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)"
+}

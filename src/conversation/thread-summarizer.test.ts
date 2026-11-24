@@ -147,3 +147,33 @@ describe("thread-summarizer", () => {
     });
   });
 });
+
+// [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-C6 — khách 1-1: cùng MỘT lần gọi model sinh nhãn; tóm tắt lưu không mang nhãn; không móc ⇒ như cũ
+describe("thread-summarizer · nhãn khách (S95-C6)", () => {
+  it("có móc: prompt có 3 dòng mẫu, một lần gọi, nhãn ra móc, tóm tắt lưu sạch", async () => {
+    await seedThread("t-nhan", 12);
+    let calls = 0;
+    let got: unknown = null;
+    const ran = await summarizer.maybeSummarizeThread(
+      "acc-1",
+      "t-nhan",
+      async (prompt) => {
+        calls++;
+        assert.match(prompt, /NHIET: nong\|am\|lanh/);
+        return "Khách hỏi sữa cho bé.\nNHIET: am (55)\nCAM_XUC: trung_tinh\nY_DINH: mua sữa";
+      },
+      { record: async (s) => void (got = s) },
+    );
+    assert.equal(ran, true);
+    assert.equal(calls, 1);
+    assert.deepEqual(got, { nhiet: { value: "am", score: 55 }, cam_xuc: { value: "trung_tinh" }, y_dinh: { value: ["mua sữa"] } });
+    assert.equal((await threads.getThreadSummary("acc-1", "t-nhan")).summary, "Khách hỏi sữa cho bé.");
+  });
+  it("không móc (chủ/nhóm/web) ⇒ prompt không có dòng nhãn", async () => {
+    await seedThread("t-khong-nhan", 12);
+    await summarizer.maybeSummarizeThread("acc-1", "t-khong-nhan", async (prompt) => {
+      assert.doesNotMatch(prompt, /NHIET/);
+      return "Tóm tắt";
+    });
+  });
+});

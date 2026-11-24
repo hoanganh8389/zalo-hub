@@ -2,8 +2,9 @@ import { streamText } from "ai";
 import { chayStream } from "../agent/stream-text-result.js";
 import { createLogger } from "../shared/logger.js";
 import { getDb } from "../db/index.js";
-import { getThreadSummary, setThreadSummary } from "./thread-store.js";
+import { getThreadSummary, getThreadType, setThreadSummary } from "./thread-store.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
+import { bizcityParseSignals, SIGNAL_PROMPT_LINES, type BizCitySignals } from "./summary-signals.js"; // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-C6
 
 const log = createLogger("thread-summarizer");
 
@@ -86,41 +87,97 @@ const defaultGenerator: SummaryGenerator = async (prompt, ctx) => {
       }),
     (loi) => log.warn({ err: loi }, "streamText phát lỗi khi tóm tắt thread"),
   );
-  if (tenantId > 0) {
-    await recordSideCallUsage({ tenantId, accountId: ctx.accountId, purpose: "summary", model: result.response.modelId, usage: sumUsage(result.steps), startedAt: batDau });
-  }
+  // [2026-10-13 07:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G4) — tenant 0 (chủ cell) cũng vào sổ cái; không còn chặn `tenantId > 0`
+  await recordSideCallUsage({ tenantId, accountId: ctx.accountId, purpose: "summary", model: result.response.modelId, usage: sumUsage(result.steps), startedAt: batDau });
   return result.text.trim();
 };
 
-export function buildSummaryPrompt(oldSummary: string, backlog: BacklogRow[]): string {
+/** [2026-10-08 12:05 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-3 — generator mặc định (agent của số, mục đích `summary`) cho cuộn lên / cuộn gọn dùng chung */
+export const defaultSummaryGenerator: SummaryGenerator = (prompt, ctx) => defaultGenerator(prompt, ctx);
+
+export type SummaryKind = "dm" | "group";
+
+/**
+ * [2026-10-08 12:05 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-3 (doc 20 D94-33) — prompt theo tầng: chat 1-1 (như cũ) hoặc NHÓM (mục đích nhóm,
+ * ai hay hỏi gì theo tên gọi, quyết định, việc chờ; tin nhắc tới bot được nhấn; KHÔNG ghi SĐT/email/địa chỉ - Q94-8).
+ */
+/** [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-C6 — `signals:true` (chat 1-1 của KHÁCH) ⇒ thêm 3 dòng nhãn cuối, cùng một lần gọi model */
+export function buildSummaryPrompt(oldSummary: string, backlog: BacklogRow[], kind: SummaryKind = "dm", opts: { signals?: boolean } = {}): string {
   const lines = backlog.map((m) => {
     const name = m.role === "assistant" ? "Bot" : (m.sender_name ?? "Người dùng");
     return `${name}: ${m.content}`;
   });
+  const head =
+    kind === "group"
+      ? [
+          "Bạn đang duy trì bản tóm tắt một NHÓM chat Zalo để bot nhớ mạch chuyện của cả nhóm.",
+          "Gộp TÓM TẮT HIỆN TẠI và ĐOẠN HỘI THOẠI MỚI thành tóm tắt mới, tiếng Việt, tối đa 300 từ, theo 4 ý: mục đích nhóm · ai hay hỏi gì (gọi theo tên hiển thị) · quyết định đã chốt · việc còn chờ.",
+          "Tin nhắc tới Bot (@bot, nhờ bot) quan trọng hơn tin thành viên nói với nhau. KHÔNG ghi số điện thoại, email, địa chỉ hay thông tin riêng tư của thành viên. Bỏ: chào hỏi xã giao.",
+          "Chỉ trả về nội dung tóm tắt, không mở bài.",
+        ]
+      : [
+          "Bạn đang duy trì bản tóm tắt một cuộc hội thoại Zalo dài để bot nhớ mạch chuyện.",
+          "Gộp TÓM TẮT HIỆN TẠI và ĐOẠN HỘI THOẠI MỚI thành tóm tắt mới, tiếng Việt, tối đa 300 từ.",
+          "Giữ: tên người, quyết định, sở thích, việc đã hứa, thông tin cá nhân quan trọng. Bỏ: chào hỏi xã giao.",
+          "Chỉ trả về nội dung tóm tắt, không mở bài.",
+        ];
+  const tail = kind === "dm" && opts.signals ? SIGNAL_PROMPT_LINES : [];
+  return [...head, ...tail, "", `TÓM TẮT HIỆN TẠI:\n${oldSummary || "(chưa có)"}`, "", `ĐOẠN HỘI THOẠI MỚI:\n${lines.join("\n")}`].join("\n");
+}
+
+/** D94-33 tầng KÊNH: kênh này dùng để làm gì, nhịp hỏi, việc đang mở, giọng điệu khách - từ L1 cũ + các tóm tắt chat/nhóm đổi trong ngày */
+export function buildChannelSummaryPrompt(oldChannel: string, parts: { kind: SummaryKind; name: string; summary: string }[]): string {
+  const lines = parts.map((p, i) => `${i + 1}. [${p.kind === "group" ? "nhóm" : "chat riêng"}${p.name ? ` · ${p.name}` : ""}] ${p.summary}`);
   return [
-    "Bạn đang duy trì bản tóm tắt một cuộc hội thoại Zalo dài để bot nhớ mạch chuyện.",
-    "Gộp TÓM TẮT HIỆN TẠI và ĐOẠN HỘI THOẠI MỚI thành tóm tắt mới, tiếng Việt, tối đa 300 từ.",
-    "Giữ: tên người, quyết định, sở thích, việc đã hứa, thông tin cá nhân quan trọng. Bỏ: chào hỏi xã giao.",
+    "Bạn đang duy trì bản tóm tắt một KÊNH (một số Zalo / một trang) của cửa hàng để bot biết kênh này dùng để làm gì.",
+    "Gộp TÓM TẮT KÊNH HIỆN TẠI và CÁC TÓM TẮT HỘI THOẠI MỚI thành tóm tắt kênh mới, tiếng Việt, tối đa 250 từ, theo 4 ý: kênh dùng để làm gì · khách hay hỏi gì · việc đang mở / đã hứa · giọng điệu phù hợp.",
+    "Không ghi tên riêng của khách, số điện thoại, email, địa chỉ. Không liệt kê từng cuộc chat.",
     "Chỉ trả về nội dung tóm tắt, không mở bài.",
     "",
-    `TÓM TẮT HIỆN TẠI:\n${oldSummary || "(chưa có)"}`,
+    `TÓM TẮT KÊNH HIỆN TẠI:\n${oldChannel || "(chưa có)"}`,
     "",
-    `ĐOẠN HỘI THOẠI MỚI:\n${lines.join("\n")}`,
+    `CÁC TÓM TẮT HỘI THOẠI MỚI:\n${lines.join("\n")}`,
   ].join("\n");
 }
 
-/** Gọi sau mỗi lượt trả lời. Chỉ tốn 1 LLM call khi backlog đủ lớn. */
+/** D94-32 cuộn gọn (≤ 400 ký tự) thay vì xoá trắng khi thread im lặng quá hạn */
+export function buildCompactSummaryPrompt(summary: string, scope: "group" | "thread"): string {
+  return [
+    `Rút gọn bản tóm tắt ${scope === "group" ? "nhóm chat" : "cuộc trò chuyện"} dưới đây còn tối đa 400 ký tự, tiếng Việt.`,
+    "Giữ: tên gọi, quyết định, việc đã hứa còn hiệu lực. Bỏ: chi tiết đã xong, chào hỏi. Không thêm gì mới.",
+    "Chỉ trả về nội dung rút gọn.",
+    "",
+    summary,
+  ].join("\n");
+}
+
+/**
+ * [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-C6 — nhãn khách tại tóm tắt L3: chỉ chat 1-1 của KHÁCH (adapter quyết, nhóm không bao giờ).
+ * `record` nhận nhãn đã tách; nó tự so cache + gọi crm_signal qua đường hệ thống (summary-signals.ts). Lỗi của nó không làm hỏng tóm tắt.
+ */
+export type SummarySignalsHook = { record: (signals: BizCitySignals) => Promise<unknown> };
+
+/** Gọi sau mỗi lượt trả lời. Chỉ tốn 1 LLM call khi backlog đủ lớn. Nhóm dùng prompt nhóm (D94-33). */
 export async function maybeSummarizeThread(
   accountId: string,
   threadId: string,
   generate: SummaryGenerator = defaultGenerator,
+  signals?: SummarySignalsHook,
 ): Promise<boolean> {
   try {
     const { backlog, oldSummary } = await collectSummaryBacklog(accountId, threadId);
     if (backlog.length < getTuning("SUMMARY_TRIGGER_MESSAGES")) return false;
 
-    const newSummary = await generate(buildSummaryPrompt(oldSummary, backlog), { accountId, threadId });
+    const kind: SummaryKind = (await getThreadType(accountId, threadId)) === 1 ? "group" : "dm";
+    // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-C6 — khách 1-1: cùng lượt tóm tắt sinh 3 dòng nhãn; tách ra trước khi lưu (tóm tắt không mang nhãn)
+    const withSignals = kind === "dm" && !!signals;
+    const raw = await generate(buildSummaryPrompt(oldSummary, backlog, kind, { signals: withSignals }), { accountId, threadId });
+    const parsed = withSignals ? bizcityParseSignals(raw) : { summary: raw, signals: {} };
+    const newSummary = parsed.summary;
     if (!newSummary) return false;
+    if (withSignals && Object.keys(parsed.signals).length > 0) {
+      await signals!.record(parsed.signals).catch((err: unknown) => log.warn({ accountId, err: err instanceof Error ? err.message : String(err) }, "Ghi nhãn khách (crm_signal) lỗi - bỏ qua"));
+    }
 
     await setThreadSummary(accountId, threadId, newSummary, backlog[backlog.length - 1]!.id);
     log.debug({ accountId, threadId, folded: backlog.length }, "Đã gộp tin cũ vào summary");

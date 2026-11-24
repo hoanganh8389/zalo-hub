@@ -1,0 +1,8 @@
+{
+  "contract": "contact-identity@1",
+  "name": "contact.messenger",
+  "notes": "PHASE-0.90 S90-C1 (doc 20 §2). ContactIn as an adapter sends it (R-CID-3): platform + channel_ref (the page that received the message, D90-2) + platform_uid (the PSID) + an optional display name. NEVER tenant_id, person_id or a role - the cell derives the tenant from the key and the role from the contact row (R-CID-8: an external channel is always `customer`).",
+  "contact_in": { "platform": "messenger", "channel_ref": "1234567890", "platform_uid": "24681357", "display_name": "Nguyễn A" },
+  "forbidden_in_contact_in": ["tenant_id", "person_id", "role", "user_hash", "wp_user_id"],
+  "platform_vocabulary": ["zalo", "zalo_oa", "wp", "web_guest", "fb", "fb_group", "messenger", "ig", "tiktok_shop", "shopee"]
+}

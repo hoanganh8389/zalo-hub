@@ -18,6 +18,8 @@ export function buildInboundForward(
   msg: ParsedMessage,
   origin: InboundForwardEvent["origin"],
   botSkippedReason: string,
+  /** [2026-10-20 08:43 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 — tên nhóm đã đọc ở cell (rỗng ⇒ không gửi trường) */
+  groupName = "",
 ): InboundForwardEvent {
   const raw = msg.rawData ?? {};
   // Inbox CRM không được hiện tin trống: tin thoại/nhãn dán không có chữ nên cần nhãn thay thế
@@ -43,6 +45,7 @@ export function buildInboundForward(
     thread_kind: msg.isGroup ? "group" : "user",
     thread_id: msg.threadId,
     is_group: msg.isGroup,
+    ...(msg.isGroup && groupName ? { group_name: groupName } : {}),
     from_user_id: msg.isSelf ? msg.threadId : msg.senderId,
     from_user_name: msg.senderName,
     conversation_id: msg.threadId,

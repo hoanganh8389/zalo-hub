@@ -1,0 +1,28 @@
+{
+  "contract": "automation-scenario@1.0.0",
+  "name": "scenario.refusals",
+  "notes": [
+    "[2026-10-05 10:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.91-AX-LOC — automation-scenario@1 §8 + §9 item 2. Refusal order: add-on → principal → scenario (missing / off / HIL / read-only / not configured) → role → rate → required inputs.",
+    "The MCP error catalog is closed (MCP_* codes only), so the scenario code travels in error.details.reason under the nearest catalogued code. The cell reads error.details.reason; never shows the code to the user.",
+    "scenario_wrong_tenant is decided IN THE CELL (scenario_ref key_id ≠ turn key_id) and the site is never called — it has no site envelope here.",
+    "Producer: BizCity_Automation_Action_MCP_Service::plan_scenario() — checked by bizcity-twin-ai tests/unit/AutomationScenarioMcpTest.php."
+  ],
+  "cases": [
+    { "reason": null, "code": "MCP_TOOL_NOT_FOUND", "when": "plugin bizcity-automation not installed / not licensed — the tool is not even registered", "message": "Website chưa bật phần tự động hoá." },
+    { "reason": "scenario_not_found", "code": "MCP_NOT_FOUND", "details": { "reason": "scenario_not_found", "suggestions": ["fb_post"] }, "message": "Không có kịch bản tên đó." },
+    { "reason": "scenario_disabled", "code": "MCP_QUERY_INVALID", "details": { "reason": "scenario_disabled" }, "message": "Kịch bản «…» đang tắt." },
+    { "reason": "scenario_needs_hil", "code": "MCP_QUERY_INVALID", "details": { "reason": "scenario_needs_hil" }, "message": "Kịch bản «…» cần hỏi đáp từng bước trên Zalo Bot; trợ lý chưa chạy được." },
+    { "reason": "scenario_is_read_only", "code": "MCP_QUERY_INVALID", "details": { "reason": "scenario_is_read_only" }, "message": "Việc này tra cứu được ngay, không cần kịch bản." },
+    { "reason": "scenario_not_configured", "code": "MCP_QUERY_INVALID", "details": { "reason": "scenario_not_configured", "missing": [ { "key": "fb_page_binding", "label": "Chưa chọn page Facebook cho kịch bản này.", "fix_url": "https://example.com/wp-admin/admin.php?page=bizcity-automation" } ] }, "message": "Chưa chọn page Facebook cho kịch bản này." },
+    { "reason": "scenario_role_denied", "code": "MCP_SCOPE_DENIED", "details": { "reason": "scenario_role_denied" }, "message": "Bạn chưa được phép chạy kịch bản này." },
+    { "reason": "scenario_rate_limited", "code": "MCP_RATE_LIMITED", "details": { "reason": "scenario_rate_limited", "per_day": 20 }, "message": "Hôm nay đã chạy đủ số lần cho phép." },
+    { "reason": "scenario_input_missing", "code": "MCP_QUERY_INVALID", "details": { "reason": "scenario_input_missing", "fields": [ { "name": "content", "label": "Nội dung bài" } ] }, "message": "Thiếu thông tin: Nội dung bài." }
+  ],
+  "envelope_example": {
+    "success": false,
+    "complete": true,
+    "code": "MCP_QUERY_INVALID",
+    "message": "Chưa chọn page Facebook cho kịch bản này.",
+    "error": { "code": "MCP_QUERY_INVALID", "retryable": false, "details": { "reason": "scenario_not_configured", "missing": [ { "key": "fb_page_binding", "label": "Chưa chọn page Facebook cho kịch bản này.", "fix_url": "https://example.com/wp-admin/admin.php?page=bizcity-automation" } ] } }
+  }
+}

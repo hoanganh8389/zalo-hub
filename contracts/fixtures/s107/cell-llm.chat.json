@@ -1,0 +1,147 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.chat",
+  "notes": "PHASE-0.107 vòng 6 (74). The CELL executes every LLM call; the Hub is only a relay/adapter. Route: POST /wp/llm/v1/chat/completions on the cell (Bearer cell secret + X-BizCity-Key-Id; the key must be a tenant of this cell). Body = OpenAI-compatible chat completion (messages, temperature, max_tokens, tools, response_format, stream, … any extra key is passed through) PLUS optional `purpose` (cell resolves the model from ITS purpose config when `model` is empty OR NOT ALLOWED by the tenant policy - the answer says which model served the call in `x_bizcity.served_model`; an unknown purpose falls back to purpose `chat`). The cell: (1) checks the tenant entitlement/budget BEFORE calling the provider (402 budget_exhausted), (2) resolves model + fallback chain from the CELL config (cell is the single LLM config source - Q107-44), (3) calls the provider with the CELL key, (4) writes ONE token_ledger row per provider call in the same transaction as the llm_usage outbox event (platform `gateway`, account = the tenant web account `web-<key_id>`, channel_ref `gateway`, actor_role `system`, surface `gateway:<caller>` where caller = header X-BizCity-Caller or purpose, thread null), (5) answers. The Hub does NOT debit the wallet on the relay: the wallet is debited by the llm_usage event the cell queues (single debit path). Response 200 = the provider's OpenAI-shaped JSON (usage = REAL tokens) plus `x_bizcity` {contract, request_id, ledger_seq, billed_usage{prompt_tokens,completion_tokens,total_tokens}, served_model, lane:'cell'}. The Hub adapter MUST replace `usage` by `x_bizcity.billed_usage` and DROP `x_bizcity` before answering the client (Q107-2: a customer never sees real tokens, giá vốn, or the bonus). Context headers (all optional except auth): X-BizCity-Client-Site (host), X-BizCity-Caller (feature tag, <= 64 chars [a-z0-9_.:-]), X-BizCity-User-Id (WP user id on the client; carried for tracing only, never stored raw on the cell - hashed like other user ids), Idempotency-Key / X-Request-Id (the ledger request_id is `gw-<key_id>-<hash(idempotency or random)>`; a repeated key is answered from the first result, never billed twice). Errors use {error:{code,message,hint?,retry_after_s?}}: 402 budget_exhausted · 403 model_not_allowed (ONLY when the caller sends header X-BizCity-Model-Strict: 1 and the forced model is not allowed; otherwise a disallowed forced model silently falls back to the purpose model) · 422 invalid_request · 429 cell_busy (+Retry-After; per-tenant concurrency cap, default 4) · 503 llm_not_ready (no cell LLM key configured) · 502 provider_error (provider status/message passed in `message`, never the key). Cell never retries the SAME provider on a billed 5xx more than the configured fallback chain; every attempt that returns usage is a ledger row (failed attempts with usage included). Ledger `surface` is `gateway:<caller>` and can be up to 72 chars (gateway: + 64): the ledger/site columns are VARCHAR(96) from round 6 (migration 036 on the cell, schema 1.3.0 on the site) and the site keeps [a-z0-9_.:-].",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/chat/completions",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Site": "tranghana.vn",
+      "X-BizCity-Caller": "twinbrain_selector",
+      "X-BizCity-User-Id": "5",
+      "Idempotency-Key": "gw:123:7f3c1a9e",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "model": "",
+      "purpose": "twinbrain_selector",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Chọn sổ tay phù hợp."
+        },
+        {
+          "role": "user",
+          "content": "Giá gói Pro là bao nhiêu?"
+        }
+      ],
+      "temperature": 0.2,
+      "max_tokens": 400,
+      "stream": false
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "gen-or-12345",
+      "object": "chat.completion",
+      "model": "openai/gpt-6-luna",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "Sổ tay: Bảng giá."
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1000,
+        "completion_tokens": 100,
+        "total_tokens": 1100
+      },
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "gw-123-7f3c1a9e",
+        "ledger_seq": 18403,
+        "billed_usage": {
+          "prompt_tokens": 1300,
+          "completion_tokens": 130,
+          "total_tokens": 1430
+        },
+        "served_model": "openai/gpt-6-luna",
+        "lane": "cell"
+      }
+    }
+  },
+  "client_view": {
+    "note": "what the HUB answers to the client after the adapter step (legacy Hub shape is the Hub lane's business): `usage` = billed numbers, no x_bizcity",
+    "usage": {
+      "prompt_tokens": 1300,
+      "completion_tokens": 130,
+      "total_tokens": 1430
+    }
+  },
+  "ledger_row": {
+    "note": "the cell token_ledger row written for this call (token-ledger@1 shape, abbreviated)",
+    "entry_kind": "llm",
+    "platform": "gateway",
+    "account_id": "web-123",
+    "channel_ref": "gateway",
+    "thread_id": null,
+    "actor_role": "system",
+    "surface": "gateway:twinbrain_selector",
+    "ref_request_id": "gw-123-7f3c1a9e",
+    "prompt_tokens": 1000,
+    "completion_tokens": 100,
+    "billed_prompt_tokens": 1300,
+    "billed_completion_tokens": 130,
+    "markup_pct": "30.00"
+  },
+  "errors": {
+    "budget_exhausted": {
+      "status": 402,
+      "body": {
+        "error": {
+          "code": "budget_exhausted",
+          "message": "Ví của khoá đã hết số dư",
+          "hint": "Nạp thêm token"
+        }
+      }
+    },
+    "model_not_allowed": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "model_not_allowed",
+          "message": "Model không nằm trong danh sách cho phép của gói"
+        }
+      },
+      "note": "only with X-BizCity-Model-Strict: 1"
+    },
+    "cell_busy": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "2"
+      },
+      "body": {
+        "error": {
+          "code": "cell_busy",
+          "message": "Cell đang bận",
+          "retry_after_s": 2
+        }
+      }
+    },
+    "llm_not_ready": {
+      "status": 503,
+      "body": {
+        "error": {
+          "code": "llm_not_ready",
+          "message": "Cell chưa cấu hình khoá LLM"
+        }
+      }
+    },
+    "provider_error": {
+      "status": 502,
+      "body": {
+        "error": {
+          "code": "provider_error",
+          "message": "openrouter 502: upstream timeout"
+        }
+      }
+    }
+  }
+}

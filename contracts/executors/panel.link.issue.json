@@ -1,0 +1,41 @@
+{
+  "contract": "executor-registry@1",
+  "id": "panel.link.issue",
+  "connector": "cell",
+  "label": "Gửi chủ link Bảng nhanh",
+  "group": "settings",
+  "domain": "settings",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "scope": "thread",
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "link một lần là chìa khoá tạm, không phải nghiệp vụ; nhật ký nằm ở khoá Bảng nhanh của site"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "open_panel"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.122 S122-B1: site MCP panel.link.issue (chỉ chủ, cho chính mình; R1 với khoá private tự đổi D122-13) → cell gửi link bằng câu cố định, link không tới model / lịch sử / log. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "gửi anh link bảng nhanh",
+      "anh muốn kết nối gmail"
+    ],
+    "keywords": [
+      "bảng nhanh",
+      "kết nối gmail",
+      "kết nối fanpage",
+      "mở bảng điều khiển"
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.page.draft",
+  "connector": "self_wp",
+  "label": "Dựng trang thường (bản nháp)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "nội dung website - lịch sử bản sửa ở WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.page.draft"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L5: trang thường NHÁP từ page-spec, không khung landing; idempotency_key bắt buộc. Model thấy trực tiếp. Có mã + unit; chưa ca thật"
+}

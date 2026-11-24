@@ -306,7 +306,8 @@ describe("brain · ghi (thread_state phát về Hub)", () => {
     assert.ok((await listAudit(111)).some((e) => e.action === "thread.wipe"));
   });
 
-  it("xoá memory: fact của account khác ⇒ 404; id sai ⇒ 400; thành công ⇒ memory_upsert op=delete", async () => {
+  // [2026-10-08 07:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-G-10 — đường event memory_upsert đã bỏ: xoá thành công KHÔNG phát event nào
+  it("xoá memory: fact của account khác ⇒ 404; id sai ⇒ 400; thành công ⇒ không phát memory_upsert (đã bỏ)", async () => {
     // fact riêng, học ở thread 2002 để không dính wipe của 1001 ở test trên
     const memory = await import("../../conversation/memory-store.js");
     const saved = await memory.saveMemoryFact({ accountId: A, subjectId: "lan", content: "thích trà", learnedInThreadId: "2002", learnedInGroup: true });
@@ -322,10 +323,7 @@ describe("brain · ghi (thread_state phát về Hub)", () => {
     assert.deepEqual(await json(ok), { ok: true });
     assert.equal((await del(factId)).status, 404);
     await settle();
-    const ev = (await outboxRows()).find((r) => r.event === "memory_upsert" && r.payload.fact_id === factId);
-    assert.ok(ev);
-    assert.equal(ev!.payload.op, "delete");
-    assert.equal(ev!.payload.account_id, A);
+    assert.equal((await outboxRows()).some((r) => r.event === "memory_upsert"), false);
   });
 });
 
@@ -351,6 +349,76 @@ describe("brain · lịch hẹn", () => {
     assert.equal(body.job.threadId, "1001");
     assert.equal(body.job.name, "Nhắc");
     assert.equal(body.timezone, "Asia/Ho_Chi_Minh");
+  });
+
+  it("S127-C5 agent-config của số: GET đủ 4 giới hạn + công tắc nhân sự + model theo việc + 2 ô khoá; PATCH ghi tầng số; ngoài khoảng 400; ô khoá 409; null về tầng dưới", async () => {
+    type View = { contract: string; limits: { key: string; identity: number | null; effective: { value: number; origin: string }; cell: { value: number } }[]; switches: { key: string; effective: { value: boolean } }[]; purposes: { purpose: string }[]; fixed: { key: string }[] };
+    const v = await json<View>(await get(`/wp/brain/agent-config?account_id=${A}`));
+    assert.equal(v.contract, "agent-config-view@1.0.0");
+    assert.deepEqual(v.limits.map((l) => l.key).sort(), ["QUEST_DEADLINE_S", "QUEST_OWNER_WAIT_MIN", "QUEST_PARALLEL", "SESSION_IDLE_HOURS"]);
+    assert.equal(v.limits.find((l) => l.key === "QUEST_PARALLEL")!.identity, null);
+    assert.equal(v.switches[0]!.key, "QUEST_STAFF");
+    assert.ok(v.purposes.length > 0);
+    assert.deepEqual(v.fixed.map((f) => f.key).sort(), ["plan_max_steps", "review_rounds"]);
+    const set = await json<View>(await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "QUEST_OWNER_WAIT_MIN", value: 30 }));
+    assert.deepEqual(set.limits.find((l) => l.key === "QUEST_OWNER_WAIT_MIN")!.effective, { value: 30, origin: "identity" });
+    const out = await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "QUEST_OWNER_WAIT_MIN", value: 999 });
+    assert.equal(out.status, 400);
+    assert.equal((await json(out)).code, "out_of_range");
+    assert.equal((await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "review_rounds", value: 3 })).status, 409);
+    assert.equal((await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "KHONG_CO", value: 1 })).status, 400);
+    const staff = await json<View>(await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "QUEST_STAFF", value: 1 }));
+    assert.equal(staff.switches[0]!.effective.value, true);
+    const back = await json<View>(await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "QUEST_OWNER_WAIT_MIN", value: null }));
+    assert.equal(back.limits.find((l) => l.key === "QUEST_OWNER_WAIT_MIN")!.identity, null);
+    await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "QUEST_STAFF", value: null });
+  });
+
+  // [2026-10-22 05:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S128-C2 — test
+  it("S128-C2 registry của tenant cho tab Cấu hình: GET đúng registry-view@1, đếm khớp hàng, chỉ đọc; số lạ ⇒ 404", async () => {
+    type View = { ok: boolean; contract: string; tenant_id: number | null; counts: Record<string, number>; rows: { id: string; work_kind: string; in_quest: boolean; why_not: string | null }[] };
+    const v = await json<View>(await get(`/wp/brain/registry?account_id=${A}`));
+    assert.equal(v.ok, true);
+    assert.equal(v.contract, "registry-view@1.0.0");
+    assert.ok(v.tenant_id !== null && v.tenant_id > 0);
+    assert.ok(v.rows.length > 0);
+    for (const [k, n] of Object.entries(v.counts)) assert.equal(n, v.rows.filter((r) => r.work_kind === k).length, k);
+    assert.equal((await get(`/wp/brain/registry?account_id=999999999`)).status, 404);
+    assert.equal((await call("PATCH", "/wp/brain/registry", { account_id: A })).status, 404);
+  });
+
+  // [2026-10-22 11:47 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 TwinZalo S128-U15 / U17 — test
+  it("S128-U15/U17 scoreboard (track-view@1) + accounts (bot-accounts@1): chỉ đọc, bản cho chủ, số lạ ⇒ 404", async () => {
+    const t = await json<{ ok: boolean; contract: string; week: { total: number; pct: number | null }; gates: { layers: number; workers: number } }>(await get(`/wp/brain/scoreboard?account_id=${A}`));
+    assert.equal(t.ok, true);
+    assert.equal(t.contract, "track-view@1.0.0");
+    assert.deepEqual([t.gates.layers, t.gates.workers], [5, 8]);
+    const a = await json<{ ok: boolean; contract: string; counts: { total: number }; accounts: { account_id: string; status: string }[] }>(await get(`/wp/brain/accounts?account_id=${A}`));
+    assert.equal(a.contract, "bot-accounts@1.0.0");
+    assert.ok(a.accounts.some((x) => x.account_id === A));
+    assert.equal(a.counts.total, a.accounts.length);
+    for (const p of ["scoreboard", "accounts"]) {
+      assert.equal((await get(`/wp/brain/${p}?account_id=999999999`)).status, 404, p);
+      assert.ok(!/token|zalo_uid|zaloUid|level/.test(JSON.stringify(p === "scoreboard" ? t : a)), p);
+    }
+  });
+
+  it("S127-B27 dòng hệ thống: GET có system[] (idle 6 giờ mặc định, ops_day chỉ xem); PATCH idle ⇒ tầng số; ngoài 1–48 ⇒ 400; ops_day ⇒ 409; null ⇒ về mặc định", async () => {
+    const list = await json<{ system: { id: string; account_id: string; hours?: number; origin?: string; editable: string[] }[] }>(await get(`/wp/brain/schedule?account_id=${A}`));
+    const idle = list.system.find((r) => r.id === "idle")!;
+    assert.equal(idle.account_id, A);
+    assert.equal(idle.hours, 6);
+    assert.deepEqual(idle.editable, ["hours"]);
+    assert.deepEqual(list.system.find((r) => r.id === "ops_day")!.editable, []);
+    const ok = await json<{ system: { id: string; hours?: number; origin?: string }[] }>(await call("PATCH", "/wp/brain/schedule/system/idle", { account_id: A, hours: 3 }));
+    assert.deepEqual(ok.system.find((r) => r.id === "idle"), { ...ok.system.find((r) => r.id === "idle"), hours: 3, origin: "identity" });
+    const big = await call("PATCH", "/wp/brain/schedule/system/idle", { account_id: A, hours: 49 });
+    assert.equal(big.status, 400);
+    assert.equal((await json(big)).code, "out_of_range");
+    assert.equal((await call("PATCH", "/wp/brain/schedule/system/ops_day", { account_id: A, hours: 1 })).status, 409);
+    assert.equal((await call("PATCH", "/wp/brain/schedule/system/khac", { account_id: A, hours: 1 })).status, 404);
+    const back = await json<{ system: { id: string; hours?: number; origin?: string }[] }>(await call("PATCH", "/wp/brain/schedule/system/idle", { account_id: A, hours: null }));
+    assert.equal(back.system.find((r) => r.id === "idle")!.hours, 6);
   });
 
   it("liệt kê + runs + patch + xoá", async () => {

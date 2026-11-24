@@ -1,0 +1,68 @@
+// openclaw.template.json5 — khuôn cấu hình OpenClaw cho harness của cell (PHASE-0.101 S101-W1, doc 60 §3 + doc 20 §4).
+// [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-W1 — new file. Cell sinh `config/openclaw.json` từ khuôn này (S101-W2 config-render.ts,
+// chưa có): thay `{{…}}` bằng giá trị từ Providers/`harness_settings` của cell; `${VAR}` do OpenClaw đọc từ env của container.
+// ⚠ Tên khoá lấy từ tài liệu OpenClaw ngày 2026-10-10 (custom providers · tool policy · MCP · OpenAI-compatible HTTP · hooks · plugins · sandbox).
+//   CHƯA kiểm trên bản ghim: bước đầu tiên của S101-W5 là `openclaw config validate` / `openclaw doctor` rồi sửa khuôn này và ghi bảng
+//   "đã kiểm" trong README.md. Không coi khuôn là đúng cho tới khi bảng đó có dòng tương ứng.
+{
+  gateway: {
+    bind: "loopback",
+    port: "{{HARNESS_PORT}}",
+    auth: { token: "${OPENCLAW_GATEWAY_TOKEN}" },
+    // đường ① doc 60 §4: cell gọi /v1/chat/completions; các endpoint khác tắt
+    http: { endpoints: { chatCompletions: { enabled: true }, responses: { enabled: false }, models: { enabled: true }, embeddings: { enabled: false } } },
+  },
+  // Không kênh nào: harness không nhận tin của ai, chỉ nhận việc từ cell qua HTTP
+  channels: {},
+  hooks: { enabled: false },
+  plugins: { enabled: false, allow: [] },
+  // Skill do cell sinh từ gói `skills` của số (SKILL.md agentskills), mount chỉ đọc; hub skill internet TẮT (D101-4)
+  skills: { load: { extraDirs: ["/skills"] }, install: { enabled: false } },
+  models: {
+    providers: {
+      // LLM đi qua 9Router (khoá nhà cung cấp ở đó, R-BC-1/R-PF-1); model do cell chọn ở trang Providers, không gõ tay
+      ninerouter: {
+        baseUrl: "http://localhost:20128/v1",
+        apiKey: "${NINEROUTER_KEY}",
+        api: "openai-completions",
+        models: [{ id: "{{HARNESS_MODEL_ID}}", name: "twin-worker model", contextWindow: 128000, maxTokens: 8192 }],
+      },
+    },
+  },
+  // MỘT cửa tới dữ liệu: proxy MCP của cell (doc 60 §5). Token riêng, không phải CELL_SECRET.
+  mcp: {
+    servers: {
+      twin: { transport: "http", url: "http://localhost:{{CELL_WP_PORT}}/harness/mcp", headers: { Authorization: "Bearer ${HARNESS_MCP_TOKEN}" }, timeoutMs: 10000 },
+    },
+  },
+  tools: {
+    agentToAgent: false,
+    // harness-scope@1 (R-BCB-12 g, src/harness/harness-policy.ts): harness CHỈ nhận lệnh từ cell và xử lý MCP ĐỌC phía
+    // client + web đọc. allow/deny dưới đây được sinh từ HARNESS_OPENCLAW_ALLOW / HARNESS_OPENCLAW_DENY — sửa ở policy đó,
+    // KHÔNG sửa tay ở file này (config-render.ts đồng bộ; validateOpenclawConfig kiểm allow ∩ deny = ∅ và deny ⊇ danh sách).
+    // Mọi thứ cài máy/tắt-khởi động/chạy mã/ghi/kênh/lịch/spawn/memory/skill-hub bị cấm (chống điều khiển hệ thống + đệ quy).
+    allow: ["read", "web_search", "web_fetch", "twin"],
+    deny: ["exec", "process", "bash", "shell", "terminal", "ssh", "docker", "sandbox", "write", "edit", "apply_patch", "multi_edit", "notebook_edit", "browser", "canvas", "nodes", "computer", "screenshot", "sessions_spawn", "sessions_send", "sessions_list", "sessions_history", "subagents", "cron", "gateway", "message", "agents_list", "memory_search", "memory_get", "memory_write", "skill_workshop", "skill_install", "clawhub", "image_generate", "tts", "stt"],
+    web: { search: { provider: "{{WEB_SEARCH_PROVIDER}}", maxResults: 5, timeoutSeconds: 20 } },
+  },
+  agents: {
+    defaults: {
+      model: { primary: "ninerouter/{{HARNESS_MODEL_ID}}" },
+      sandbox: { mode: "off" },
+      // trần thời gian của OpenClaw — cell vẫn cắt từ ngoài theo caps.timeout_s (doc 20 §5)
+      runTimeoutSeconds: "{{HARNESS_JOB_TIMEOUT_S}}",
+      contextPruning: { mode: "cache-ttl" },
+    },
+    list: [
+      {
+        id: "twin-worker",
+        name: "Twin Worker",
+        workspace: "/state/workspace",
+        sandbox: { mode: "off" },
+        tools: { allow: ["read", "web_search", "web_fetch", "twin"] },
+      },
+    ],
+  },
+  // Không lưu ghi nhớ dài hạn ở harness (R-M595-1): memory plugin tắt
+  plugins_slots_note: "plugins.slots.memory = none — đặt khi khoá này được xác nhận trên bản ghim",
+}

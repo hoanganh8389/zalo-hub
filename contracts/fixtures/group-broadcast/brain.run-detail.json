@@ -1,0 +1,54 @@
+{
+  "contract": "group-broadcast@1",
+  "name": "group-broadcast.brain.run-detail",
+  "notes": [
+    "PHASE-0.146 S146-B8 (doc 21 §5). `GET /wp/brain/broadcast/runs/:run_ref?cursor=` - <= 100 dòng / trang, `display` + `conv_ref` để mở hội thoại ở Inbox; KHÔNG `thread_id` ở bất kỳ độ sâu nào. `status` ∈ ok | failed | skipped | pending | sending."
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/broadcast/runs/BR-0a0a0a0a0a?accountId=100001&cursor=0"
+  },
+  "response": {
+    "ok": true,
+    "run": {
+      "run_ref": "BR-0a0a0a0a0a",
+      "broadcast_ref": "BC-2f81a0",
+      "rev": 3,
+      "origin": "schedule",
+      "state": "completed_partial",
+      "stop_code": "",
+      "counts": {
+        "total": 2,
+        "ok": 1,
+        "failed": 0,
+        "skipped": 1,
+        "pending": 0
+      },
+      "scheduled_for": "2026-10-29T01:30:00.000Z",
+      "started_at": "2026-10-29T01:30:02.000Z",
+      "ended_at": "2026-10-29T01:31:10.000Z",
+      "eta_s": 0
+    },
+    "items": [
+      {
+        "index": 0,
+        "display": "Nhóm A",
+        "kind": "group",
+        "conv_ref": "11",
+        "status": "ok",
+        "error_code": "",
+        "sent_at": "2026-10-29T01:30:05.000Z"
+      },
+      {
+        "index": 1,
+        "display": "Chị Lan",
+        "kind": "user",
+        "conv_ref": "12",
+        "status": "skipped",
+        "error_code": "broadcast_thread_gone",
+        "sent_at": null
+      }
+    ],
+    "next_cursor": null
+  }
+}

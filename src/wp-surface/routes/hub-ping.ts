@@ -1,6 +1,7 @@
 import { reconcileTenant } from "../config-reconciler.js";
 import { Hono } from "hono";
 import { env } from "../../config/env.js";
+import { catalogSelfCheckSummary } from "../../contracts/catalog-selfcheck.js";
 import { CELL_VERSION } from "../errors.js";
 import type { WpEnv } from "../middleware.js";
 import { evaluate, getSnapshot } from "../../brain-core/entitlement/store.js";
@@ -70,7 +71,7 @@ export function makeHubPingRoutes(fetchImpl: () => Fetch = () => fetch) {
           authorization: `Bearer ${env.CELL_SECRET}`,
           "x-bizcity-cell-id": env.CELL_ID,
         },
-        body: JSON.stringify({ nonce, cell_version: CELL_VERSION, contract: "zalo-hub-bridge/1.0" }),
+        body: JSON.stringify({ nonce, cell_version: CELL_VERSION, contract: "zalo-hub-bridge/1.0", ...catalogSelfCheckSummary() }),
       },
       8_000,
     );

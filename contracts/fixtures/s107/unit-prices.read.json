@@ -1,0 +1,22 @@
+{
+  "contract": "bizcity-provider-plane/1.2",
+  "name": "unit-prices.read",
+  "notes": "PHASE-0.107 S107-H16 / L12. Site reads the Hub tool unit-price table (rows as in s85/unit-prices.json) to price tool rows of usage-ledger@1 (billed_usd = units x usd_per_unit, most specific row: exact provider before '*', latest effective_from <= row time). Bearer = the site's 1API key. `version` changes whenever any row changes; the site caches 1 h and stamps price_version on each tool row it prices. Tools without a matching row stay billed_usd = null, price_source = 'hub_other' (the Hub may still charge them by its own rule).",
+  "request": {
+    "method": "GET",
+    "path": "/wp-json/bizcity/v1/zalo-hub/unit-prices",
+    "headers": { "Authorization": "Bearer <site_api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "bizcity-provider-plane/1.2",
+      "version": "up-20261013-1",
+      "currency": "USD",
+      "rows": [
+        { "service": "zalo_hub", "tool": "create_image", "unit": "image", "provider": "*", "usd_per_unit": 0.03, "effective_from": "2026-10-01T00:00:00Z" },
+        { "service": "zalo_hub", "tool": "web_search", "unit": "query", "provider": "*", "usd_per_unit": 0.002, "effective_from": "2026-10-01T00:00:00Z" }
+      ]
+    }
+  }
+}

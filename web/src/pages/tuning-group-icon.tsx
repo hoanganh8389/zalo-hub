@@ -21,6 +21,9 @@ type IconFn = (p: SVGProps<SVGSVGElement> & { size?: number }) => ReactNode;
  */
 const ICON_BY_GROUP: Record<string, IconFn> = {
   providers: IconSliders,
+  "llm-purposes": IconSliders, // [2026-10-13 07:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C10
+  "tool-keys": IconGear, // [2026-10-13 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+  "token-billing": IconDatabase, // [2026-10-13 03:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C5
   general: IconGear,
   turn: IconMessage,
   context: IconDatabase,

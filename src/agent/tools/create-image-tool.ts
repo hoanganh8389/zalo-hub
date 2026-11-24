@@ -15,6 +15,9 @@ import { ketQuaLoi } from "./tool-failure-result.js";
 import { guiFileKemCaption } from "./send-attachment-with-caption.js";
 import { ghiChuDaGuiAnh, ghiChuDaGuiChu } from "./sent-by-tool-note.js";
 import { meterTool } from "../../brain-core/usage/tool-usage.js";
+import { syncVideoToWeb, videoLinkOf } from "../../photo-video/photo-video-event.js";
+import { getTenant } from "../../tenant/tenant-store.js";
+import { recentImageKey, rememberRecentImage } from "./owner-tools/recent-image-link.js";
 import type { ToolContext } from "./index.js";
 
 /**
@@ -179,22 +182,20 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
           },
         );
         const fileName = `anh-${Date.now()}.${image.ext}`;
-        await withNamedTempFile(fileName, image.data, (filePath) =>
-          guiFileKemCaption(
-            zaloOf(ctx),
-            threadKey,
-            ctx.message.threadId,
-            ctx.message.threadType,
-            filePath,
-            caption,
-          ),
-        );
+        let webLink: string | null = null;
+        await withNamedTempFile(fileName, image.data, async (filePath) => {
+          await guiFileKemCaption(zaloOf(ctx), threadKey, ctx.message.threadId, ctx.message.threadType, filePath, caption);
+          // [2026-10-17 15:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-L6 — a copy goes to the site's media library too (same road as the photo→video result), so a Facebook photo post can point at a public link
+          webLink = await anhLenWeb(ctx, filePath, fileName, image.ext, image.data.length, toolCallId);
+          // [2026-10-17 10:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-L6 — remember it for this person: a later "đăng bài lên" must still carry the picture
+          if (webLink) rememberRecentImage(recentImageKey(ctx.account.tenantId, ctx.axis?.userHash), webLink);
+        });
         ctx.ghiNhanDaGui?.(ghiChuDaGuiAnh(1, caption));
         log.info(
           { accountId: ctx.account.id, threadId: ctx.message.threadId, kb: Math.round(image.data.length / 1024), sua: Boolean(refImage) },
           "Đã gửi ảnh tự vẽ",
         );
-        return `${DELIVERED_NOTE} (${Math.round(image.data.length / 1024)} KB)`;
+        return `${DELIVERED_NOTE} (${Math.round(image.data.length / 1024)} KB)${webLink ? ` Link ảnh công khai (dùng làm image_url khi đăng Fanpage bằng connected_apps_draft facebook.create_photo_post): ${webLink}` : ""}`;
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         log.warn({ err }, "Vẽ ảnh thất bại");
@@ -202,4 +203,24 @@ export function createImageTool(ctx: ToolContext, generate = generateImage) {
       }
     },
   });
+}
+
+// [2026-10-17 15:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-L6
+/** Copy the picture to the site (cell_output_ready → media library / R2) and return its stable public link; never throws, null = no link (the caller says so honestly) */
+async function anhLenWeb(ctx: ToolContext, filePath: string, fileName: string, ext: string, bytes: number, callId: string): Promise<string | null> {
+  try {
+    const tenantId = ctx.account.tenantId;
+    if (!(tenantId > 0)) return null;
+    const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : "image/png";
+    const r = await syncVideoToWeb({ tenantId, accountId: ctx.account.id, userHash: ctx.axis?.userHash ?? "", traceId: ctx.axis?.traceId ?? "", jobId: `img_${callId.replace(/[^A-Za-z0-9]/g, "").slice(-16) || Date.now().toString(36)}`, filePath, fileName, bytes, mime, source: "create_image" });
+    if (!r.ok) {
+      log.warn({ tenantId, reason: r.reason }, "Ảnh vẽ xong nhưng chưa đưa lên website được nên chưa có link công khai");
+      return null;
+    }
+    log.info({ tenantId, mediaId: r.mediaId, bytes }, "Ảnh vẽ đã xếp lên website (cell_output_ready)");
+    return videoLinkOf((await getTenant(tenantId))?.callbackUrl ?? "", r.mediaId);
+  } catch (err) {
+    log.warn({ err }, "Không đưa được ảnh lên website");
+    return null;
+  }
 }

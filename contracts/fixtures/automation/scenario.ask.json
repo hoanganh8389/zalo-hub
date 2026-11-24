@@ -1,0 +1,207 @@
+{
+  "contract": "automation-scenario@1.5.0",
+  "name": "scenario.ask",
+  "status": "frozen — PHASE-0.95 S95-A1 (site sanitize of cell.ask + inputs[].crm_field/consent) and S95-C5 (cell materials gate)",
+  "notes": [
+    "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-C5 — the owner KEPT the engine rule 'thiếu thông tin thì hỏi lại đúng một câu': the gate asks ONE combined question holding at most max_questions_per_message points, in input order.",
+    "`have` = values from the model args ∪ contact_known (crm_field) ∪ memory facts. A `consent` input counts as ready only when its value is in `confirmed`.",
+    "`expect.ask` = names asked now (≤ max points); `expect.readback` = consent inputs to read back masked; `expect.give_up` = rounds_done ≥ max_rounds."
+  ],
+  "sanitize": [
+    {
+      "name": "đủ",
+      "in": {
+        "max_questions_per_message": 3,
+        "max_rounds": 2,
+        "lookup_before_ask": [
+          "crm",
+          "memory",
+          "web"
+        ]
+      },
+      "expect": {
+        "max_questions_per_message": 3,
+        "max_rounds": 2,
+        "lookup_before_ask": [
+          "crm",
+          "memory"
+        ]
+      }
+    },
+    {
+      "name": "vượt trần",
+      "in": {
+        "max_questions_per_message": 9,
+        "max_rounds": 0
+      },
+      "expect": {
+        "max_questions_per_message": 3,
+        "max_rounds": 1,
+        "lookup_before_ask": []
+      }
+    },
+    {
+      "name": "vắng",
+      "in": null,
+      "expect": {
+        "max_questions_per_message": 3,
+        "max_rounds": 2,
+        "lookup_before_ask": []
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "items",
+      "type": "text",
+      "required": true,
+      "source": "cell_tool:commerce.search_products"
+    },
+    {
+      "name": "shipping_name",
+      "type": "text",
+      "required": true,
+      "source": "ask_user",
+      "crm_field": "name"
+    },
+    {
+      "name": "shipping_phone",
+      "type": "text",
+      "required": true,
+      "source": "ask_user",
+      "crm_field": "phone",
+      "consent": true
+    },
+    {
+      "name": "shipping_addr1",
+      "type": "long_text",
+      "required": true,
+      "source": "ask_user",
+      "crm_field": "address",
+      "consent": true
+    },
+    {
+      "name": "payment_method",
+      "type": "choice",
+      "required": true,
+      "source": "ask_user",
+      "options": [
+        "cod",
+        "bacs"
+      ]
+    },
+    {
+      "name": "note",
+      "type": "long_text",
+      "required": false,
+      "source": "ask_user"
+    }
+  ],
+  "cases": [
+    {
+      "name": "chưa có gì ngoài món ⇒ hỏi 3 ý đầu",
+      "ask": {
+        "max_questions_per_message": 3,
+        "max_rounds": 2
+      },
+      "have": {
+        "items": "[…]"
+      },
+      "confirmed": [],
+      "rounds_done": 0,
+      "expect": {
+        "ask": [
+          "shipping_name",
+          "shipping_phone",
+          "shipping_addr1"
+        ],
+        "readback": [],
+        "give_up": false
+      }
+    },
+    {
+      "name": "CRM có tên + SĐT ⇒ không hỏi lại, đọc lại SĐT",
+      "ask": {
+        "max_questions_per_message": 3,
+        "max_rounds": 2
+      },
+      "have": {
+        "items": "[…]",
+        "shipping_name": "Lan",
+        "shipping_phone": "…123"
+      },
+      "confirmed": [],
+      "rounds_done": 0,
+      "expect": {
+        "ask": [
+          "shipping_addr1",
+          "payment_method"
+        ],
+        "readback": [
+          "shipping_phone"
+        ],
+        "give_up": false
+      }
+    },
+    {
+      "name": "đủ, SĐT + địa chỉ đã ok ⇒ không hỏi",
+      "ask": {
+        "max_questions_per_message": 3,
+        "max_rounds": 2
+      },
+      "have": {
+        "items": "[…]",
+        "shipping_name": "Lan",
+        "shipping_phone": "…123",
+        "shipping_addr1": "12 LTK",
+        "payment_method": "cod"
+      },
+      "confirmed": [
+        "shipping_phone",
+        "shipping_addr1"
+      ],
+      "rounds_done": 1,
+      "expect": {
+        "ask": [],
+        "readback": [],
+        "give_up": false
+      }
+    },
+    {
+      "name": "1 ý mỗi lần",
+      "ask": {
+        "max_questions_per_message": 1,
+        "max_rounds": 3
+      },
+      "have": {
+        "items": "[…]"
+      },
+      "confirmed": [],
+      "rounds_done": 0,
+      "expect": {
+        "ask": [
+          "shipping_name"
+        ],
+        "readback": [],
+        "give_up": false
+      }
+    },
+    {
+      "name": "quá số vòng ⇒ bỏ cuộc",
+      "ask": {
+        "max_questions_per_message": 3,
+        "max_rounds": 2
+      },
+      "have": {
+        "items": "[…]"
+      },
+      "confirmed": [],
+      "rounds_done": 2,
+      "expect": {
+        "ask": [],
+        "readback": [],
+        "give_up": true
+      }
+    }
+  ]
+}

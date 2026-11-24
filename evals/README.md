@@ -95,3 +95,17 @@ EVAL_ONLY=gio-chinh-xac,tra-cuu pnpm eval
 Cả hai phải ĐỎ với lý do "phải gọi X nhưng không gọi", và token phải KHÁC 0 (khác 0
 nghĩa là lượt có chạy thật, chỉ là model không gọi tool - phân biệt với lượt chết).
 Nhớ khôi phục persona sau khi thử.
+
+## Ca cửa việc nền (PHASE-0.127, `eval-cases-agentic.ts`)
+
+[2026-10-22 11:18 AM Johnny Chu - Chu Hoàng Anh] Ba ca đo QUYẾT ĐỊNH ở cửa của Orchestrator bằng model thật: câu hai việc nối nhau ⇒ mở việc nền;
+việc làm tài liệu chưa nói định dạng ⇒ hỏi một câu định dạng trước; câu một việc ⇒ giữ lượt chat. Khẳng định trên
+`agent_turns.meta.request` (`kiemTraMeta`: kind / decision), không trên câu chữ. Ca chạy như CHỦ của tenant thử
+(cần `EVAL_TENANT_ID`) và tự bật lớp việc nền + ý định cho riêng lượt đó (`env` của ca).
+
+```bash
+EVAL_TENANT_ID=<key tenant thử> EVAL_ONLY=viec-nen-mo,viec-nen-hoi-dinh-dang,viec-nen-khong-mo pnpm eval
+```
+
+Replan, phản hồi 1/2/3 và nén phiên KHÔNG có ca ở đây: replan do người soát quyết trong việc đang chạy, hai cái kia do
+mã quyết - đo bằng `pnpm test` (Q127-RP*, Q127-FB*, intake.test).

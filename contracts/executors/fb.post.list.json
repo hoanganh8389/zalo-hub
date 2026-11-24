@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.post.list",
+  "connector": "fb_composio",
+  "label": "Bài viết mới của Fanpage",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_GET_PAGE_POSTS",
+    "op": "facebook.posts"
+  },
+  "status": "coded",
+  "note": "Có mã + test, chưa gọi thật (T113-*): trạng thái giữ planned tới khi có ca thật",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "xem các bài đăng mới trên fanpage",
+      "fanpage tuần này đăng những bài gì"
+    ],
+    "keywords": [
+      "bài viết fanpage",
+      "bài đăng mới",
+      "bài mới trên fanpage"
+    ]
+  }
+}

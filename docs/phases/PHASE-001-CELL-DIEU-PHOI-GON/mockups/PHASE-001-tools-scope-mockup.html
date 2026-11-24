@@ -1,0 +1,274 @@
+<!doctype html>
+<!-- [2026-11-13 10:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-14 — mockup trang Tools: tab theo kênh (Zalo | Kênh khác), ma trận Chủ · Khách · Nhóm, tách Quản lý nhóm / Trợ lý nhóm. DỮ LIỆU MẪU. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools theo phạm vi — mockup</title>
+<style>
+:root { --bg:#f6f6f7; --card:#fff; --ink:#18181b; --soft:#71717a; --line:#e4e4e7; --red:#d9002b; --redbg:#fde8ec; --amber:#b45309; --amberbg:#fef3c7; --green:#047857; --greenbg:#d1fae5; --mark:#2563eb; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+.wrap { max-width:1180px; margin:0 auto; padding:20px 16px 120px; }
+.demo { background:#fff7ed; border:1px dashed #fb923c; color:#9a3412; padding:8px 12px; border-radius:10px; font-size:12.5px; margin-bottom:14px; }
+h1 { font-size:20px; margin:0 0 2px; } .sub { color:var(--soft); font-size:13px; margin-bottom:14px; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:12px; padding:2px; background:#fff; }
+.seg button { border:0; background:none; padding:7px 14px; border-radius:9px; cursor:pointer; color:var(--soft); font:inherit; }
+.seg button[aria-selected=true] { background:var(--ink); color:#fff; }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:16px 0 12px; }
+.tabs button { border:0; background:none; padding:10px 14px; font:600 14px system-ui; color:var(--soft); border-bottom:2px solid transparent; cursor:pointer; }
+.tabs button[aria-selected=true] { color:var(--ink); border-color:var(--red); }
+.tabs small { font-weight:400; color:var(--soft); }
+input[type=search] { border:1px solid var(--line); border-radius:10px; padding:7px 10px; min-width:220px; font:inherit; }
+.chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:4px 10px; font-size:12.5px; cursor:pointer; }
+.chip[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--soft); margin:10px 0 14px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:auto; max-height:70vh; }
+table { border-collapse:separate; border-spacing:0; width:100%; min-width:760px; }
+th, td { border-bottom:1px solid var(--line); padding:10px 12px; text-align:left; vertical-align:middle; }
+thead th { position:sticky; top:0; background:#fafafa; z-index:2; font-size:12.5px; color:var(--soft); font-weight:600; }
+thead th.ctx { text-align:center; width:130px; }
+th.name, td.name { position:sticky; left:0; background:#fff; z-index:1; min-width:300px; }
+thead th.name { z-index:3; background:#fafafa; }
+tr.group td { background:#f4f4f5; font-weight:700; cursor:pointer; position:sticky; left:0; }
+tr.group td .n { font-weight:400; color:var(--soft); font-size:12px; }
+tr.group.special td { background:#eef2ff; }
+.key { font:11.5px ui-monospace,Consolas,monospace; background:#f4f4f5; border-radius:6px; padding:1px 6px; margin-left:6px; color:#3f3f46; }
+.desc { color:var(--soft); font-size:12px; margin-top:2px; }
+.meta { font-size:11.5px; white-space:nowrap; }
+.risk { border-radius:6px; padding:1px 6px; font-weight:600; }
+.r0 { background:#ecfdf5; color:var(--green); } .r1 { background:#eff6ff; color:#1d4ed8; } .r2 { background:var(--amberbg); color:var(--amber); } .r3 { background:var(--redbg); color:var(--red); }
+td.cell { text-align:center; }
+.sw { width:38px; height:22px; border-radius:999px; background:#d4d4d8; position:relative; border:0; cursor:pointer; vertical-align:middle; }
+.sw::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:left .15s; }
+.sw.on { background:var(--red); } .sw.on::after { left:19px; }
+.sw.dirty { outline:2px solid var(--mark); outline-offset:2px; }
+.lock { font-size:11.5px; color:var(--soft); background:#f4f4f5; border-radius:8px; padding:3px 8px; display:inline-block; cursor:help; }
+.lock.warn { background:var(--amberbg); color:var(--amber); }
+.na { color:#a1a1aa; }
+.bar { position:fixed; left:0; right:0; bottom:0; background:var(--ink); color:#fff; padding:12px 16px; display:none; justify-content:center; gap:14px; align-items:center; z-index:20; }
+.bar.show { display:flex; }
+.bar button { border:0; border-radius:10px; padding:8px 14px; font:600 13px system-ui; cursor:pointer; }
+.primary { background:var(--red); color:#fff; } .ghost { background:transparent; color:#fff; border:1px solid #52525b !important; }
+.sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; z-index:30; }
+.sheet { position:fixed; right:0; top:0; bottom:0; width:min(480px,100%); background:#fff; z-index:31; display:none; flex-direction:column; }
+.sheet.show, .sheet-bg.show { display:flex; }
+.sheet header { padding:16px; border-bottom:1px solid var(--line); font-weight:700; }
+.sheet .body { padding:16px; overflow:auto; flex:1; }
+.sheet footer { padding:12px 16px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; }
+.sheet footer .ghost { color:var(--ink); }
+.chg { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:8px; font-size:13px; }
+.chg .to-on { color:var(--green); font-weight:600; } .chg .to-off { color:var(--red); font-weight:600; }
+.warnbox { background:var(--amberbg); color:var(--amber); border-radius:10px; padding:8px 10px; font-size:12.5px; margin-bottom:10px; }
+.state { display:none; background:#fff; border:1px solid var(--line); border-radius:14px; padding:28px; text-align:center; color:var(--soft); }
+.state.show { display:block; } .state b { color:var(--ink); display:block; margin-bottom:4px; }
+.state button { margin-top:10px; }
+.skel { height:14px; background:linear-gradient(90deg,#f4f4f5,#e4e4e7,#f4f4f5); border-radius:6px; margin:10px auto; width:80%; }
+.mobile-pick { display:none; }
+.note { font-size:12.5px; color:var(--soft); margin-top:14px; }
+@media (max-width:720px) {
+  .mobile-pick { display:flex; margin:8px 0; }
+  table { min-width:0; } th.name, td.name { min-width:0; }
+  .ctx-col.hide-m { display:none; } td.meta, th.meta { display:none; }
+  input[type=search] { min-width:0; width:100%; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="demo">MOCKUP · DỮ LIỆU MẪU — tên số, trạng thái bật / tắt là ví dụ. Bấm thử: đổi tab, bấm công tắc (chỉ đánh dấu), "Xem &amp; lưu", đổi trạng thái màn ở góc dưới.</div>
+  <h1>Tools</h1>
+  <div class="sub">Bật / tắt công cụ theo <b>kênh</b> và theo <b>người đang nói chuyện</b>. Model chỉ thấy công cụ bật ở đúng ô của lượt đó — công cụ ngoài phạm vi không nằm trong lời dặn, nên bot không tự nhận làm được.</div>
+
+  <div class="row">
+    <div class="seg" role="tablist" aria-label="Kiểu xem">
+      <button aria-selected="true">Công tắc theo phạm vi</button><button aria-selected="false">Theo lĩnh vực</button><button aria-selected="false">Skill theo kịch bản</button>
+    </div>
+    <span style="flex:1"></span>
+    <select aria-label="Chọn số" style="border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit"><option>● Số Zalo 0562 608 xxx (mẫu)</option><option>● Fanpage Cửa hàng A (mẫu)</option></select>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Kênh">
+    <button id="t-zalo" aria-selected="true" onclick="setTab('zalo')">Zalo <small>· chủ · khách · nhóm</small></button>
+    <button id="t-other" aria-selected="false" onclick="setTab('other')">Kênh khác <small>· Facebook / Messenger</small></button>
+  </div>
+
+  <div class="row">
+    <input type="search" id="q" placeholder="Tìm công cụ…" oninput="render()">
+    <button class="chip" aria-pressed="false" data-f="on" onclick="toggleF(this)">Đang bật</button>
+    <button class="chip" aria-pressed="false" data-f="off" onclick="toggleF(this)">Đã tắt</button>
+    <button class="chip" aria-pressed="false" data-f="locked" onclick="toggleF(this)">Khoá / chưa dùng được</button>
+  </div>
+  <div class="mobile-pick seg" id="mpick"></div>
+  <div class="legend">
+    <span><button class="sw on" tabindex="-1"></button> bật</span>
+    <span><button class="sw" tabindex="-1"></button> tắt</span>
+    <span><span class="lock">🔒 lý do</span> khoá (có lý do)</span>
+    <span><span class="na">—</span> không áp dụng ở phạm vi này</span>
+    <span><button class="sw on dirty" tabindex="-1"></button> đã đổi, chưa lưu</span>
+  </div>
+
+  <div class="state" id="st-loading"><div class="skel"></div><div class="skel"></div><div class="skel" style="width:60%"></div>Đang tải công cụ của số…</div>
+  <div class="state" id="st-empty"><b>Chưa có số nào</b>Thêm một số Zalo ở trang Accounts, rồi quay lại đây để bật công cụ.<br><button class="chip">Mở Accounts</button></div>
+  <div class="state" id="st-error"><b>Chưa tải được danh sách công cụ</b>Mã: tools_load_failed · Cell không trả lời trong 10 giây.<br>Tải lại trang; nếu vẫn lỗi, mở Cấu hình → Kiểm tra hệ thống.<br><button class="chip">Thử lại</button></div>
+  <div class="state" id="st-noperm"><b>Không có quyền</b>Chỉ người vận hành dashboard mới đổi được công tắc. Đăng nhập lại bằng tài khoản quản trị.</div>
+
+  <div class="card" id="matrix"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+  <p class="note">Ô của phạm vi dựng từ hai nguồn có sẵn: <code>tool-scope</code> (luồng nào được phép) và cổng của tool (chỉ chủ, chỉ Zalo, chưa cấu hình). Lưu = ghi vào danh sách tắt của số, không có bảng mới.</p>
+</div>
+
+<div class="bar" id="bar"><span id="barTxt"></span><button class="ghost" onclick="discard()">Bỏ</button><button class="primary" onclick="openSheet()">Xem &amp; lưu</button></div>
+<div class="sheet-bg" id="sbg" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Lưu thay đổi công tắc">
+  <header>Lưu thay đổi công tắc · <span id="shN"></span></header>
+  <div class="body" id="shBody"></div>
+  <footer><button class="ghost" onclick="closeSheet()">Huỷ</button><button class="primary" onclick="save()">Lưu</button></footer>
+</div>
+
+<div style="position:fixed;right:12px;bottom:70px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;font-size:12px;z-index:25">
+  Trạng thái màn: <select onchange="showState(this.value)"><option value="">bình thường</option><option>loading</option><option>empty</option><option>error</option><option>noperm</option></select>
+</div>
+
+<script>
+// Ngữ cảnh (cột): id dùng làm tiền tố khi lưu, vd "zalo.customer:web_search"
+const CTX = {
+  zalo: [["zalo.owner","Chủ / nhân sự","chat 1-1 với số"],["zalo.customer","Khách","chat 1-1"],["zalo.group","Nhóm","mọi người trong nhóm"]],
+  other: [["channel.customer","Khách","Messenger · bình luận Fanpage"]],
+};
+// r = bậc; c = giá trị theo cột: 1 bật · 0 tắt · "—" không áp dụng · "L:lý do" khoá · "W:lý do" chưa dùng được
+const D = { zalo: [
+ ["Trò chuyện & tra cứu", null, [
+  ["Xem ngày giờ","get_datetime","R0",[1,1,1]],
+  ["Tra web","web_search","R0",[1,1,1],"nguồn: web · arxiv · scholar · github · wiki"],
+  ["Đọc trang web","web_fetch","R0",[1,1,0]],
+  ["Đọc ảnh","read_image","R0",[1,1,1]],
+  ["Tra giá sản phẩm","product_lookup","R0",[1,1,1]],
+  ["Ghi nhớ người đang chat","save_memory","R1",[1,1,"—"]],
+  ["Hẹn giờ nhắc","schedule_task","R1",[1,0,0]],
+ ]],
+ ["Soạn & gửi tệp", null, [
+  ["Tạo file Word","create_word_document","R1",[1,1,1]],
+  ["Tạo file Excel","create_excel_file","R1",[1,1,1]],
+  ["Tạo PowerPoint","create_powerpoint_file","R1",[1,0,0]],
+  ["Tạo file chữ (.txt .md .html .csv)","create_text_file","R1",[1,0,0]],
+  ["Gửi lại tài liệu đã lưu","send_document","R1",[1,"L:chỉ chủ","—"]],
+ ]],
+ ["Sổ & kho tri thức", null, [
+  ["Tra sổ ghi chú","notebook_search","R0",[1,"L:chỉ chủ","—"]],
+  ["Ghi nhớ vào sổ","notebook_remember","R1",[1,"L:chỉ chủ","—"]],
+  ["Ghi chú nhanh","journal_note","R1",[1,"L:chỉ chủ","—"]],
+  ["Ghi / huỷ / xuất sổ","book_record","R1",[1,"L:chỉ chủ","—"],"action: ghi · huỷ · xuất"],
+  ["Đọc tài liệu trong sổ","read_document","R0",[1,"L:chỉ chủ","—"]],
+  ["Đọc tệp vừa gửi","read_file","R0",[1,1,1]],
+ ]],
+ ["Số liệu kinh doanh", null, [
+  ["Doanh số · đơn · khách · tồn kho","biz_query","R0",[0,"L:chỉ chủ","—"],"kind theo mode được cấp"],
+ ]],
+ ["Liên hệ & gửi thay", null, [
+  ["Danh sách cuộc trò chuyện","list_threads","R0",[0,"L:chỉ chủ","—"]],
+  ["Đọc nội dung nhóm khác","read_thread","R0",[0,"L:chỉ chủ","—"]],
+  ["Tìm người nhận","find_recipient","R0",[0,"L:chỉ chủ","—"]],
+  ["Nhắn thay chủ","send_to_contact","R2",[0,"L:chỉ chủ","—"]],
+ ]],
+ ["Quản lý nhóm", "special", [
+  ["Kick thành viên","kick_member","R2",["—","—",1],"nhận tên thành viên"],
+  ["Chuyển trưởng nhóm","transfer_group_owner","R3",["—","—",0]],
+  ["Bổ nhiệm / gỡ phó nhóm","set_group_deputy","R2",["—","—",1]],
+  ["Xem người chờ duyệt","list_pending_group_members","R0",["—","—",1]],
+  ["Duyệt / từ chối người chờ","review_pending_member","R2",["—","—",1]],
+  ["Chặn / bỏ chặn","set_group_member_blocked","R2",["—","—",1]],
+  ["Bật / tắt link mời","set_group_invite_link","R2",["—","—",1]],
+  ["Đổi tên nhóm","rename_group","R2",["—","—",1]],
+  ["Đổi avatar nhóm","change_group_avatar","R2",["—","—",1]],
+  ["Ghim thông báo","pin_group_note","R2",["—","—",1]],
+ ], "Chỉ chủ số ra lệnh, ngay trong nhóm. Cột Nhóm là quyền của CHỦ khi đứng trong nhóm, khách trong nhóm không bao giờ thấy."],
+ ["Trợ lý nhóm", "special", [
+  ["Tóm tắt nhóm","group_brief","R0",["—","—",1]],
+  ["Lưu / tổng hợp / ghi việc nhóm","group_save","R1",["—","—",1],"action: lưu · tổng hợp · ghi việc"],
+  ["Thư ký nhóm (bật theo dõi, giao người)","group_secretary","R1",["—","—",1]],
+  ["Thông tin nhóm","get_group_info","R0",["—","—",1]],
+  ["Tag thành viên","tag_member","R1",["—","—",1]],
+  ["Bình chọn","create_poll","R1",["—","—",1],"action: tạo · khoá"],
+ ], "Chủ và người được giao của nhóm."],
+ ["Website", null, [
+  ["Dựng landing page","create_landing_page","R1",[0,"L:chỉ chủ","—"]],
+  ["Đăng landing page","publish_landing_page","R2",[0,"L:chỉ chủ","—"]],
+  ["Đổi giao diện website","update_theme_settings","R2",[0,"L:chỉ chủ","—"]],
+ ]],
+ ["Nghiên cứu sâu", null, [
+  ["MPR deep research","request_deep_analysis","R1",["W:bật DEEP_ANALYSIS_MPR","L:chỉ chủ","—"]],
+  ["Nghiên cứu sâu (harness)","request_harness","R1",["W:bật HARNESS_ENABLED","L:chỉ chủ","—"]],
+ ]],
+], other: [
+ ["Trả lời khách", null, [
+  ["Tra web","web_search","R0",[1]],
+  ["Tra giá sản phẩm","product_lookup","R0",[1]],
+  ["Đọc ảnh khách gửi","read_image","R0",[1]],
+ ]],
+ ["Bán hàng trên kênh", null, [
+  ["Gửi thẻ sản phẩm","send_channel_card","R1",[1]],
+  ["Gửi ảnh gốc từ Kho","send_channel_media","R1",[1]],
+  ["Đặt hàng cho khách","place_order","R3",[1]],
+  ["Gửi thông tin thanh toán","send_order_payment","R3",[1]],
+ ], null],
+]};
+let tab = new URL(location).searchParams.get("tab") === "other" ? "other" : "zalo";
+let mobileCol = 0; const dirty = new Map(); const filters = new Set(); const closed = new Set();
+const val = (k, i) => dirty.has(k + "|" + i) ? dirty.get(k + "|" + i) : null;
+function setTab(t) { tab = t; mobileCol = 0; const u = new URL(location); u.searchParams.set("tab", t); history.replaceState(null, "", u); render(); }
+function toggleF(b) { const f = b.dataset.f; filters.has(f) ? filters.delete(f) : filters.add(f); b.setAttribute("aria-pressed", filters.has(f)); render(); }
+function cellHtml(row, i) {
+  const v0 = row[3][i], k = row[1];
+  if (v0 === "—") return '<span class="na" title="Không áp dụng ở phạm vi này">—</span>';
+  if (typeof v0 === "string" && v0[1] === ":") return `<span class="lock ${v0[0] === "W" ? "warn" : ""}" title="${v0[0] === "W" ? "Chưa dùng được — " : "Khoá — "}${v0.slice(2)}">🔒 ${v0.slice(2)}</span>`;
+  const d = val(k, i); const on = d === null ? v0 === 1 : d;
+  return `<button class="sw ${on ? "on" : ""} ${d !== null ? "dirty" : ""}" aria-pressed="${on}" aria-label="${row[0]} – ${CTX[tab][i][1]}" onclick="flip('${k}',${i},${v0 === 1})"></button>`;
+}
+function flip(k, i, orig) { const key = k + "|" + i; const cur = dirty.has(key) ? dirty.get(key) : orig; const nx = !cur; nx === orig ? dirty.delete(key) : dirty.set(key, nx); render(); }
+function match(row) {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  if (q && !(row[0] + " " + row[1]).toLowerCase().includes(q)) return false;
+  if (!filters.size) return true;
+  const st = row[3].map((v, i) => typeof v === "string" ? (v === "—" ? "na" : "locked") : ((val(row[1], i) ?? v === 1) ? "on" : "off"));
+  return [...filters].some((f) => st.includes(f));
+}
+function render() {
+  document.getElementById("t-zalo").setAttribute("aria-selected", tab === "zalo");
+  document.getElementById("t-other").setAttribute("aria-selected", tab === "other");
+  const ctx = CTX[tab], narrow = matchMedia("(max-width:720px)").matches;
+  document.getElementById("mpick").innerHTML = ctx.map((c, i) => `<button aria-selected="${i === mobileCol}" onclick="mobileCol=${i};render()">${c[1]}</button>`).join("");
+  const hide = (i) => narrow && i !== mobileCol ? "hide-m" : "";
+  document.getElementById("th").innerHTML = `<tr><th class="name">Công cụ</th><th class="meta">Bậc</th>${ctx.map((c, i) => `<th class="ctx ctx-col ${hide(i)}">${c[1]}<br><span style="font-weight:400">${c[2]}</span></th>`).join("")}</tr>`;
+  let html = "";
+  for (const [g, kind, rows, note] of D[tab]) {
+    const vis = rows.filter(match); if (!vis.length) continue;
+    const isClosed = closed.has(g);
+    html += `<tr class="group ${kind || ""}" onclick="closed.has('${g}')?closed.delete('${g}'):closed.add('${g}');render()"><td colspan="${2 + ctx.length}">${isClosed ? "▸" : "▾"} ${g} <span class="n">· ${vis.length} công cụ${note ? " · " + note : ""}</span></td></tr>`;
+    if (isClosed) continue;
+    for (const r of vis) html += `<tr><td class="name">${r[0]}<span class="key">${r[1]}</span>${r[4] ? `<div class="desc">${r[4]}</div>` : ""}</td><td class="meta"><span class="risk ${r[2].toLowerCase()}">${r[2]}</span></td>${ctx.map((c, i) => `<td class="cell ctx-col ${hide(i)}">${cellHtml(r, i)}</td>`).join("")}</tr>`;
+  }
+  document.getElementById("tb").innerHTML = html || `<tr><td colspan="${2 + ctx.length}" style="text-align:center;color:var(--soft);padding:24px">Không có công cụ khớp bộ lọc.</td></tr>`;
+  document.getElementById("bar").classList.toggle("show", dirty.size > 0);
+  document.getElementById("barTxt").textContent = `${dirty.size} thay đổi chưa lưu`;
+}
+function discard() { dirty.clear(); render(); }
+function openSheet() {
+  const all = Object.values(D).flat().flatMap((g) => g[2]);
+  let risky = false;
+  const items = [...dirty].map(([key, on]) => {
+    const [k, i] = key.split("|"); const r = all.find((x) => x[1] === k); const cx = (CTX.zalo.concat(CTX.other))[tab === "zalo" ? +i : 3 + +i];
+    if (on && (r[2] === "R2" || r[2] === "R3")) risky = true;
+    return `<div class="chg"><b>${r[0]}</b> <span class="key">${k}</span><br>${cx[1]} · ${tab === "zalo" ? "Zalo" : "Kênh khác"}: ${on ? '<span class="to-off">tắt</span> → <span class="to-on">bật</span>' : '<span class="to-on">bật</span> → <span class="to-off">tắt</span>'} <span class="risk ${r[2].toLowerCase()}">${r[2]}</span><div class="desc">lưu là: ${on ? "bỏ" : "thêm"} <code>${cx[0]}:${k}</code></div></div>`;
+  });
+  document.getElementById("shN").textContent = `${dirty.size} công tắc`;
+  document.getElementById("shBody").innerHTML = (risky ? '<div class="warnbox">Có công cụ R2 / R3 (gửi ra ngoài, quản trị nhóm, tiền) sắp được BẬT. Kiểm lại phạm vi trước khi lưu.</div>' : "") + items.join("");
+  document.getElementById("sheet").classList.add("show"); document.getElementById("sbg").classList.add("show");
+}
+function closeSheet() { document.getElementById("sheet").classList.remove("show"); document.getElementById("sbg").classList.remove("show"); }
+function save() { for (const [key, on] of dirty) { const [k, i] = key.split("|"); for (const g of D[tab]) for (const r of g[2]) if (r[1] === k) r[3][+i] = on ? 1 : 0; } dirty.clear(); closeSheet(); render(); }
+function showState(s) { for (const id of ["loading", "empty", "error", "noperm"]) document.getElementById("st-" + id).classList.toggle("show", id === s); document.getElementById("matrix").style.display = s ? "none" : ""; }
+addEventListener("resize", render); render();
+</script>
+</body>
+</html>

@@ -78,7 +78,7 @@ export function UsageBarChart({
                   {data.length <= NGUONG_HIEN_SO && (
                     <span
                       className={`mb-1.5 text-[12px] font-semibold tabular-nums ${
-                        noiBat ? "text-zalo-600" : "text-ink-soft"
+                        noiBat ? "text-brand-600" : "text-ink-soft"
                       }`}
                     >
                       {formatNumber(v)}
@@ -92,7 +92,7 @@ export function UsageBarChart({
                   */}
                   <div
                     className={`w-full max-w-[72px] rounded-t-md transition-colors ${
-                      noiBat ? "bg-zalo-500" : "bg-zalo-500/45 hover:bg-zalo-500/70"
+                      noiBat ? "bg-brand-500" : "bg-brand-500/45 hover:bg-brand-500/70"
                     }`}
                     style={{ height: `max(3px, ${cao}%)` }}
                     title={`${d.day}: ${formatNumber(d.turns)} lượt, ${formatNumber(

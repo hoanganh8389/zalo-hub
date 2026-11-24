@@ -1,0 +1,18 @@
+{
+  "contract": "channel-trace@1.0.0",
+  "name": "channel-trace",
+  "notes": "PHASE-0.109 S109-B16 (doc 30 §2.5). `GET /wp/channel/trace?channel_ref=<page id>&limit=<1..100>` (tenant by X-BizCity-Key-Id; the site reads it through the Hub `zalo-hub/channel/trace`): where the time went on the last turns of ONE page, newest first. One row per TURN (a cluster of gathered messages is one row, `msgs`). gather_ms = from the customer's FIRST message of the cluster to the cluster closing (the debounce wait); turn_ms = the model; send_ms = Graph; total_ms = first message -> answer delivered (or the turn's end for a handoff). `result`: `replied` or `handoff:<reason>` (window_closed · token_invalid · no_token · bot_error · bot_off · send_failed) or `failed`. `customer` is MASKED (`24…57`); a row never carries a message text, a PSID or a token (R-CID-11). `health` is the last 24 h: turns, misses (everything but `replied`), p50/p95 of total_ms over ANSWERED turns only (nearest-rank), `last_at`. The same `health` object rides `channel-preflight` and the site's `fb-setup@1.1` page row. Rows older than 7 days are pruned.",
+  "response": {
+    "ok": true,
+    "contract": "channel-trace@1.0.0",
+    "platform": "messenger",
+    "channel_ref": "109638961896174",
+    "health": { "count_24h": 38, "failed_24h": 1, "p50_ms": 5200, "p95_ms": 6800, "last_at": "2026-10-14T10:00:07.000Z" },
+    "rows": [
+      { "id": 41, "at": "2026-10-14T10:00:07.000Z", "customer": "24…57", "msgs": 3, "gather_ms": 2600, "turn_ms": 3100, "send_ms": 410, "total_ms": 6200, "result": "replied" },
+      { "id": 40, "at": "2026-10-14T09:41:03.000Z", "customer": "51…09", "msgs": 1, "gather_ms": 2500, "turn_ms": 4000, "send_ms": 0, "total_ms": 6600, "result": "handoff:window_closed" }
+    ]
+  },
+  "row_keys": ["at", "customer", "gather_ms", "id", "msgs", "result", "send_ms", "total_ms", "turn_ms"],
+  "never_returned": ["text", "message", "psid", "platform_uid", "page_token", "access_token"]
+}

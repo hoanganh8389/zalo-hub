@@ -109,7 +109,7 @@ export function AgentModelSection({
             onChange={(v) => onChange({ modelProvider: v as AgentModelForm["modelProvider"] })}
           />
           {form.modelProvider === "openai-compatible" && laUrlGemini(form.modelBaseUrl) && (
-            <p className="mt-1.5 text-[13px] text-amber-600 dark:text-amber-500">
+            <p className="mt-1.5 text-[13px] text-amber-600">
               Base URL này là lớp giả OpenAI của Google - mọi lượt bot gọi công cụ sẽ lỗi. Đổi
               sang <strong>Google (Gemini)</strong>, key và tên model giữ nguyên.
             </p>
@@ -204,10 +204,10 @@ export function AgentModelSection({
                 <p
                   className={`text-[13px] leading-[1.6] ${
                     ketQuaTest.tone === "green"
-                      ? "text-emerald-600 dark:text-emerald-400"
+                      ? "text-emerald-600"
                       : ketQuaTest.tone === "blue"
-                        ? "text-sky-600 dark:text-sky-400"
-                        : "text-red-600 dark:text-red-400"
+                        ? "text-neutral-700"
+                        : "text-red-600"
                   }`}
                 >
                   {ketQuaTest.text}
@@ -223,7 +223,7 @@ export function AgentModelSection({
           ngang
           label="Số bước tối đa"
           htmlFor="ag-d-steps"
-          hint="Một bước là một lần bot nói chuyện với model, có thể gọi nhiều công cụ cùng lúc. Bỏ trống là theo trang Cấu hình."
+          hint="Một bước là một lần bot nói chuyện với model, có thể gọi nhiều công cụ cùng lúc. Luôn theo trang Cấu hình (Lượt trả lời) - ô này không còn tác dụng."
         >
           {/*
             CỐ Ý dùng type="text" + inputMode numeric chứ không phải type="number".
@@ -242,6 +242,7 @@ export function AgentModelSection({
               inputMode="numeric"
               className="gc-input w-32 shrink-0"
               value={form.maxSteps}
+              disabled
               onChange={(e) => onChange({ maxSteps: e.target.value })}
               placeholder="theo Cấu hình"
               aria-invalid={loiSoBuoc !== ""}
@@ -249,7 +250,7 @@ export function AgentModelSection({
             <span className="whitespace-nowrap text-[13px] text-ink-soft">bước</span>
           </div>
           <div className="mt-1 whitespace-nowrap text-[11px] text-ink-soft/70">(1 - 30)</div>
-          {loiSoBuoc && <p className="mt-2 text-[12px] text-red-600 dark:text-red-400">{loiSoBuoc}</p>}
+          {loiSoBuoc && <p className="mt-2 text-[12px] text-red-600">{loiSoBuoc}</p>}
         </AgentFormField>
       </AgentFormRow>
 
@@ -274,7 +275,7 @@ export function AgentModelSection({
             <span className="whitespace-nowrap text-[13px] text-ink-soft">token</span>
           </div>
           <div className="mt-1 whitespace-nowrap text-[11px] text-ink-soft/70">(4.000 - 2.000.000)</div>
-          {loiTran && <p className="mt-2 text-[12px] text-red-600 dark:text-red-400">{loiTran}</p>}
+          {loiTran && <p className="mt-2 text-[12px] text-red-600">{loiTran}</p>}
         </AgentFormField>
       </AgentFormRow>
 

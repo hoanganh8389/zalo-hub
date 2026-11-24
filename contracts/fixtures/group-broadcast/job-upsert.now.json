@@ -1,0 +1,82 @@
+{
+  "contract": "channel-inbound@1.2.0",
+  "name": "group-broadcast.job-upsert.now",
+  "notes": [
+    "PHASE-0.146 S146-L4/B3 (doc 21 §2). Thư `job_upsert` kind `broadcast` của site (`BizCity_CRM_Announce_Cell::letter()`) => Hub => cell. Dữ liệu GIẢ thống nhất: key_id 12 · blog 3 · bản ghi site #7 rev 3 · số gửi `100001`. Người nhận tin báo đi CHỈ như `contact.platform_uid` (hash owner agent); mọi khoá trong `forbidden_in_request` là 400 ở bất kỳ độ sâu nào.",
+    "`schedule.mode = now`: chạy ngay một lần, không tạo dòng lịch; ack có `run_ref`."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.2.0",
+    "kind": "job_upsert",
+    "trace_id": "bcj.3.8.1",
+    "idem": "bcj_3_8_1_upsert",
+    "thread_key": "bc:BC-9d3c1e",
+    "tenant": {
+      "key_id": 12
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "job": {
+      "op": "upsert",
+      "site_event_id": 8,
+      "rev": 1,
+      "kind": "broadcast",
+      "number_ref": "100001",
+      "broadcast": {
+        "broadcast_ref": "BC-9d3c1e",
+        "schedule": {
+          "mode": "now"
+        },
+        "pack": {
+          "contract": "group-broadcast@1",
+          "broadcast_ref": "BC-9d3c1e",
+          "rev": 1,
+          "account_ref": "100001",
+          "title": "Nhắc họp gấp",
+          "variants": [
+            "Họp lúc 15:00 hôm nay nhé các bạn."
+          ],
+          "attachments": [],
+          "recipients": [
+            {
+              "thread_id": "8812345",
+              "kind": "group",
+              "display": "Nhóm A",
+              "conv_ref": "11"
+            }
+          ],
+          "quiet_hours": {
+            "from": "21:00",
+            "to": "07:00",
+            "tz": "Asia/Ho_Chi_Minh"
+          }
+        }
+      },
+      "name": "Nhắc họp gấp"
+    }
+  },
+  "forbidden_in_request": [
+    "role",
+    "tenant_id",
+    "person_id",
+    "user_hash",
+    "wp_user_id",
+    "principal"
+  ],
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_upsert",
+      "status": "accepted",
+      "job_id": "<string|null>",
+      "run_ref": "<BR-hex>"
+    }
+  }
+}

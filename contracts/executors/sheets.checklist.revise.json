@@ -1,0 +1,49 @@
+{
+  "contract": "executor-registry@1",
+  "connector": "sheets",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "status": "coded",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "id": "sheets.checklist.revise",
+  "label": "Cập nhật việc trong sổ việc (Google Sheets)",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R1",
+  "confirm": "always",
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "bảng tính là gương - dòng sổ do Job ghi trước"
+  },
+  "reconcile": {
+    "via": "sheets.values.get",
+    "match": [
+      "record_id"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLESHEETS_SPREADSHEETS_VALUES_APPEND",
+    "op": "sheets.update_items"
+  },
+  "note": "PHASE-0.117 S117-C1 (R-JN-15, nối thêm): đổi việc = NỐI dòng mới cùng record_id, version+1; kiểm phiên bản (lệch ⇒ từ chối, không đè), đọc lại, thử lại không ghi đôi; dùng chung slug nối thêm với sổ thu chi",
+  "intents": {
+    "examples": [
+      "đánh dấu việc gửi hàng là xong trong sổ việc",
+      "cập nhật tiến độ việc trên google sheet"
+    ],
+    "keywords": [
+      "cập nhật sổ việc",
+      "đánh dấu xong việc",
+      "sổ việc google sheet"
+    ]
+  }
+}

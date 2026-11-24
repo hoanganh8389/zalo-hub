@@ -1,0 +1,161 @@
+{
+  "contract": "owner-uid-claim@1.1.0",
+  "name": "owner-uid-claim",
+  "notes": [
+    "PHASE-0.92 S92-SC-21…24 (2026-10-07, doc core/channel-gateway/docs/PHASE-0.92-AUTOMATION-CELL-AXIS/71-SITE-TO-CELL-SCHEDULER.md §4.7, D92-SC-11/12/13). The site learns the Zalo UID of a number's owner (or of a staff member) WITHOUT anyone typing it: the site shows a one-time code `BIZ ######` to the logged-in person in charge, that person sends it 1-1 from their personal Zalo to the number, the cell matches it before the chat turn and keeps the sender UID, the site polls and writes policy.owner_uid + owner_uid_verified (or staff_principals[].zalo_uid + verified_at).",
+    "Pipe: site → Hub POST bizcity/v1/zalo-hub/owner-claim (Bearer site 1API key; Hub checks the number belongs to the key and is a running zalo-hub number; ≤ 10 `open` per number per hour ⇒ 429 rate_limited; never logs the body) ⇒ cell POST /wp/owner-claim (same body; answer passed back unchanged). One route, `op` = open | status | cancel.",
+    "The code itself never leaves the site: the body carries only `code_sha256` = sha256 hex of the NORMALISED code (uppercase, letters+digits only: 'biz 482-915' ⇒ 'BIZ482915').",
+    "Cell guards: only a 1-1 message, never a group, never the number's own message; only while the number has a pending claim; a text whose normalised form is BIZ + 6 digits is consumed by the claim intake (no AI turn, not written to the conversation history or any knowledge store, content never logged); match ⇒ status claimed + uid = sender UID, the claim is spent; 5 wrong code-shaped texts on one claim ⇒ burned; expires_at passed ⇒ expired. One pending claim per number: `open` with another pending claim_id ⇒ 409 claim_open (the site cancels first). `uid` is returned only by `status` when claimed.",
+    "Confirmation sent once by the number on a match (fixed text, system message, never pauses the bot), naming ONLY the website (D92-SC-11): see cell_reply_text.",
+    "1.1.0 (2026-10-11, PHASE-0.97 S97-L2/B5, additive): `open` may carry `greeting` (≤ 400 chars, site-composed: site name + the person's WP role + what the Brain may do with their permissions, never user id/email/login); the cell sends it on claim instead of the fixed cell_reply_text (older cells ignore it ⇒ fixed text). A WP user WITHOUT a staff row may claim as `staff` when their role is in policy.staff_self_connect_roles (default editor, shop_manager, author, bizcity_crm_staff); the site creates the staff row on claim (enabled, no capture). Hub accepts owner-uid-claim@1.*."
+  ],
+  "request_open": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/owner-claim",
+    "headers": {
+      "Authorization": "Bearer <site 1API key>",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contract": "owner-uid-claim@1.1.0",
+      "op": "open",
+      "account_id": "100001",
+      "claim_id": "oc_0f1e2d3c4b5a6978",
+      "role": "owner",
+      "code_sha256": "5f3bd5c7a7d5d6c3b7a0e2a0c2e8f4a5a9b6c1d2e3f4a5b6c7d8e9f0a1b2c3d4",
+      "site_name": "Shop Hương Nguyễn",
+      "greeting": "Đã nhận Zalo này là chủ của số trên website Shop Hương Nguyễn. Trợ lý làm việc bằng quyền của bạn với vai Quản trị viên: Soạn bài viết, Đăng bài, Tải ảnh / tệp lên, Quản trị website. Nhắn riêng cho số này để giao việc.",
+      "expires_at": "2026-10-07T07:10:00Z"
+    }
+  },
+  "request_status": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/owner-claim",
+    "body": {
+      "contract": "owner-uid-claim@1.1.0",
+      "op": "status",
+      "account_id": "100001",
+      "claim_id": "oc_0f1e2d3c4b5a6978"
+    }
+  },
+  "request_cancel": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/owner-claim",
+    "body": {
+      "contract": "owner-uid-claim@1.1.0",
+      "op": "cancel",
+      "account_id": "100001",
+      "claim_id": "oc_0f1e2d3c4b5a6978"
+    }
+  },
+  "cell_request": {
+    "method": "POST",
+    "path": "/wp/owner-claim",
+    "body": "same as the site body"
+  },
+  "required_in_request": [
+    "contract",
+    "op",
+    "account_id",
+    "claim_id"
+  ],
+  "required_when_open": [
+    "role",
+    "code_sha256",
+    "site_name",
+    "expires_at"
+  ],
+  "limits": {
+    "claim_id": "^oc_[a-f0-9]{16}$",
+    "code_sha256": "^[a-f0-9]{64}$",
+    "site_name_max": 80,
+    "expires_at_max_ahead_minutes": 15,
+    "wrong_attempts_max": 5
+  },
+  "code_shape": "^BIZ[0-9]{6}$",
+  "cell_reply_text": {
+    "owner": "Đã nhận Zalo này là chủ của số trên website {site_name}. Trợ lý sẽ nhắc lịch và nhận lệnh từ Zalo này.",
+    "staff": "Đã nhận Zalo này cho tài khoản của bạn trên website {site_name}. Trợ lý sẽ nhắc lịch và nhận lệnh từ Zalo này.",
+    "wrong_or_expired": "Mã chưa đúng hoặc đã hết hạn. Lấy mã mới trên website rồi nhắn lại.",
+    "greeting_note": "open.greeting (1.1.0) replaces owner/staff text when present; wrong_or_expired unchanged"
+  },
+  "response_open": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "claim_id": "oc_0f1e2d3c4b5a6978",
+      "status": "pending",
+      "expires_at": "2026-10-07T07:10:00Z"
+    }
+  },
+  "response_status_pending": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "claim_id": "oc_0f1e2d3c4b5a6978",
+      "status": "pending"
+    }
+  },
+  "response_status_claimed": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "claim_id": "oc_0f1e2d3c4b5a6978",
+      "status": "claimed",
+      "uid": "2222222222222222222",
+      "claimed_at": "2026-10-07T07:02:11Z"
+    }
+  },
+  "response_status_other": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "claim_id": "oc_0f1e2d3c4b5a6978",
+      "status": "expired"
+    },
+    "status_values": [
+      "pending",
+      "claimed",
+      "expired",
+      "burned",
+      "cancelled",
+      "unknown"
+    ]
+  },
+  "response_cancel": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "claim_id": "oc_0f1e2d3c4b5a6978",
+      "status": "cancelled"
+    }
+  },
+  "response_claim_open": {
+    "status": 409,
+    "body": {
+      "ok": false,
+      "code": "claim_open"
+    }
+  },
+  "response_account_not_ready": {
+    "status": 409,
+    "body": {
+      "ok": false,
+      "code": "account_not_ready"
+    }
+  },
+  "response_invalid": {
+    "status": 400,
+    "body": {
+      "ok": false,
+      "code": "invalid_payload"
+    }
+  },
+  "response_rate_limited": {
+    "status": 429,
+    "body": {
+      "ok": false,
+      "code": "rate_limited"
+    }
+  }
+}

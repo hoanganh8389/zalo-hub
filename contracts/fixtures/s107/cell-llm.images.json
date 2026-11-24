@@ -1,0 +1,73 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.images",
+  "notes": "PHASE-0.107 vòng 6 (74) wave R2 - S107-B53. POST /wp/llm/v1/images/generations. Same conventions as cell-llm.chat.json (auth, headers, error envelope, budget gate before the provider, concurrency cap, idempotency replay, ledger identity with surface `gateway:<caller or 'images'>`, x_bizcity). Request body = what the Hub receives at /llm/router/v1/images/generations: `{prompt, model?, size?, n (1..4, default 1), input_images?:[https URL | data:image/...;base64 URI], stream?, timeout?, transparent_background?}`. The CELL draws with the image tool it already has (the `create_image` client + the cell image settings image_gen_base_url / image_gen_model / image_gen_api_key; a configured `image` purpose primary only overrides the model NAME). Therefore: `model` and `size` sent by the client are IGNORED (cell config is the single source; the image model decides the aspect, say it in the prompt), `stream` is ignored (the response is always one JSON), and only the FIRST input image is used as the edit/reference image (the cell's image tool takes one): data URI (decoded <= 8 MB) or http(s) URL (downloaded by the cell with the SSRF guard, <= 8 MB, must be image/*). Limits: prompt <= 4000 chars (422 invalid_request hint prompt_too_long), <= 4 input_images (hint too_many_input_images), n clamped to 1..4. An image takes 1-3 minutes: the Hub must allow >= 300 s for this relay. Model not allowed by the plan => 403 model_not_allowed; no image settings => 503 llm_not_ready. Images are drawn sequentially; a failure after at least one image keeps the images already drawn (count < requested), a failure with none => 502 provider_error. Response 200 = Hub-compatible success shape `{success:true, image_url:'', b64_json:<first image base64>, model}` plus `data:[{b64_json, mime_type}]`, `count`, `requested`, `latency_ms` and `x_bizcity`; the cell never returns a hosted URL (image_url is empty: the Hub/client uploads the bytes). ACCOUNTING: unit-based => ONE `tool` ledger row (recordToolUsage: tool `create_image`, tool_kind builtin, unit `image`, units = number of images actually drawn, provider cost null: the endpoint reports none) + the Hub `tool_usage` event; NO `llm` row (no tokens): x_bizcity.billed_usage is 0/0/0 and `x_bizcity.units = {unit:'image', units:n}`; Hub multiplies units by its tool unit price (the cell never prices tools). A failed call writes an error tool row (units 0, ref `<request_id>-err`) so a retry with the same Idempotency-Key can still write the success row. Idempotency replay: same key => same body (including the bytes), nothing drawn or billed twice.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/images/generations",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Site": "tranghana.vn",
+      "X-BizCity-Caller": "twinchat_image",
+      "Idempotency-Key": "gw:123:im-0001",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "prompt": "Con mèo ngồi trên mái nhà, ảnh dọc",
+      "n": 1,
+      "model": "",
+      "size": "1024x1024",
+      "input_images": []
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "image_url": "",
+      "b64_json": "/9j/4AAQSkZJRgABAQ...",
+      "data": [ { "b64_json": "/9j/4AAQSkZJRgABAQ...", "mime_type": "image/jpeg" } ],
+      "model": "cx/gpt-image",
+      "count": 1,
+      "requested": 1,
+      "latency_ms": 68200,
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "gw-123-8a4b5c6d7e8f",
+        "ledger_seq": 18415,
+        "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+        "served_model": "cx/gpt-image",
+        "lane": "cell",
+        "op": "images",
+        "tool": "create_image",
+        "units": { "unit": "image", "units": 1 }
+      }
+    }
+  },
+  "ledger_row": {
+    "note": "the cell token_ledger row (entry_kind tool). Event to the Hub: tool_usage {tool:'create_image', unit:'image', units:1, tool_kind:'builtin', ledger_seq}. No llm row.",
+    "entry_kind": "tool",
+    "tool": "create_image",
+    "tool_kind": "builtin",
+    "units": 1,
+    "platform": "gateway",
+    "account_id": "web-123",
+    "channel_ref": "gateway",
+    "thread_id": null,
+    "actor_role": "system",
+    "surface": "gateway:twinchat_image",
+    "ref_request_id": "zh-123-web-123-x-gw-123-8a4b5c6d7e8f-create_image"
+  },
+  "errors": {
+    "missing_prompt": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Thiếu prompt", "hint": "missing_prompt" } }, "note": "Hub legacy 400 {success:false,error:'prompt is required.'}" },
+    "prompt_too_long": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "prompt tối đa 4000 ký tự", "hint": "prompt_too_long" } } },
+    "too_many_input_images": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Tối đa 4 ảnh tham chiếu", "hint": "too_many_input_images" } } },
+    "image_too_large": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Ảnh quá lớn (tối đa 8388608 byte)", "hint": "image_too_large" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "model_not_allowed": { "status": 403, "body": { "error": { "code": "model_not_allowed", "message": "Model không nằm trong danh sách cho phép của gói" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "llm_not_ready": { "status": 503, "body": { "error": { "code": "llm_not_ready", "message": "Cell chưa cấu hình tool vẽ ảnh" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "image: Vẽ ảnh quá lâu (hơn 600 giây) nên đã dừng" } } }
+  }
+}

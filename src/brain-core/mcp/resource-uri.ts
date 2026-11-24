@@ -12,6 +12,7 @@
  *   bizcity://customer/{contact_id}/context
  *   bizcity://product/catalog
  *   bizcity://product/{id}
+ *   bizcity://product/group/{id}              [2026-10-09 03:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2 — một nhóm của gói catalog_map
  *   bizcity://pack/{kind}
  *
  * Legacy forms (doc 20 §2): `twin-source://nb/{nb}/p/{p}` maps 1-1 to a passage URI; `notebook://<slug>` has no id and
@@ -28,6 +29,8 @@ export type ResourceRef =
   | { type: "customer_context"; contactId: number }
   | { type: "product_catalog" }
   | { type: "product"; productId: number }
+  /** [2026-10-09 03:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2 — một nhóm của gói catalog_map */
+  | { type: "product_group"; groupId: number }
   | { type: "pack"; kind: string };
 
 /** Positive id: digits only, no leading zero, at most 15 digits (fits a JS safe integer) */
@@ -44,6 +47,7 @@ const PATTERNS: [RegExp, (m: RegExpExecArray) => ResourceRef][] = [
   [new RegExp(`^customer/${ID}/context$`), (m) => ({ type: "customer_context", contactId: Number(m[1]) })],
   [/^product\/catalog$/, () => ({ type: "product_catalog" })],
   [new RegExp(`^product/${ID}$`), (m) => ({ type: "product", productId: Number(m[1]) })],
+  [new RegExp(`^product/group/${ID}$`), (m) => ({ type: "product_group", groupId: Number(m[1]) })],
   [new RegExp(`^pack/${KIND}$`), (m) => ({ type: "pack", kind: m[1]! })],
 ];
 
@@ -79,6 +83,8 @@ export function buildResourceUri(r: ResourceRef): string {
       return `${RESOURCE_SCHEME}product/catalog`;
     case "product":
       return `${RESOURCE_SCHEME}product/${r.productId}`;
+    case "product_group":
+      return `${RESOURCE_SCHEME}product/group/${r.groupId}`;
     case "pack":
       return `${RESOURCE_SCHEME}pack/${r.kind}`;
   }

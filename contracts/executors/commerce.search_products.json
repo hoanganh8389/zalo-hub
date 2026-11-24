@@ -1,0 +1,44 @@
+{
+  "contract": "executor-registry@1",
+  "id": "commerce.search_products",
+  "connector": "site",
+  "label": "Tìm sản phẩm của website",
+  "group": "commerce",
+  "domain": "commerce",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "commerce.search_products"
+  },
+  "status": "verified",
+  "evidence": "PHASE-0.115: Messenger hỏi 'có sản phẩm gì' ra danh sách thật từ site (BizCoach, sau khi web-home đăng ký ở Hub)",
+  "note": "Cell: tool product_lookup / consult-result@1; khách dùng được vì chỉ đọc",
+  "cell_tools": [
+    "product_lookup"
+  ],
+  "scope": "site",
+  "intents": {
+    "examples": [
+      "shop có bán gói dinh dưỡng cho bé không",
+      "giá khoá học coach AI bao nhiêu",
+      "còn hàng size M không shop",
+      "tìm giúp em sản phẩm giảm cân"
+    ],
+    "keywords": [
+      "giá bao nhiêu",
+      "còn hàng",
+      "có bán",
+      "sản phẩm",
+      "bảng giá",
+      "giá sản phẩm"
+    ]
+  }
+}

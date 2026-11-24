@@ -98,7 +98,7 @@ export function TenantDefaultPersonaSection() {
           type="button"
           disabled={dangGui}
           onClick={() => void luu()}
-          className="inline-flex items-center gap-2 rounded-xl bg-zalo-500 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-zalo-600 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
         >
           {dangGui ? "Đang lưu…" : "Lưu persona mặc định"}
         </button>

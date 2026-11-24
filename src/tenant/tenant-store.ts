@@ -1,3 +1,4 @@
+import { env } from "../config/env.js";
 import { getDb, nowIso } from "../db/index.js";
 import { upsertSql } from "../db/sql.js";
 
@@ -58,28 +59,66 @@ export async function listTenants(): Promise<TenantRow[]> {
  * bị `deleted` thì KHÔNG hồi sinh (trả null để middleware trả 404) - xoá tenant
  * là quyết định có audit (1c-5), một request lạc không được làm sống lại.
  */
-export async function touchTenant(keyId: number, clientInstanceId: string): Promise<TenantRow | null> {
+// [2026-10-07 01:38 PM Johnny Chu - Chu Hoàng Anh] CELL-CLIENT-DOMAIN — Hub header X-BizCity-Client-Site ⇒ site host, or '' when not a plain hostname
+export function bizcitySiteHostOf(raw: string | null | undefined): string {
+  const h = (raw ?? "").trim().toLowerCase().replace(/^www\./, "");
+  return /^[a-z0-9.-]{1,253}$/.test(h) && h.includes(".") && !h.startsWith(".") && !h.endsWith(".") && !h.includes("..") ? h : "";
+}
+
+/**
+ * [2026-10-16 01:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-I2 — MỘT KHOÁ MỘT DOMAIN (chủ chốt 2026-10-16, Q116-24): domain đầu tiên Hub báo cho khoá được GHIM (`tenants.callback_url`);
+ * domain khác đến sau KHÔNG ghi đè (trước đây domain mới nhất thắng nên sổ có thể lẫn site). Chế độ `TENANT_DOMAIN_PIN`:
+ *   off      ⇒ như cũ: domain mới nhất thắng
+ *   warn     ⇒ giữ domain đã ghim, ghi log, KHÔNG từ chối (mặc định: chủ xem log rồi mới bật enforce)
+ *   enforce  ⇒ giữ domain đã ghim và middleware trả 409 `domain_mismatch`
+ * Site đổi domain thật ⇒ `clearTenantPin(keyId)` rồi lượt kế tiếp ghim domain mới. `www.` bị bỏ khi so (bizcitySiteHostOf).
+ */
+export type DomainPinMode = "off" | "warn" | "enforce";
+export type TenantPin = "none" | "pinned" | "ok" | "mismatch";
+export type TenantTouch = { tenant: TenantRow | null; pin: TenantPin; pinnedHost: string; seenHost: string };
+
+const hostOfUrl = (u: string): string => bizcitySiteHostOf((u ?? "").replace(/^https?:\/\//i, "").split("/")[0] ?? "");
+
+export async function touchTenant(keyId: number, clientInstanceId: string, siteHost = "", mode?: DomainPinMode): Promise<TenantRow | null> {
+  return (await touchTenantPinned(keyId, clientInstanceId, siteHost, mode)).tenant;
+}
+
+export async function touchTenantPinned(keyId: number, clientInstanceId: string, siteHost = "", mode: DomainPinMode = env.TENANT_DOMAIN_PIN): Promise<TenantTouch> {
   const db = getDb();
   const now = nowIso();
+  // [2026-10-07 01:38 PM Johnny Chu - Chu Hoàng Anh] CELL-CLIENT-DOMAIN — the site host rides the same upsert as `https://<host>` (client-ref reads its host); '' keeps the stored value
+  const seenHost = bizcitySiteHostOf(siteHost);
+  const stored = await db.get<{ callback_url: string; status: string }>("SELECT callback_url, status FROM tenants WHERE key_id = ?", [keyId]);
+  const pinnedHost = stored && stored.status !== "deleted" ? hostOfUrl(stored.callback_url) : "";
+  const mismatch = mode !== "off" && seenHost !== "" && pinnedHost !== "" && seenHost !== pinnedHost;
+  const host = mismatch ? "" : seenHost; // domain lạ không bao giờ ghi đè domain đã ghim
   await db.run(
     upsertSql(
       {
         table: "tenants",
-        insert: ["key_id", "client_instance_id", "status", "created_at", "updated_at"],
+        insert: ["key_id", "client_instance_id", "callback_url", "status", "created_at", "updated_at"],
         conflict: ["key_id"],
         update: {
           client_instance_id:
             "CASE WHEN EXCLUDED.client_instance_id != '' THEN EXCLUDED.client_instance_id ELSE client_instance_id END",
+          callback_url: "CASE WHEN EXCLUDED.callback_url != '' THEN EXCLUDED.callback_url ELSE callback_url END",
           updated_at: "EXCLUDED.updated_at",
         },
         updateWhere: "status != 'deleted'",
       },
       db.dialect,
     ),
-    [keyId, clientInstanceId, "active", now, now],
+    [keyId, clientInstanceId, host ? `https://${host}` : "", "active", now, now],
   );
   const t = await getTenant(keyId);
-  return t && t.status !== "deleted" ? t : null;
+  const tenant = t && t.status !== "deleted" ? t : null;
+  const pin: TenantPin = mismatch ? "mismatch" : seenHost === "" ? "none" : pinnedHost === "" ? "pinned" : "ok";
+  return { tenant, pin, pinnedHost, seenHost };
+}
+
+/** [2026-10-16 01:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-I2 — site đổi domain thật: xoá ghim, lượt kế tiếp ghim domain mới (việc của người vận hành, không có đường từ client) */
+export async function clearTenantPin(keyId: number): Promise<void> {
+  await getDb().run("UPDATE tenants SET callback_url = '', updated_at = ? WHERE key_id = ?", [nowIso(), keyId]);
 }
 
 export async function setTenantCallbackUrl(keyId: number, callbackUrl: string): Promise<void> {

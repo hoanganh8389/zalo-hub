@@ -1,0 +1,66 @@
+{
+  "contract": "bridge-log@1.0.0",
+  "notes": "PHASE-0.128 W2 S128-B11 — the Bridge is code in the runner: one record per ACCEPTED step (checksums, dependents now ready, output → input mapping, context added by permission, queue, checkpoint key). Compact copy in link-trace.bridge. Example: S3 is ready only after S1 AND S2.",
+  "valid": [
+    {
+      "contract": "bridge-log@1.0.0",
+      "step_id": "doc_thu",
+      "at": "2026-10-22T06:48:00.000Z",
+      "artifact": null,
+      "data_checksum": "sha256:b56f580a139adbd81e142ebb3935bac1b570dfa9bb2fdf0882089acd5c811197",
+      "accepted": true,
+      "dependents_ready": [],
+      "mapped": [
+        {
+          "from": "doc_thu.data",
+          "to": "ghi_so.<ket_qua_buoc id=doc_thu>",
+          "schema_id": "research.sources.v1"
+        }
+      ],
+      "context_added": [],
+      "enqueued": [],
+      "checkpoint": "job:doc_thu:1"
+    },
+    {
+      "contract": "bridge-log@1.0.0",
+      "step_id": "tra_khach",
+      "at": "2026-10-22T06:49:00.000Z",
+      "artifact": null,
+      "data_checksum": "sha256:0cd663577dd43bb8cd79ca1a6e57f7f9578b72db8ad7cf947481c68bd1501086",
+      "accepted": true,
+      "dependents_ready": [
+        "ghi_so"
+      ],
+      "mapped": [
+        {
+          "from": "tra_khach.data",
+          "to": "ghi_so.<ket_qua_buoc id=tra_khach>",
+          "schema_id": "research.sources.v1"
+        }
+      ],
+      "context_added": [],
+      "enqueued": [
+        "ghi_so"
+      ],
+      "checkpoint": "job:tra_khach:2"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "the Bridge only runs for an accepted step",
+      "base": 0,
+      "patch": {
+        "accepted": false
+      },
+      "code": "invalid_literal"
+    },
+    {
+      "why": "a checksum is sha256:<64 hex>",
+      "base": 1,
+      "patch": {
+        "data_checksum": "md5:abc"
+      },
+      "code": "invalid_string"
+    }
+  ]
+}

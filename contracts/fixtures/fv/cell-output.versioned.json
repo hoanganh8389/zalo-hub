@@ -1,0 +1,31 @@
+{
+  "contract": "cell-output@1.1.0",
+  "name": "cell-output.versioned",
+  "notes": "1.1.0 = 1.0.0 + trường tuỳ chọn `version` (chỉ thêm). Cell → site trong `files[]` của twin-agent-turn-complete. Site: dòng sổ media.document.output có summary = note, card.version_family / version / version_parent / version_at, tags [fv:<họ>, v<n>]; tài liệu CÓ version được kéo vào kho riêng tư (mã TL-…), không bao giờ bị hạn mức xoá. Site cũ bỏ qua `version`.",
+  "output": {
+    "contract": "cell-output@1.1.0",
+    "output_id": "co_aaaaaaaaaaaaaaaaaaaaaaaa",
+    "kind": "document",
+    "name": "hop-dong-thanh-toan-tour-phuong-nam - v2 sửa 20261018-1624.docx",
+    "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "bytes": 11090,
+    "media_id": "cm_aaaaaaaaaaaaaaaaaaaaaaaa",
+    "expires_at": "2026-10-25T09:24:00.000Z",
+    "trace_id": "t-fv-1",
+    "session_id": "zalo1_1711111111111",
+    "via": "zalo",
+    "version": {
+      "family": "fv_0123456789ab",
+      "v": 2,
+      "parent_v": 1,
+      "at": "2026-10-18T09:24:00.000Z",
+      "note": "v2 (18/10 16:24): yêu cầu: «soạn lại hợp đồng thanh toán tour Phương Nam sang đặt cọc trước 30%» · đã đổi: Điều khoản «Bên B đã đặt cọc 50.000.000đ» → «Bên B đặt cọc trước 30% tổng giá trị hợp đồng: 45.600.936đ» · ghi chú: Số «45.600.936» trong câu sửa do trợ lý tính - anh/chị kiểm lại giúp em."
+    }
+  },
+  "journal_row": {
+    "kind": "media.document.output",
+    "summary": "v2 (18/10 16:24): yêu cầu: «soạn lại …» · đã đổi: Điều khoản «…» → «…»",
+    "card": { "version_family": "fv_0123456789ab", "version": 2, "version_parent": 1, "version_at": "2026-10-18T09:24:00.000Z" },
+    "tags": ["fv:fv_0123456789ab", "v2"]
+  }
+}

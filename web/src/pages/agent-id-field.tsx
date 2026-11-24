@@ -59,7 +59,7 @@ export function AgentIdField({
           <span className="font-mono">
             {idTrong ? <span className="italic">chưa tạo được từ tên</span> : id}
           </span>{" "}
-          <button type="button" onClick={onGoTay} className="text-zalo-600 hover:underline">
+          <button type="button" onClick={onGoTay} className="text-brand-600 hover:underline">
             sửa
           </button>
         </p>
@@ -78,15 +78,15 @@ export function AgentIdField({
             placeholder="cham-soc-khach-hang"
             autoFocus
           />
-          {loiDinhDang && <p className="mt-1.5 text-[12px] text-red-600 dark:text-red-400">{loiDinhDang}</p>}
+          {loiDinhDang && <p className="mt-1.5 text-[12px] text-red-600">{loiDinhDang}</p>}
         </>
       )}
 
-      {loi && <p className="mt-1.5 text-[12px] text-red-600 dark:text-red-400">{loi}</p>}
+      {loi && <p className="mt-1.5 text-[12px] text-red-600">{loi}</p>}
 
       {/* Tên toàn ký tự lạ (vd "日本語") cho ra slug rỗng - phải nói rõ cách thoát */}
       {idTrong && idTuGo === null && !tenTrong && (
-        <p className="mt-1.5 text-[12px] text-amber-600 dark:text-amber-400">
+        <p className="mt-1.5 text-[12px] text-amber-600">
           Tên không tạo được ID chữ thường - bấm "sửa" để tự đặt.
         </p>
       )}

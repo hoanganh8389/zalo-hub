@@ -1,0 +1,45 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.poll.create",
+  "connector": "zalo_personal",
+  "label": "Tạo bình chọn",
+  "group": "zalo_chat",
+  "domain": "zalo",
+  "risk": "R2",
+  "scope": "thread",
+  "confirm": "never",
+  "standing": "in_thread_reply",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": true,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_poll"
+  ],
+  "meter": {
+    "label": "bình chọn"
+  },
+  "status": "coded",
+  "note": "Hôm nay chạy được trong lượt lịch (runsInScheduledTurn) nên khai schedulable. Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tạo bình chọn chọn ngày đi chơi",
+      "làm khảo sát nhóm về giờ họp"
+    ],
+    "keywords": [
+      "tạo bình chọn",
+      "bình chọn",
+      "khảo sát nhóm"
+    ]
+  }
+}

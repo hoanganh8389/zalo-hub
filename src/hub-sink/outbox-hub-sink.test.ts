@@ -361,4 +361,52 @@ describe("tenant đã xoá (1c-5)", () => {
     assert.match(r.last_error ?? "", /đã xoá/);
     assert.equal(hub.events().length, 1, "bot_reply của tenant đã xoá không tới Hub");
   });
+
+  // [2026-10-13 11:59 PM Johnny Chu - Chu Hoàng Anh] gửi song song có giới hạn
+  it("chayDongThoi: không vượt giới hạn song song, đếm đúng số true, một việc ném lỗi không dừng các việc khác", async () => {
+    let live = 0;
+    let peak = 0;
+    const items = Array.from({ length: 20 }, (_, i) => i);
+    const n = await sink.chayDongThoi(items, 4, async (i) => {
+      live++;
+      peak = Math.max(peak, live);
+      await sleep(2);
+      live--;
+      if (i === 7) throw new Error("boom");
+      return i % 2 === 0;
+    });
+    assert.equal(peak, 4, "đúng 4 việc cùng lúc");
+    assert.equal(n, 10, "0,2,…,18 trả true");
+    assert.equal(await sink.chayDongThoi([], 4, async () => true), 0);
+    assert.equal(await sink.chayDongThoi([1, 2, 3], 1, async () => true), 3, "limit 1 = tuần tự");
+  });
+
+  // [2026-10-13 11:25 PM Johnny Chu - Chu Hoàng Anh] owner_capture đi trước khi hàng đợi dài hơn một lượt quét (50 dòng)
+  it("hàng đợi dài (60 inbound_forward cũ hơn) ⇒ owner_capture mới vẫn được gửi TRONG lượt đầu, và đứng trước", async () => {
+    hub.reset();
+    for (let n = 0; n < 60; n++) await outbox.enqueueOutbox(KEY_ID, ACC_A, inbound(ACC_A, 9000 + n));
+    const idOwner = await outbox.enqueueOutbox(KEY_ID, ACC_A, {
+      event: "owner_capture",
+      contract: "owner-capture@1.0.0",
+      idempotency_key: `oc:${KEY_ID}:${ACC_A}:urgent:0`,
+      account_id: ACC_A,
+      user_hash: "h",
+      trace_id: "t-urgent",
+      sent_at: iso(),
+      kind: "remember",
+      items: [{ kind: "text", title_hint: "", text: "ghi nhớ khẩn" }],
+    } as HubEvent);
+    const order: string[] = [];
+    sink.configureHubSink({ post: async (p) => { order.push(p.event); return { status: 200, body: null }; } });
+    try {
+      fakeNow += 1000;
+      const sent = await sink.drainOutbox(iso());
+      assert.equal(sent, 50, "vẫn tối đa 50 dòng mỗi lượt");
+      assert.equal(order[0], "owner_capture", "owner_capture đứng đầu lượt");
+      assert.equal((await rowOf(idOwner)).status, "sent");
+    } finally {
+      sink.configureHubSink({ post: undefined });
+      await db.getDb().run("DELETE FROM outbox WHERE tenant_id = ? AND status = 'pending'", [KEY_ID]);
+    }
+  });
 });

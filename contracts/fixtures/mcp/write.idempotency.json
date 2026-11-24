@@ -1,0 +1,39 @@
+{
+  "contract": "bizcity-mcp-tool@1.0.0",
+  "name": "write.idempotency",
+  "notes": "D-MCP-2 second half ('ghi quá trần ⇒ giao kết quả sau'), small win with no table. Every tools/call from the cell carries params._meta.idempotency_key = '<turn_id>:<tool>:<n>'. For tools with read_only=false the site keeps the final envelope in a transient keyed by sha256(blog_id|user_id|tool|idempotency_key) for 900 s and marks the key 'running' while the handler runs. A repeat call with the same key returns the stored envelope (structuredContent.meta.replayed = true) WITHOUT running the handler again and BEFORE the confirm wrapper (so a consumed confirm_token is never re-checked); while still running it answers isError MCP_WRITE_IN_PROGRESS (retryable). Read-only tools ignore the key. When the cell's write call exceeds 8 s it tells the user the result is pending, then retries the SAME call (same args incl. confirm_token, same key) in the background after 20 s and 60 s; the first non-in-progress answer is delivered proactively into the same 1-1 Zalo thread (deliverProactively, owner/staff only). Web turns (TwinChat, /gpt/) get no late message in 0.88: the result stays visible through the replay if the user asks again.",
+  "first_call": {
+    "params": { "name": "order.create", "arguments": { "contact_ref": "crm:731", "items": [ { "product_id": 42, "qty": 2 } ], "hold_minutes": 30, "confirm_token": "mcp_confirm_EXAMPLE" }, "_meta": { "idempotency_key": "zh-7-100001-t9f3a2:order.create:1" } },
+    "cell_outcome": "timeout after 8000 ms",
+    "cell_tool_text_contains": ["đang xử lý", "sẽ báo lại"]
+  },
+  "retry_in_progress": {
+    "after_ms": 20000,
+    "result": { "isError": true, "structuredContent": { "success": false, "code": "MCP_WRITE_IN_PROGRESS", "error": { "retryable": true } } }
+  },
+  "retry_done": {
+    "after_ms": 60000,
+    "result": {
+      "isError": false,
+      "structuredContent": {
+        "success": true,
+        "data": { "as_of": "2026-10-01T10:21:10Z", "status": "done", "order_id": 5123, "reserved": [ { "product_id": 42, "qty": 2 } ], "hold_expires_at": "2026-10-01T10:51:10Z" },
+        "meta": { "tool": "order.create", "replayed": true }
+      }
+    },
+    "proactive_message_contains": ["order.create", "5123"]
+  },
+  "site_rules": {
+    "transient_ttl_s": 900,
+    "key": "sha256(blog_id|user_id|tool|idempotency_key)",
+    "applies_to": "read_only = false",
+    "running_marker_ttl_s": 120,
+    "failed_envelope_cached": true,
+    "max_key_length": 200
+  },
+  "cell_rules": {
+    "retry_after_ms": [20000, 60000],
+    "deliver": "deliverProactively to the same 1-1 thread, owner/staff turns on Zalo only",
+    "give_up_text_contains": ["chưa xác nhận được", "kiểm tra lại"]
+  }
+}

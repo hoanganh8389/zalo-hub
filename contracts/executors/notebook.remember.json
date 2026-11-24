@@ -1,0 +1,62 @@
+{
+  "contract": "executor-registry@1",
+  "id": "notebook.remember",
+  "connector": "zalo_personal",
+  "label": "Ghi vào sổ tay",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "common.note",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "notebook_remember"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "nhớ giúp anh thông tin này vào bộ não",
+      "lưu vào second brain đoạn này",
+      "cho vào sổ tài liệu nội dung sau",
+      "lưu nội dung này vào bộ não thứ hai",
+      "lưu vào ghi chú cho anh nhé",
+      "lưu lại ý này trong cuộc họp: chốt giá gói coach 2 triệu",
+      "lưu ghi chú buổi họp: phải cho khách thấy cái đẹp nhất trước",
+      "ghi chú lại giúp em ý tưởng này",
+      "note lại: mai gửi báo giá cho anh Nam",
+      "ghi lại việc cần làm ngày mai"
+    ],
+    "keywords": [
+      "lưu ghi chú",
+      "vào ghi chú",
+      "lưu lại ý",
+      "lưu lại",
+      "ghi chú",
+      "note lại",
+      "ghi lại",
+      "ghi nhanh",
+      "lưu ý này",
+      "ý tưởng này",
+      "second brain",
+      "bộ não thứ hai",
+      "lưu vào bộ não",
+      "nhớ giúp",
+      "lưu vào sổ",
+      "bộ não"
+    ]
+  }
+}

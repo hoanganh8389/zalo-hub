@@ -73,3 +73,25 @@ describe("buildSystemPrompt theo vai (BC-6)", () => {
     }
   });
 });
+
+// [2026-10-23 11:11 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 — owner 23:06 group case: the owner is "customer" in a group; with the group secretary in the schema the group rule replaces
+// "only the owner, privately, may ask to save" (the sentence the group got back), and the group_save rule is in the prompt.
+describe("nhóm: chủ / người được giao có thư ký nhóm ⇒ luật nhóm thay luật base", () => {
+  const grp = (senderId: string) => ({ threadId: "g1", senderName: "Chu", senderId, isGroup: true, text: "lưu nehs", images: [] }) as never;
+  const accOwner = { disabledTools: [], ownerUserId: "u1", id: "acc1" };
+  it("chủ nhắc trong nhóm: có luật nhóm + luật group_save, KHÔNG có câu 'chỉ chủ … nhắn riêng … mới yêu cầu lưu'", () => {
+    const p = persona.buildSystemPrompt(agent, grp("u1"), undefined, accOwner, false, undefined, CUSTOMER);
+    assert.ok(p.includes(blocks.GROUP_SECRETARY_NOTEBOOK_RULE));
+    assert.ok(!p.includes(blocks.BASE_NOTEBOOK_RULE));
+    assert.match(p, /gọi group_save NGAY/);
+  });
+  it("người lạ trong nhóm: giữ luật base, không luật nhóm", () => {
+    const p = persona.buildSystemPrompt(agent, grp("x9"), undefined, accOwner, false, undefined, CUSTOMER);
+    assert.ok(p.includes(blocks.BASE_NOTEBOOK_RULE));
+    assert.ok(!p.includes(blocks.GROUP_SECRETARY_NOTEBOOK_RULE));
+  });
+  it("axisPersonaSections: cờ groupSecretary chỉ đổi luật của vai khách, chủ 1-1 không đổi", () => {
+    assert.deepEqual(blocks.axisPersonaSections(CUSTOMER, { groupSecretary: true }), [blocks.GROUP_SECRETARY_NOTEBOOK_RULE]);
+    assert.deepEqual(blocks.axisPersonaSections(OWNER, { groupSecretary: true }), blocks.axisPersonaSections(OWNER));
+  });
+});

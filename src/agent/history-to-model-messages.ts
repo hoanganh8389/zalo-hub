@@ -88,6 +88,12 @@ export function senderTrustFrom(allowlist: { mode: "all" | "list"; userIds: stri
   return { isUnverified: (senderId?: string) => senderId !== undefined && !trong.has(senderId) };
 }
 
+/** A fixed correction written by a guard (unbacked-*-claim.ts), with or without a leading @mention. Pure. */
+export function isGuardNotice(content: unknown): boolean {
+  if (typeof content !== "string") return false;
+  return /^\s*(?:@[^\n]{1,60}?\s+)?Em xin đính chính:/u.test(content.normalize("NFC"));
+}
+
 /**
  * History -> ModelMessage, kèm lại tối đa `imageLimit` ảnh gần nhất để model
  * xem lại được ảnh cũ ("group trên ảnh tên gì?" sau khi gửi ảnh vài phút).
@@ -107,6 +113,9 @@ export async function historyToModelMessages(
   const out: ModelMessage[] = [];
   for (const [index, message] of history.entries()) {
     if (message.role !== "user") {
+      // [2026-11-17 11:20 AM Johnny Chu - Chu Hoàng Anh] ca nhóm ZEUS 17/11 11:13 — a guard's fixed correction ("Em xin đính chính: …") left in the history is
+      // copied by the model on the next turns (2 in a row ⇒ the 3rd answer was the same sentence, which no guard catches). It is not a real answer: never replay it.
+      if (isGuardNotice(message.content)) continue;
       out.push({ role: "assistant", content: message.content });
       continue;
     }

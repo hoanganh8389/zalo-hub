@@ -299,7 +299,10 @@ describe("runAgentTurn - chữa theo loại lỗi provider", () => {
     // Trần đủ RỘNG để lần đầu không bị cắt, nhưng NỬA trần thì bị - đó chính là
     // thứ nhánh context_overflow làm. Để trần mặc định 128k thì 12 tin này
     // (~13k token) lọt cả hai lần và test không đo được gì.
-    await tuning.setTuning("LLM_CONTEXT_WINDOW", 20_000);
+    // [2026-10-19 04:08 PM Johnny Chu - Chu Hoàng Anh] doc 122 W6: ngân sách nay TRỪ system prompt + bộ tool + chỗ trả lời (≤ 25% cửa sổ) ⇒ nới trần lên 26k và hạ chỗ trả lời, để lần đầu vẫn
+    // vừa (~13k token) còn NỬA trần thì bị cắt.
+    await tuning.setTuning("LLM_CONTEXT_WINDOW", 26_000);
+    await tuning.setTuning("LLM_MAX_OUTPUT_TOKENS", 1024);
     try {
       let lan = 0;
       const { ket, calls } = await chayLuot(
@@ -321,6 +324,7 @@ describe("runAgentTurn - chữa theo loại lỗi provider", () => {
       assert.equal(ket.text, "cắt bớt rồi trả lời được");
     } finally {
       await tuning.setTuning("LLM_CONTEXT_WINDOW", null);
+      await tuning.setTuning("LLM_MAX_OUTPUT_TOKENS", null);
     }
   });
 
@@ -676,6 +680,35 @@ describe("runAgentTurn - lượt ném lỗi", () => {
       /500 từ router/,
     );
     assert.equal(trace.length, 1, "step đã chạy phải còn lại để chẩn đoán, không rơi theo stack");
+  });
+
+  // [2026-10-13 06:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B30 (T107-52) — lượt chết giữa chừng: token các bước đã chạy vẫn nằm trong `stepSink` của caller
+  it("lượt chết giữa chừng ⇒ stepSink giữ bước đã xong, partialUsageOfSteps ra token đã đốt", async () => {
+    const { partialUsageOfSteps } = await import("../brain-core/usage/read-usage.js");
+    const stepSink: { providerMetadata?: unknown; usage?: unknown }[] = [];
+    let lan = 0;
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        lan++;
+        if (lan === 1) return thanhKetQuaStream(goiTool() as unknown as KetQuaGenerate);
+        throw new APICallError({ message: "500 từ router", url: "https://router/v1/chat", requestBodyValues: {}, statusCode: 500, isRetryable: false });
+      },
+    });
+    await assert.rejects(
+      loop.runAgentTurn({ port: { surface: "zalo_personal", zalo: {} as API }, account, batch: [tinNhan()], trace: [], resolveModel: () => model, stepSink }),
+      /500 từ router/,
+    );
+    assert.equal(stepSink.length, 1, "bước 1 đã tính tiền phải còn lại");
+    const u = partialUsageOfSteps(stepSink);
+    assert.equal(u?.prompt_tokens, 120);
+    assert.equal(u?.completion_tokens, 30);
+  });
+
+  it("lượt thành công: stepSink giữ đúng các bước (không nhân đôi)", async () => {
+    const stepSink: { providerMetadata?: unknown; usage?: unknown }[] = [];
+    const model = new MockLanguageModelV4({ doStream: async () => thanhKetQuaStream(traLoi("xong") as unknown as KetQuaGenerate) });
+    await loop.runAgentTurn({ port: { surface: "zalo_personal", zalo: {} as API }, account, batch: [tinNhan()], trace: [], resolveModel: () => model, stepSink });
+    assert.equal(stepSink.length, 1);
   });
 
   // Ba test dưới đây khóa lại phần dễ vỡ nhất của đường streaming. `streamText`

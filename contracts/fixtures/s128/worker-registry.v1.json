@@ -1,0 +1,238 @@
+{
+  "contract": "worker-registry@1.0.0",
+  "notes": "PHASE-0.128 W2 S128-B9 (AC-17) — ≤ 8 fixed roles in code (src/jobs/worker-registry.ts); a worker exists only with ≥ 1 real benefit; ONE tool registry (tools_from references a slice). Checked by workerRegistryProblems.",
+  "valid": [
+    {
+      "contract": "worker-registry@1.0.0",
+      "workers": [
+        {
+          "id": "executor",
+          "benefit": [],
+          "goal": "gọi đúng một tool (đường trực tiếp, không việc nền)",
+          "input_tags": [
+            "yeu_cau_chu"
+          ],
+          "output_schemas": [],
+          "tools_from": "executor",
+          "bounds": [
+            "một lời gọi tool"
+          ],
+          "gates": [
+            "G2",
+            "G5"
+          ],
+          "model_tier": "fast"
+        },
+        {
+          "id": "extractor",
+          "benefit": [
+            "verify",
+            "context"
+          ],
+          "goal": "chữ / thư / ảnh ⇒ bản ghi có cấu trúc",
+          "input_tags": [
+            "yeu_cau_chu",
+            "ket_qua_buoc",
+            "tai_lieu"
+          ],
+          "output_schemas": [
+            "order.extract.v1",
+            "cashbook.row.v1"
+          ],
+          "tools_from": "executor",
+          "bounds": [
+            "không ghi gì",
+            "không suy đoán giá trị thiếu ⇒ missing[]"
+          ],
+          "gates": [
+            "G1",
+            "G3"
+          ],
+          "model_tier": "fast"
+        },
+        {
+          "id": "ledger-writer",
+          "benefit": [
+            "verify"
+          ],
+          "goal": "ghi đúng một dòng sổ của tenant",
+          "input_tags": [
+            "yeu_cau_chu",
+            "ket_qua_buoc",
+            "gia_dinh"
+          ],
+          "output_schemas": [
+            "ledger.write.v1"
+          ],
+          "tools_from": "executor",
+          "bounds": [
+            "một dòng / khoá job:step",
+            "không sửa dòng cũ",
+            "không tạo tệp thay dòng sổ"
+          ],
+          "gates": [
+            "G2",
+            "G3",
+            "G4"
+          ],
+          "model_tier": "fast"
+        },
+        {
+          "id": "researcher",
+          "benefit": [
+            "expertise",
+            "parallel"
+          ],
+          "goal": "nguồn thật có DOI / URL",
+          "input_tags": [
+            "nhiem_vu",
+            "yeu_cau_chu",
+            "luat_skill"
+          ],
+          "output_schemas": [
+            "research.sources.v1"
+          ],
+          "tools_from": "executor",
+          "bounds": [
+            "chỉ nguồn tìm được bằng công cụ",
+            "đủ số nguồn theo skill"
+          ],
+          "gates": [
+            "G1",
+            "G3"
+          ],
+          "model_tier": "step"
+        },
+        {
+          "id": "writer",
+          "benefit": [
+            "expertise",
+            "verify"
+          ],
+          "goal": "tệp / văn bản có phiên bản viết từ dữ liệu trong thẻ",
+          "input_tags": [
+            "ket_qua_buoc",
+            "gia_dinh",
+            "ghi_chu_chu",
+            "tieu_chi_dat"
+          ],
+          "output_schemas": [
+            "document.file.v1",
+            "compose.text.v1"
+          ],
+          "tools_from": "executor",
+          "bounds": [
+            "chỉ dữ liệu trong thẻ",
+            "sửa thì giữ cùng họ tệp"
+          ],
+          "gates": [
+            "G1",
+            "G3"
+          ],
+          "model_tier": "step"
+        },
+        {
+          "id": "publisher",
+          "benefit": [
+            "verify"
+          ],
+          "goal": "bài đăng / ảnh — nháp chờ chủ duyệt",
+          "input_tags": [
+            "ket_qua_buoc",
+            "ghi_chu_chu"
+          ],
+          "output_schemas": [
+            "post.v1",
+            "media.file.v1"
+          ],
+          "tools_from": "executor",
+          "bounds": [
+            "chỉ tạo nháp",
+            "chủ duyệt mới đăng"
+          ],
+          "gates": [
+            "G2",
+            "G5"
+          ],
+          "model_tier": "step"
+        },
+        {
+          "id": "notifier",
+          "benefit": [
+            "verify"
+          ],
+          "goal": "gửi tin ra ngoài sau khi bước ghi đã đạt",
+          "input_tags": [
+            "ket_qua_buoc"
+          ],
+          "output_schemas": [
+            "delivery.receipt.v1"
+          ],
+          "tools_from": "executor",
+          "bounds": [
+            "người nhận do chủ chỉ định",
+            "chỉ sau bước ghi ACCEPTED"
+          ],
+          "gates": [
+            "G2",
+            "G5"
+          ],
+          "model_tier": "fast"
+        },
+        {
+          "id": "evaluator",
+          "benefit": [
+            "verify"
+          ],
+          "goal": "soát theo rubric cố định",
+          "input_tags": [
+            "tieu_chi_dat"
+          ],
+          "output_schemas": [],
+          "tools_from": [],
+          "bounds": [
+            "chỉ chấm id rubric",
+            "không hỏi điều thuộc G3 / G4"
+          ],
+          "gates": [],
+          "model_tier": "fast"
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "why": "a worker without a real benefit",
+      "base": 0,
+      "patch": {
+        "workers": [
+          {
+            "id": "extractor",
+            "benefit": [],
+            "goal": "chữ / thư / ảnh ⇒ bản ghi có cấu trúc",
+            "input_tags": [
+              "yeu_cau_chu",
+              "ket_qua_buoc",
+              "tai_lieu"
+            ],
+            "output_schemas": [
+              "order.extract.v1",
+              "cashbook.row.v1"
+            ],
+            "tools_from": "executor",
+            "bounds": [
+              "không ghi gì",
+              "không suy đoán giá trị thiếu ⇒ missing[]"
+            ],
+            "gates": [
+              "G1",
+              "G3"
+            ],
+            "model_tier": "fast"
+          }
+        ]
+      },
+      "code": "no_benefit"
+    }
+  ]
+}

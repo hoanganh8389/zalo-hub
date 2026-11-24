@@ -218,7 +218,7 @@ describe("vision-sidecar", () => {
       );
       assert.equal(answer, "3 con cá");
 
-      const events = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-777-0`);
+      const events = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-777-0-vision-1`);
       assert.equal(events.length, 1);
       assert.equal(events[0]!.model, "gemini-3.5-flash-lite");
       assert.equal(events[0]!.cost_usd, 0.0021);
@@ -240,7 +240,7 @@ describe("vision-sidecar", () => {
           ),
         /429 quota exceeded/,
       );
-      const events = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-778-0`);
+      const events = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-778-0-vision-1`);
       assert.equal(events.length, 1);
       assert.equal(events[0]!.is_error, true);
     });
@@ -253,7 +253,7 @@ describe("vision-sidecar", () => {
         { tenantId: TENANT, accountId: ACC, turnId: 779 },
       );
       assert.equal(first, "mô tả A");
-      const afterFirst = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-779-0`);
+      const afterFirst = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-779-0-vision-1`);
       assert.equal(afterFirst.length, 1);
 
       // Lần 2 trúng cache - KHÔNG gọi provider, KHÔNG ghi thêm usage nào
@@ -262,7 +262,7 @@ describe("vision-sidecar", () => {
         async () => ({ text: "KHÔNG ĐƯỢC gọi lại", truncated: false }),
         { tenantId: TENANT, accountId: ACC, turnId: 780 },
       );
-      const afterSecond = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-780-0`);
+      const afterSecond = (await visionEvents()).filter((p) => p.request_id === `zh-${TENANT}-${ACC}-780-0-vision-1`);
       assert.equal(afterSecond.length, 0, "cache hit không gọi provider nên không có usage để ghi");
     });
 

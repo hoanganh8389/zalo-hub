@@ -1,0 +1,25 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.page.history",
+  "connector": "self_wp",
+  "label": "Lịch sử thay đổi của một trang",
+  "group": "website",
+  "domain": "website",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.page.history"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L11: chỉ đọc; nhật ký site-change-log@1 của một trang (ai/khi nào/việc gì/duyệt thế nào/quay lại được không). Có mã + unit; chưa ca thật"
+}

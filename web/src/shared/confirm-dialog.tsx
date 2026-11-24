@@ -81,7 +81,7 @@ function ConfirmDialog({
       <div className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl">
         <div className="flex gap-3.5">
           {danger && (
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
               <IconWarning size={19} />
             </span>
           )}
@@ -104,7 +104,7 @@ function ConfirmDialog({
             type="button"
             onClick={() => onClose(true)}
             className={`rounded-lg px-4 py-2 text-[14px] font-medium text-white ${
-              danger ? "bg-red-600 hover:bg-red-700" : "bg-zalo-500 hover:bg-zalo-600"
+              danger ? "bg-red-600 hover:bg-red-700" : "bg-brand-500 hover:bg-brand-600"
             }`}
           >
             {options.confirmLabel ?? "Xóa"}

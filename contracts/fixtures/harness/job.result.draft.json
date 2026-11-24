@@ -1,0 +1,14 @@
+{
+  "contract": "harness-job@1.0.0",
+  "name": "job.result.draft",
+  "notes": "kind draft@1: nội dung dài, luôn needs_confirm.",
+  "response": {
+    "status": "done",
+    "kind": "draft@1",
+    "result": { "title": "Khuyến mãi cuối tuần — 3 mặt hàng tồn nhiều", "body_md": "# Cuối tuần giảm 10 %\n\n- Ống thép 16\n- Ống thép 20\n- Phụ kiện nối", "audience": "khách lẻ", "needs_confirm": true },
+    "evidence": [ { "uri": "bizcity://pack/stock", "quote": "OT-16 stock 320", "tool": "inventory.check", "at": "2026-10-11T09:10:00Z" } ],
+    "proposal": [ { "kind": "scenario", "ref": "fb_post", "args": { "text": "…" }, "why": "đăng fanpage sau khi chủ duyệt" } ],
+    "candidate_skill": null,
+    "usage": { "steps": 4, "tool_calls": 2, "web_fetch": 0 }
+  }
+}

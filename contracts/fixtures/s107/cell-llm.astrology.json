@@ -1,0 +1,150 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.astrology",
+  "notes": "PHASE-0.107 vòng 6 (74) W-R4a · S107-B60. OWNER DECISION 2026-10-13: astrology moves ENTIRELY to the cell (overrides R-PF-2 'the cell never calls an astrology API'; the read-only owner tool astro_self stays). The cell EXECUTES with ITS OWN FreeAstrology keys (platform_astro_faa2_api_key = FAA2 https://json.freeastrologyapi.com, platform_astro_faa_api_key = FAA https://api.freeastroapi.com, both header x-api-key); the Hub only RELAYS + ADAPTS; bizcoach-pro keeps calling /bizcity/v1/astrology/* on the Hub. Plan quotas (bcr_astro_quota_*) and the feature gate (required_feature_for) STAY ON THE HUB, in front of the relay. Routes (same auth / headers / error shape as cell-llm.chat.json: Bearer cell-secret + X-BizCity-Key-Id tenant check; X-BizCity-Client-Site / X-BizCity-Caller / X-BizCity-User-Id / Idempotency-Key; the optional X-BizCity-Astro-Provider header or body.provider = faa2_western|faa_western|auto picks the first provider to try): POST /wp/llm/v1/astrology/natal and /transit (the Hub's legacy router routes: chain faa2_western → faa_western, `fallback_chain` / `fallback_used` / schema_version '1.0' annotated like the Hub router), POST /western/natal and /western/transits (the routes bizcoach-pro really calls: faa2_western ONLY, no fallback, `fallback_chain:[faa2_western]`, natal keeps schema_version '2.0'), GET|POST /utilities/geo-search, /utilities/moon-phase, /utilities/moon-month (Hub: GET query; the cell also accepts POST JSON). Request bodies are the Hub's own: natal = ONE of three shapes - (A) router canonical {datetime_utc, lat, lon, tz?, house_system?} (UTC, converted to local time of tz), (B) bizcoach {year, month, day, hour, minute, lat, lng|lon, tz_str|tz, name?, city?, time_known?, house_system?, include_*?} (LOCAL time used verbatim, offset taken at the birth date so historical DST is right), (C) mu-plugin {date:'YYYY-MM-DD', time?:'HH:MM', timezone, latitude, longitude}; tz may be an IANA name, '+07:00' / 'UTC+5:30' or a float number of hours (unknown ⇒ UTC like the Hub). FAA2 needs LOCAL time + float offset (7.0, 5.5), NOT UTC; house_system goes ONLY in config{} and is normalised to FAA2's strict names (Placidus, Koch, Whole Signs, Equal Houses, Regiomontanus, Vehlow). transit = {transit_datetime_utc | transit_date (date or ISO; first 10 chars) | date[+time+timezone] (mu-plugin shape, converted to the UTC date) | nothing = today UTC, natal?: {…birth shape…} or the birth fields flat, current_city?, current_lat?, current_lng?, tz_str?, orb_settings?, interpretation?}; FAA2 takes a geocentric snapshot at 12:00 UTC of that date (birth data NOT needed; the Hub required it - the cell accepts without); the FAA fallback runs only when birth data is present. geo-search = {q|query|location, limit? 1..50 (10), country?}; moon-phase / moon-month = the Hub's query keys (whitelist: date, city, lat, lon|lng, tz_str, include_*, style_*; year, month 1..12; `tz` is NOT forwarded - use tz_str, exactly like the Hub). RESPONSE 200 = the Hub's success envelope UNCHANGED (see natal / transit / geo_search / moon_phase / moon_month below: success, provider, fallback_chain, fallback_used, latency_ms, schema_version, planets, houses, aspects, big3, input{datetime_utc,lat,lon,tz,house_system,tz_offset} …) PLUS `x_bizcity` (contract, request_id, ledger_seq, billed_usage ZERO tokens, served_model, lane 'cell', op, tool, units {unit:'call',units}, provider, provider_calls, cache_hit, fallback_chain? for natal/transit) - the Hub adapter drops x_bizcity and prices units × its own tool unit price (astro_geo may be priced 0); it must NOT deduct the wallet at the relay. FAIL-OPEN MAPPING (the Hub answers HTTP 200 {success:false,_degraded:true,code,message} on any provider failure because Cloudflare replaces origin 5xx with HTML; the CELL returns the REAL status with the cell error shape {error:{code,message,hint?,retry_after_s?}} and the Hub adapter maps it back): see `fail_open_mapping`. Order: validate 422 (no cost) → Idempotency-Key replay (RAM 15 min) → budget gate 402 (BEFORE any provider call) → readiness 503 astro_not_ready → per-tenant concurrency 429 cell_busy → provider call(s) → ONE `tool` ledger row → 200. ACCOUNTING: ONE ledger row per OP (not per HTTP call), tool_kind builtin, unit `call`, units = 1 per ANSWERED OPERATION (RULE CHANGED in W-R4b / S107-B61, owner round 6: a successful op = 1 unit regardless of how many provider HTTP calls it made - natal on FAA2 makes 3 calls (/western/planets + /western/houses + /western/aspects; houses / aspects failures are non-fatal) but is ONE billable chart; the call count stays in x_bizcity.provider_calls for information only), 0 units + one is_error row on total failure, cache hit = no row. Tool names: astro_chart (natal, western/natal), astro_transit (transit, western/transits), astro_geo (geo-search, moon-phase, moon-month - unit call, the Hub may price 0). A fallback that hit two providers bills only the provider that answered (the failed attempt costs nothing, retries inside FAA are not billed). All providers failed ⇒ NO billed units, ONE `is_error` row with units 0 (so a retry with the same Idempotency-Key still bills on success). A geo / moon CACHE HIT (cell RAM, bounded LRU 500 entries; geo 24 h, moon 10 min; NEVER chart results) = 0 units, NO ledger row, x_bizcity.ledger_seq null, cache_hit true. Idempotency replay returns the first answer, makes no provider call, writes no second row. Ledger identity: platform gateway, account web-<key_id>, actor_role system, surface gateway:<caller> (caller = X-BizCity-Caller or the op name). provider_cost_usd stays null (these providers report no USD; the cell never prices tools). Keys, request bodies and results are never logged and never returned. FAA retry policy (copied from the Hub): up to 4 attempts, retry on 429/502/503/504/408 and network errors, backoff 250 ms ×2 cap 5 s ±20% (Retry-After honoured, cap 5 s), circuit breaker 3× abuse_penalty_active ⇒ open 60 s; FAA2: ONE attempt, 8 s timeout (setting platform_astro_providers.timeout_ms).",
+  "natal": {
+    "request": {
+      "method": "POST",
+      "path": "/wp/llm/v1/astrology/natal",
+      "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123", "X-BizCity-Caller": "bizcoach_pro", "Idempotency-Key": "n-1" },
+      "body": { "datetime_utc": "2000-01-01T05:00:00Z", "lat": 21.03, "lon": 105.85, "tz": "Asia/Ho_Chi_Minh", "house_system": "placidus" }
+    },
+    "request_shape_b": { "year": 1990, "month": 5, "day": 17, "hour": 8, "minute": 30, "lat": 28.61, "lng": 77.2, "tz_str": "Asia/Kolkata", "name": "An", "house_system": "placidus", "time_known": true },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "provider": "faa2_western",
+        "system": "western",
+        "schema_version": "1.0",
+        "input": { "datetime_utc": "2000-01-01T05:00:00Z", "lat": 21.03, "lon": 105.85, "tz": "Asia/Ho_Chi_Minh", "house_system": "placidus", "tz_offset": 7 },
+        "planets": [
+          { "key": "sun", "name_en": "Sun", "name_vi": "Mặt Trời", "sign_key": "pisces", "sign_en": "Pisces", "sign_vi": "Song Ngư", "sign_number": 12, "sign_degree": 12.417, "absolute_degree": 342.417, "house": 0, "retrograde": false, "speed": null, "is_stationary": null, "degree_dms": "12° 25'", "fullDegree": 342.417, "source_provider": "faa2" }
+        ],
+        "houses": [{ "house": 1, "sign_key": "taurus", "sign_en": "Taurus", "sign_vi": "Kim Ngưu", "cusp_degree": 52.47, "norm_degree": 22.47 }],
+        "aspects": [{ "planet1": "Sun", "planet2": "Moon", "planet1_key": "sun", "planet2_key": "moon", "aspect": "Trine", "aspect_key": "trine", "aspect_vi": "Tam Hợp", "orb": 0.083, "is_major": true }],
+        "big3": { "sun": { "sign_key": "pisces", "sign_vi": "Song Ngư", "degree_dms": "12° 25'" }, "moon": null, "ascendant": null },
+        "raw_provider": "faa2_western",
+        "raw_endpoint": "western/planets|western/houses|western/aspects",
+        "fallback_chain": ["faa2_western"],
+        "fallback_used": false,
+        "latency_ms": 640,
+        "x_bizcity": {
+          "contract": "cell-llm@1",
+          "request_id": "zh-123-web-123-x-3f9a6c1d2b7e4a50-astro_chart",
+          "ledger_seq": 18601,
+          "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+          "served_model": "faa2_western",
+          "lane": "cell",
+          "op": "astrology.natal",
+          "tool": "astro_chart",
+          "units": { "unit": "call", "units": 1 },
+          "provider": "faa2_western",
+          "provider_calls": 3,
+          "cache_hit": false,
+          "fallback_chain": ["faa2_western"]
+        }
+      }
+    },
+    "response_fallback_to_faa": {
+      "note": "FAA2 failed, FAA answered: provider faa_western, system/schema like the Hub FAA normaliser (planets[].key|name_en|sign_*|absolute_degree|house|retrograde|speed, houses[], angles{asc,mc,ic,dc,vertex}, aspects[]{p1,p2,type_key,type_en,type_vi,angle,orb,is_major}, subject, stelliums, confidence, interpretation, raw_hash), fallback_chain [faa2_western, faa_western], fallback_used true, x_bizcity.units {unit:'call',units:1}, x_bizcity.provider faa_western"
+    },
+    "ledger_row": { "entry_kind": "tool", "tool": "astro_chart", "tool_kind": "builtin", "units": 1, "unit": "call", "platform": "gateway", "account_id": "web-123", "actor_role": "system", "surface": "gateway:bizcoach_pro", "provider_cost_usd": null }
+  },
+  "transit": {
+    "request": {
+      "method": "POST",
+      "path": "/wp/llm/v1/astrology/transit",
+      "body": { "natal": { "datetime_utc": "2000-01-01T05:00:00Z", "lat": 21.03, "lon": 105.85 }, "transit_datetime_utc": "2026-10-13T08:00:00Z" }
+    },
+    "request_western_transits": { "path": "/wp/llm/v1/astrology/western/transits", "body": { "natal": { "year": 1990, "month": 1, "day": 1 }, "transit_date": "2026-10-13T12:00", "tz_str": "Asia/Ho_Chi_Minh" }, "note": "faa2_western only; response kind transit_snapshot with fallback_chain [faa2_western] and NO schema_version override" },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "provider": "faa2_western",
+        "system": "western",
+        "kind": "transit_snapshot",
+        "transit_date": "2026-10-13",
+        "planets": [{ "key": "sun", "name_en": "Sun", "sign_key": "libra", "sign_en": "Libra", "sign_vi": "Thiên Bình", "sign_number": 7, "sign_degree": 20.1, "absolute_degree": 200.1, "house": 0, "retrograde": false, "speed": null, "is_stationary": null, "degree_dms": "20° 06'", "fullDegree": 200.1, "source_provider": "faa2" }],
+        "planets_raw": [{ "planet": { "en": "Sun" }, "fullDegree": 200.1, "normDegree": 20.1, "isRetro": "False", "zodiac_sign": { "number": 7, "name": { "en": "Libra" } } }],
+        "fallback_chain": ["faa2_western"],
+        "fallback_used": false,
+        "latency_ms": 310,
+        "schema_version": "1.0",
+        "x_bizcity": {
+          "contract": "cell-llm@1",
+          "request_id": "zh-123-web-123-x-7a1b2c3d4e5f6071-astro_transit",
+          "ledger_seq": 18602,
+          "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+          "served_model": "faa2_western",
+          "lane": "cell",
+          "op": "astrology.transit",
+          "tool": "astro_transit",
+          "units": { "unit": "call", "units": 1 },
+          "provider": "faa2_western",
+          "provider_calls": 1,
+          "cache_hit": false,
+          "fallback_chain": ["faa2_western"]
+        }
+      }
+    }
+  },
+  "geo_search": {
+    "request": { "method": "GET", "path": "/wp/llm/v1/astrology/utilities/geo-search?q=Ha%20Noi&limit=5&country=VN" },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "provider": "faa_utilities",
+        "system": "utilities",
+        "kind": "geo_search",
+        "query": "Ha Noi",
+        "results": [{ "name": "Hà Nội", "country": "Vietnam", "country_iso": "VN", "state": "", "district": "", "lat": 21.03, "lng": 105.85, "timezone": "Asia/Bangkok", "population": 8000000 }],
+        "raw_endpoint": "/api/v2/geo/search",
+        "cache_hit": false,
+        "latency_ms": 220,
+        "x_bizcity": { "contract": "cell-llm@1", "request_id": "zh-123-web-123-x-0a1b2c3d4e5f6071-astro_geo", "ledger_seq": 18603, "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 }, "served_model": "faa_utilities", "lane": "cell", "op": "astrology.utilities/geo-search", "tool": "astro_geo", "units": { "unit": "call", "units": 1 }, "provider": "faa_utilities", "provider_calls": 1, "cache_hit": false }
+      }
+    },
+    "response_cache_hit": { "note": "second identical query within 24 h: same body with cache_hit true, x_bizcity.units {unit:'call',units:0}, ledger_seq null, cache_hit true, NO ledger row, NO provider call" },
+    "response_faa2_variant": { "note": "only the FAA2 key stored: POST https://json.freeastrologyapi.com/geo-details {location: <ASCII-folded q>} (Hà Nội → Ha Noi); provider faa2_western, system utilities, kind geo_search, query (original), q_api (folded), results = FAA2's raw items {location_name, latitude, longitude, timezone, timezone_offset, complete_name, country, administrative_zone_1 …} sliced to limit, cache_hit" }
+  },
+  "moon_phase": {
+    "request": { "method": "GET", "path": "/wp/llm/v1/astrology/utilities/moon-phase?include_zodiac=true&tz_str=Asia%2FHo_Chi_Minh" },
+    "response": { "status": 200, "body": { "success": true, "provider": "faa_utilities", "system": "utilities", "kind": "moon_phase", "raw_endpoint": "/api/v1/moon/phase", "cache_hit": false, "raw": { "phase_name": "Waxing Gibbous", "illumination": 0.82 }, "latency_ms": 180, "x_bizcity": { "op": "astrology.utilities/moon-phase", "tool": "astro_geo", "units": { "unit": "call", "units": 1 }, "provider": "faa_utilities" } } },
+    "note": "FAA (api.freeastroapi.com) ONLY - no FAA key ⇒ 503 astro_not_ready even if the FAA2 key exists. Cached 10 min (cache_hit ⇒ 0 units, no row)."
+  },
+  "moon_month": {
+    "request": { "method": "GET", "path": "/wp/llm/v1/astrology/utilities/moon-month?year=2026&month=10&tz_str=Asia%2FHo_Chi_Minh" },
+    "response": { "status": 200, "body": { "success": true, "provider": "faa_utilities", "system": "utilities", "kind": "moon_month", "raw_endpoint": "/api/v1/moon/month", "cache_hit": false, "raw": { "days": [] }, "latency_ms": 190, "x_bizcity": { "op": "astrology.utilities/moon-month", "tool": "astro_geo", "units": { "unit": "call", "units": 1 }, "provider": "faa_utilities" } } }
+  },
+  "errors": {
+    "invalid_request": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Thiếu hoặc sai kiểu lat", "hint": "missing_lat" } }, "hints": ["missing_lat", "missing_lon", "lat_out_of_range", "lon_out_of_range", "missing_datetime", "invalid_datetime_utc", "invalid_date", "year_out_of_range", "invalid_birth_fields", "invalid_transit_date", "missing_q", "q_too_long", "month_out_of_range"] },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "tenant_not_on_cell": { "status": 403, "body": { "error": { "code": "tenant_not_on_cell", "message": "Khoá chưa được cấp quyền trên cell này" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "provider_busy": { "status": 429, "headers": { "Retry-After": "17" }, "body": { "error": { "code": "provider_busy", "message": "freeastrologyapi.com 429: ...", "retry_after_s": 17 } } },
+    "astro_not_ready": { "status": 503, "body": { "error": { "code": "astro_not_ready", "message": "Cell chưa có nhà cung cấp chiêm tinh sẵn sàng (thiếu khoá FreeAstrology hoặc đã tắt)", "hint": "platform_astro_faa2_api_key | platform_astro_faa_api_key" } } },
+    "provider_not_ready": { "status": 503, "body": { "error": { "code": "provider_not_ready", "message": "freeastrologyapi.com: khoá của cell bị nhà cung cấp từ chối", "hint": "Kiểm tra khoá FreeAstrology trong cấu hình cell" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "freeastroapi.com 500: upstream boom", "hint": "tried: faa2_western:provider_error, faa_western:provider_error" } } }
+  },
+  "fail_open_mapping": {
+    "note": "Hub adapter: on ANY non-200 from the cell answer HTTP 200 with the legacy fail-open body (Cloudflare replaces origin 5xx with HTML) {success:false, _degraded:true, code, message[, hint, fallback_chain]}; 4xx that the Hub itself produced (quota 429, tier 403, input 400) stay as they are.",
+    "map": {
+      "422 invalid_request": "Hub legacy 400 {success:false, code:'invalid_input', message, field? = hint} - NOT degraded (client error, Cloudflare passes 4xx)",
+      "402 budget_exhausted": "Hub wallet/budget error of its own shape (the Hub normally rejects before the relay; if the cell says 402 the Hub treats it as a degraded 200 {success:false,_degraded:true,code:'budget_exhausted'})",
+      "403 tenant_not_on_cell": "Hub re-pushes the tenant snapshot, then degraded 200 {success:false,_degraded:true,code:'gateway_degraded'}",
+      "429 cell_busy / 429 provider_busy": "degraded 200 {success:false,_degraded:true,code:'rate_limited', retry_after: retry_after_s}",
+      "503 astro_not_ready": "Hub falls back to ITS OWN astro path if it still has keys (auto mode), else degraded 200 {success:false,_degraded:true,code:'api_key_missing' (legacy utilities) | 'provider_not_ready' (natal/transit)}",
+      "503 provider_not_ready": "degraded 200 {success:false,_degraded:true,code:'provider_not_ready'}",
+      "502 provider_error": "degraded 200 {success:false,_degraded:true,code:'all_providers_failed' (chain routes) | 'api_error' (forced routes), message, fallback_chain parsed from hint 'tried: …'}"
+    },
+    "success_mapping": "200 body minus x_bizcity is byte-compatible with the Hub's own envelope (natal/transit: success, provider, fallback_chain, fallback_used, latency_ms, schema_version, …; utilities: success, provider, system, kind, results|raw, cache_hit, latency_ms; Hub adds nothing)."
+  },
+  "tools": {
+    "astro_chart": "natal, western/natal (R4b adds chart-svg, solar/lunar return, vedic/*, chinese/bazi) - unit call, units = 1 per ANSWERED op (S107-B61: FAA2 natal makes 3 provider calls but is ONE billable chart; provider_calls in x_bizcity is informational)",
+    "astro_transit": "transit, western/transits (R4b adds transits/timeline, transit-range, vedic/gochar) - unit call, 1 per answered op",
+    "astro_geo": "utilities/geo-search, moon-phase, moon-month - unit call, 1 per uncached provider call, 0 on a cache hit (no row); the Hub may price 0"
+  }
+}

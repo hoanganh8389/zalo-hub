@@ -1,0 +1,58 @@
+{
+  "_doc": "job-event@1.2.0 (PHASE-0.125 Q1.7, doc 30 §8) — additive on 1.1.0: kinds owner_asked / owner_answered + optional `gate`. An event without `gate` is byte-identical to 1.1.0. Site: core/twin-core/event-stream/class-twin-job-event-rest.php (normalize_gate) + core/kg-hub/includes/class-journal-job-link.php (waiting_on_patch). Shared by the PHP test (tests/unit/JobEventS117Test.php) and the cell tests.",
+  "owner_asked": {
+    "event": "job_event",
+    "contract": "job-event@1.2.0",
+    "idempotency_key": "job:7:job_abcdef1234567:6",
+    "trace_id": "job_abcdef1234567",
+    "account_id": "100001",
+    "role": "owner",
+    "owner_user_ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "job_id": "job_abcdef1234567",
+    "seq": 6,
+    "kind": "owner_asked",
+    "status": "waiting_approval",
+    "step_id": "tao_file_word",
+    "gate": {
+      "ask_id": "ask_tao_file_word_1",
+      "kind": "decide",
+      "step_id": "tao_file_word",
+      "question": "Bản v2 còn thiếu kết quả của 1 thử nghiệm (nguồn chỉ có tóm tắt). Anh chọn:",
+      "options": [
+        { "n": 1, "label": "Dùng bản v2, ghi rõ giới hạn" },
+        { "n": 2, "label": "Em tìm thêm nguồn (~2 phút)" },
+        { "n": 0, "label": "Huỷ việc" }
+      ],
+      "default": 1,
+      "asked_at": "2026-10-20T16:50:00Z",
+      "expires_at": "2026-10-20T17:20:00Z"
+    }
+  },
+  "owner_answered": {
+    "event": "job_event",
+    "contract": "job-event@1.2.0",
+    "idempotency_key": "job:7:job_abcdef1234567:7",
+    "trace_id": "job_abcdef1234567",
+    "account_id": "100001",
+    "role": "owner",
+    "owner_user_ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "job_id": "job_abcdef1234567",
+    "seq": 7,
+    "kind": "owner_answered",
+    "status": "running",
+    "gate": {
+      "ask_id": "ask_tao_file_word_1",
+      "answer": { "n": 2, "text": "thêm nguồn tiếng Việt" },
+      "by": "owner",
+      "at": "2026-10-20T16:52:00Z"
+    }
+  },
+  "decision_record": {
+    "_doc": "what the CELL writes after owner_answered (the site never derives it): journal.record entry",
+    "kind": "job.decision",
+    "idempotency_key": "job:job_abcdef1234567.ask_tao_file_word_1",
+    "title": "Chủ chọn: Em tìm thêm nguồn (~2 phút)",
+    "card": { "question": "Bản v2 còn thiếu kết quả của 1 thử nghiệm (nguồn chỉ có tóm tắt). Anh chọn:", "answer": "2 — thêm nguồn tiếng Việt", "by": "owner", "waiting_on": "ask_tao_file_word_1" },
+    "job": { "job_id": "job_abcdef1234567", "role": "input" }
+  }
+}

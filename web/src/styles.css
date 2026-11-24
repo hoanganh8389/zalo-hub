@@ -1,67 +1,53 @@
 @import "tailwindcss";
 
-/* Bật dark mode theo class `.dark` trên <html> thay vì chỉ nghe media query:
-   người dùng phải TỰ CHỌN được sáng/tối bất kể hệ điều hành đang đặt gì. */
+/*
+ * [2026-10-07 04:40 PM Johnny Chu - Chu Hoàng Anh] BIZCITY-BRAND-UI — giao diện CHỈ SÁNG, tông trắng + đen + đỏ của logo BizCity
+ * (chữ xám đen #2d2d2d, chữ "city" đỏ #d0021b). Không có chế độ tối: class `.dark` không bao giờ được gắn. Biến thể `dark:` vẫn
+ * khai báo trỏ vào `.dark` để một class `dark:` lỡ còn sót KHÔNG tự bật theo hệ điều hành (mặc định của Tailwind là media query).
+ */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens - trích từ GoClaw dashboard thật (card trắng border 0.67px
- * radius 12, nền off-white, không shadow) nhưng đổi hệ màu: neutral warm ->
- * cool, primary cam -> xanh Zalo #0068FF.
+ * Design tokens. Đổi màu ở ĐÂY, không rắc mã màu trong component:
+ *   brand-*  đỏ BizCity — nút chính, mục đang chọn, viền focus, link
+ *   ink      đen chữ chính · ink-soft xám chữ phụ
+ *   canvas   nền trang trắng ngà · surface trắng card · line viền · tile nền ô/hover
+ * Màu trạng thái (emerald = ổn, amber = cảnh báo, red = lỗi) giữ nghĩa riêng của nó.
  *
- * Font Plus Jakarta Sans: dáng tròn, hình học, chữ số cao đều - gọn và hiện
- * đại hơn Be Vietnam Pro dùng trước đây ở dashboard này. Có đủ dấu tiếng Việt
- * (Latin Extended) nên không phải lo chữ có dấu rơi về font hệ thống.
+ * Font Plus Jakarta Sans: có đủ dấu tiếng Việt (Latin Extended).
  */
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 
-  --color-zalo-50: #eaf2ff;
-  --color-zalo-100: #d6e6ff;
-  --color-zalo-200: #adcdff;
-  --color-zalo-500: #0068ff;
-  --color-zalo-600: #0054d6;
-  --color-zalo-700: #0043ab;
+  --color-brand-50: #fff1f2;
+  --color-brand-100: #ffe0e3;
+  --color-brand-200: #ffc2c8;
+  --color-brand-500: #d0021b;
+  --color-brand-600: #b00117;
+  --color-brand-700: #8e0113;
 
-  --color-canvas: #f6f8fb;      /* nền trang */
+  --color-canvas: #f7f7f7;      /* nền trang */
   --color-surface: #ffffff;     /* nền card/panel - KHÔNG dùng bg-white trực tiếp */
-  --color-ink: #1c2433;         /* chữ chính */
-  --color-ink-soft: #67748b;    /* chữ phụ */
-  --color-line: #e4e8ef;        /* border card */
-  --color-tile: #eef1f6;        /* nền tile/hover */
+  --color-ink: #1a1a1a;         /* chữ chính - đen */
+  --color-ink-soft: #5f5f5f;    /* chữ phụ - xám */
+  --color-line: #e6e6e6;        /* border card */
+  --color-tile: #f2f2f2;        /* nền tile/hover */
+
+  /* R-CLIENT-TREE: màu nhóm nền tảng - CHỈ cho chấm, thanh tỷ trọng, nhãn kênh. Cùng bộ đỏ/đen/xám, đủ khác nhau để phân biệt. */
+  --color-ch-zalo: #d0021b;
+  --color-ch-facebook: #1a1a1a;
+  --color-ch-web: #8a8a8a;
+  --color-ch-oa: #f2737f;
 }
 
-/*
- * Chế độ tối: ĐỊNH NGHĨA LẠI đúng bộ token ở trên, không đụng tới component.
- * Nhờ vậy `bg-surface`, `text-ink`, `border-line`... trong mọi file tự đổi
- * theo, không phải rắc `dark:` khắp nơi rồi sót chỗ này chỗ kia.
- *
- * Tông xanh đêm (không phải xám trung tính) để hợp ảnh nền dark và giữ đúng
- * chất Zalo. Nền card sáng hơn nền trang một bậc - đó là thứ tạo ra chiều sâu
- * khi không có bóng đổ.
- */
-.dark {
-  --color-zalo-50: #16233a;     /* nền nhạt cho mục đang chọn */
-  --color-zalo-100: #1e3357;
-  --color-zalo-200: #2a4573;
-  --color-zalo-500: #3b82f6;    /* sáng hơn bản light để nổi trên nền tối */
-  --color-zalo-600: #60a5fa;
-  --color-zalo-700: #93c5fd;    /* chữ trên nền zalo-50 tối */
-
-  --color-canvas: #0a1020;
-  --color-surface: #111a2e;
-  --color-ink: #e8edf5;
-  --color-ink-soft: #94a3b8;
-  --color-line: #1f2c47;
-  --color-tile: #18243c;
+:root {
+  color-scheme: light;
 }
 
 body {
   @apply bg-canvas font-sans text-ink antialiased;
   font-size: 15px;
-  /* Plus Jakarta Sans ở weight 400 mảnh hơn Be Vietnam Pro dùng trước đây -
-     nâng nền lên 500 để chữ thường không bị mỏng, các chỗ đặt font-medium/
-     semibold tường minh vẫn đè lên được */
+  /* Plus Jakarta Sans ở weight 400 mảnh - nâng nền lên 500, các chỗ đặt font-medium/semibold tường minh vẫn đè lên được */
   font-weight: 500;
 }
 
@@ -78,19 +64,17 @@ summary,
 
 /* Trong @layer components để utility (pl-9...) vẫn override được khi cần */
 @layer components {
-  /* Card chuẩn mẫu: border mảnh, radius 12, KHÔNG shadow.
-     Hơi trong + blur nhẹ để ảnh nền của trang lộ ra sau card thay vì bị che
-     kín - đục hoàn toàn thì nền chỉ còn thấy ở mép, phí công đặt nền. */
+  /* Card chuẩn: nền trắng đặc, border mảnh, radius 12, KHÔNG shadow */
   .gc-card {
-    @apply rounded-xl border border-line bg-surface/95 backdrop-blur-sm;
+    @apply rounded-xl border border-line bg-surface;
   }
 
-  /* Tile nhỏ trong panel (System Health): nền muted mờ */
+  /* Tile nhỏ trong panel (System Health): nền xám rất nhạt */
   .gc-tile {
-    @apply rounded-xl border border-line bg-tile/40 p-3;
+    @apply rounded-xl border border-line bg-tile/50 p-3;
   }
 
   .gc-input {
-    @apply rounded-lg border border-line bg-surface px-3 py-2 text-[15px] text-ink outline-none placeholder:text-ink-soft/60 focus:border-zalo-500 focus:ring-2 focus:ring-zalo-100;
+    @apply rounded-lg border border-line bg-surface px-3 py-2 text-[15px] text-ink outline-none placeholder:text-ink-soft/60 focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
   }
 }

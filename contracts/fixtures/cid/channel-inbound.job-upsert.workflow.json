@@ -1,0 +1,101 @@
+{
+  "contract": "channel-inbound@1.3.0",
+  "name": "channel-inbound.job-upsert.workflow",
+  "notes": [
+    "PHASE-0.95 S95-W1 (2026-10-09, doc core/channel-gateway/docs/PHASE-0.95-AUTOMATION-FRAMEWORK-WOO/80-WORKFLOW-SCHEDULE-ON-CELL.md §4, D95-21). Minor bump of `job_upsert`: two optional job keys. Everything in channel-inbound.job-upsert.json still holds.",
+    "A scheduled Automation workflow whose graph answers through the cell (`action.ask_cell` / `action.return_to_cell`) no longer creates 30 site calendar rows fired by the PHP cron. The site keeps ONE anchor row (`event_type` automation_workflow, `metadata.clock = cell`) and sends it here; the cell is the only clock and the source of truth (next run, last run, status), mirrored back with `booking.sync_job` (`site_event_id` = the anchor row).",
+    "`job.workflow_id` (int >= 1): this row is a workflow anchor. `job.kind` must be `agent`; `job.text` is the instruction of the `ask_cell` step. When the job fires the cell runs the SAME owner turn as a `job_due` letter (read tools allowed, no new schedules), not an isolated turn.",
+    "`job.publish_scenario` (slug, only with `workflow_id`): the one publish-only scenario the turn may run, exactly once, without asking again (the owner authorised it by enabling the workflow). Example: a daily 08:00 web post = instruction to write the article + `publish_scenario: web_post`. Absent = the turn only composes and reports (the two morning reports).",
+    "Misfire: the cell's own grace (half the cron period, clamped 2 min..2 h) - a daily workflow runs once late within 2 h, after that the run is skipped and the mirror shows the missed slot. No extra field.",
+    "Cancel (workflow disabled, deleted, or switched back to the site clock with filter `bizcity_automation_workflow_clock`) is the ordinary `op: cancel` of the anchor row."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.3.0",
+    "kind": "job_upsert",
+    "trace_id": "schj.1.5120.1",
+    "idem": "schj_1_5120_1",
+    "thread_key": "sch:5120",
+    "tenant": {
+      "key_id": 7
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11"
+    },
+    "job": {
+      "op": "upsert",
+      "site_event_id": 5120,
+      "rev": 1,
+      "number_ref": "acc_0948651355",
+      "name": "Đăng bài web mỗi sáng 08:00",
+      "kind": "agent",
+      "text": "Viết một bài cho website về chăm sóc da mùa khô. Lấy ý từ sổ tay (knowledge.search) nếu có, không lặp chủ đề 7 ngày gần nhất (content.list_posts). Viết trọn bài rồi đăng.",
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 8 * * *",
+        "timezone": "Asia/Ho_Chi_Minh"
+      },
+      "event_start_utc": "2026-10-10T01:00:00Z",
+      "workflow_id": 88,
+      "publish_scenario": "web_post"
+    }
+  },
+  "request_report_example": {
+    "op": "upsert",
+    "site_event_id": 5121,
+    "rev": 1,
+    "name": "Báo cáo doanh số 08:00",
+    "kind": "agent",
+    "text": "Báo cáo doanh số NGÀY HÔM QUA: sales.summary from=to=hôm qua và hôm kia (so sánh %), commerce.list_orders limit 3, business.get_inventory_metrics low_stock_threshold 5. ≤ 10 dòng.",
+    "schedule": {
+      "kind": "cron",
+      "expr": "0 8 * * *",
+      "timezone": "Asia/Ho_Chi_Minh"
+    },
+    "workflow_id": 89
+  },
+  "invalid_examples": {
+    "publish_without_workflow": {
+      "op": "upsert",
+      "site_event_id": 5122,
+      "rev": 1,
+      "name": "x",
+      "kind": "agent",
+      "text": "x",
+      "schedule": { "kind": "cron", "expr": "0 8 * * *", "timezone": "Asia/Ho_Chi_Minh" },
+      "publish_scenario": "web_post"
+    },
+    "workflow_with_message_kind": {
+      "op": "upsert",
+      "site_event_id": 5123,
+      "rev": 1,
+      "name": "x",
+      "kind": "message",
+      "text": "x",
+      "schedule": { "kind": "cron", "expr": "0 8 * * *", "timezone": "Asia/Ho_Chi_Minh" },
+      "workflow_id": 90
+    }
+  },
+  "optional_in_job": [
+    "workflow_id",
+    "publish_scenario"
+  ],
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_upsert",
+      "status": "accepted",
+      "job_id": "<string>",
+      "next_run_at": "<iso|null>"
+    },
+    "refusal_invalid": {
+      "status": 400,
+      "code": "invalid_param"
+    }
+  }
+}

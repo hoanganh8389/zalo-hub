@@ -68,6 +68,35 @@ export async function withNamedTempFile<T>(
   }
 }
 
+/**
+ * [2026-10-28 02:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B5 — như `withNamedTempFile` nhưng
+ * cho NHIỀU file cùng lúc (một lần gửi thông báo hàng loạt ≤ 5 tệp, cùng một `attachments: []` của Zalo).
+ * Tất cả nằm chung MỘT thư mục con tạm, dọn chung một lần trong `finally` kể cả khi `use()` ném lỗi.
+ */
+export async function withNamedTempFiles<T>(
+  files: { fileName: string; data: Buffer }[],
+  use: (filePaths: string[]) => Promise<T>,
+): Promise<T> {
+  const dir = path.join(tempDir, crypto.randomBytes(6).toString("hex"));
+  fs.mkdirSync(dir, { recursive: true });
+  const filePaths = files.map((f, i) => {
+    // tiền tố số thứ tự - hai tệp trùng tên ("anh.jpg") không đè nhau trong cùng thư mục
+    const filePath = path.join(dir, `${i}-${path.basename(f.fileName)}`);
+    fs.writeFileSync(filePath, f.data, { mode: 0o600 });
+    return filePath;
+  });
+
+  try {
+    return await use(filePaths);
+  } finally {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch (err) {
+      log.debug({ dir, err }, "Không xóa được thư mục tạm (nhiều tệp) - sweep định kỳ sẽ dọn");
+    }
+  }
+}
+
 /** Dọn ngay lúc gọi + lặp lại mỗi 24h - bắt file mồ côi sau khi process bị kill */
 export function startTempFileCleanupSchedule(): void {
   startDailyTask("temp-file-cleanup", () => {
@@ -101,4 +130,13 @@ export function cleanupOrphanTempFiles(maxAgeMs = ORPHAN_AGE_MS): number {
     }
   }
   return removed;
+}
+
+/**
+ * [2026-10-13 02:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.106 S106-B4 - true when `filePath` is a file a tool just BUILT (it lives under this store's tmp dir),
+ * as opposed to a file the bot is merely forwarding (`send_file`: shared-files or a URL). Pure.
+ */
+export function isToolTempFile(filePath: string): boolean {
+  const rel = path.relative(tempDir, path.resolve(filePath));
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
 }

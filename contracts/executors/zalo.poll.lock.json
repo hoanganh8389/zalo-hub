@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.poll.lock",
+  "connector": "zalo_personal",
+  "label": "Khoá bình chọn",
+  "group": "zalo_chat",
+  "domain": "zalo",
+  "risk": "R2",
+  "scope": "thread",
+  "confirm": "never",
+  "standing": "in_thread_reply",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": true,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "lock_poll"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "khoá bình chọn ngày đi chơi",
+      "chốt bình chọn giờ họp"
+    ],
+    "keywords": [
+      "khoá bình chọn",
+      "đóng bình chọn",
+      "chốt bình chọn"
+    ]
+  }
+}

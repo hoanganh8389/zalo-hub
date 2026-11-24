@@ -13,9 +13,14 @@ import {
   ruleToolDeniedByPlan,
   ruleToolErrorRateHigh,
   ruleToolQuotaReached,
+  ruleHarnessCostCap,
+  ruleHarnessPartialRate,
+  ruleHarnessTenantPaused,
   type AlertDraft,
 } from "./rules.js";
 import { alertId, closeAlert, openAlert } from "./alert-store.js";
+// [2026-10-11 06:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B26 — cảnh báo nghiên cứu sâu theo tenant + dọn việc kẹt định kỳ
+import { harnessCostTodayUsdTenant, harnessTenantPausedUntil, reapStuckHarnessJobs, resolveHarnessTenantLimits } from "../../harness/harness-breaker.js";
 
 const log = createLogger("alert-evaluator");
 
@@ -37,6 +42,7 @@ const log = createLogger("alert-evaluator");
  * chối đó. Hai gap này KHÔNG được giấu, ghi trong `20-LANES-CODE-PLAN-CHECKLIST.md`.
  */
 export async function evaluateAlerts(now = new Date()): Promise<void> {
+  await reapStuckHarnessJobs(now.getTime());
   const tenants = await listTenants();
   const health = await providersHealth();
   for (const t of tenants) {
@@ -70,6 +76,8 @@ async function evaluateTenant(tenantId: number, providers: ProviderHealth[], now
   }
 
   const snap = peekSnapshot(tenantId);
+  // S101-B26: nghiên cứu sâu — không cần capability theo tool, đánh giá cả khi snapshot 1.0
+  await evaluateHarness(tenantId, snap, now, settle);
   const caps = snap?.capabilities;
   if (!caps) return; // snapshot 1.0 hoặc chưa có - không đủ dữ liệu cho 4 mã còn lại (đều cần capability/tool_usage theo tool)
 
@@ -105,6 +113,17 @@ async function evaluateTenant(tenantId: number, providers: ProviderHealth[], now
       );
     }
   }
+}
+
+async function evaluateHarness(tenantId: number, snap: ReturnType<typeof peekSnapshot>, now: Date, settle: (code: string, scope: string, draft: AlertDraft | null) => Promise<void>): Promise<void> {
+  const [pausedUntil, cost, recent] = await Promise.all([
+    harnessTenantPausedUntil(tenantId, now.getTime()),
+    harnessCostTodayUsdTenant(tenantId, now.toISOString()),
+    getDb().all<{ status: string }>("SELECT status FROM harness_jobs WHERE tenant_id = ? AND status IN ('done','partial','failed','refused','capped') ORDER BY created_at DESC LIMIT 10", [tenantId]),
+  ]);
+  await settle("zh_harness_tenant_paused", "harness:paused", ruleHarnessTenantPaused({ pausedUntil }));
+  await settle("zh_harness_cost_cap", "harness:cost", ruleHarnessCostCap({ costTodayUsd: cost, limitUsd: resolveHarnessTenantLimits(snap).cost_per_day_usd }));
+  await settle("zh_harness_partial_rate", "harness:partial", ruleHarnessPartialRate({ recentStatuses: recent.map((r) => r.status) }));
 }
 
 async function unitsUsedToday(tenantId: number, tool: string, day: string): Promise<number> {

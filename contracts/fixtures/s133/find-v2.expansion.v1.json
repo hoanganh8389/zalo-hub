@@ -1,0 +1,12 @@
+{
+  "contract": "journal-find@2 (cell query expansion)",
+  "notes": "PHASE-0.133 S133-Mb (doc 81 §4 + §10, the owner's three cases) — [2026-10-24 06:14 PM Johnny Chu - Chu Hoàng Anh] a free-text question ⇒ journal.find v2 args built by code (src/brain-api/query-expand.ts): kinds from the row words (with diacritics: \"ảnh\" is a photo, \"anh\" is a person), synonym groups ⇒ terms + match any, honorific + capitalised name ⇒ person (honorific dropped). `expanded: false` ⇒ the caller keeps its old `q` call.",
+  "cases": [
+    { "question": "Tìm ảnh về nhà trường", "expect": { "expanded": true, "match": "any", "kinds": ["common.photo", "media.image.output"], "terms_include": ["trường học", "học sinh", "khai giảng"] } },
+    { "question": "Tài liệu liên quan cái cây, du lịch", "expect": { "expanded": true, "match": "any", "kinds": ["common.document", "media.document.output", "common.note"], "terms_include": ["cây", "cây trồng", "du lịch", "tour"] } },
+    { "question": "Công nợ liên quan ông Phương Nam", "expect": { "expanded": true, "match": "all", "kinds": ["fin.debt", "fin.cash"], "person": "Phương Nam", "terms_include": [] } },
+    { "question": "báo cáo quý 3", "expect": { "expanded": false, "match": "all", "terms_include": ["bao cao quy 3"] } },
+    { "question": "hợp đồng thuê kho của anh Minh", "expect": { "expanded": true, "match": "any", "person": "Minh", "terms_include": ["thue kho", "hợp đồng"] } },
+    { "question": "giá thị trường hôm nay", "expect": { "expanded": false, "match": "all", "terms_include": ["gia thi truong"] } }
+  ]
+}

@@ -12,6 +12,18 @@ import { createJob, deleteJob, getJob, setEnabled, updateJob } from "../../sched
 import { checkThreadJobCap } from "../../scheduler/scheduled-job-thread-cap.js";
 import { createLogger } from "../../shared/logger.js";
 import { redactJob } from "../tenant-redact.js";
+import { getDb, nowIso } from "../../db/index.js";
+import { clearTreeCache, treeCached } from "../tree-cache.js";
+import { clientRefs, PLATFORM_GROUP_LABEL, type PlatformGroup } from "../client-ref.js";
+import {
+  scheduleChannels,
+  scheduleJobsOfChannel,
+  scheduleSummary,
+  scheduleTenants,
+  type JobFilter,
+  type JobStatusFilter,
+} from "../../scheduler/schedule-tree-store.js";
+import { withSearch } from "../../conversation/session-list-store.js";
 
 const log = createLogger("schedule-routes");
 
@@ -57,9 +69,110 @@ function scheduleParseParams() {
   return { timeZone: botTimeZone(), minIntervalMinutes: getTuning("SCHEDULER_MIN_INTERVAL_MINUTES") };
 }
 
+// ── PHASE-0.91 doc 61 SP-B: cây client › nền tảng › kênh › lịch (R-CLIENT-TREE) ──
+
+const STATUSES = ["attention", "soon", "active", "off", "done"] as const;
+
+/** Bar `hour` (0-23, bot time zone) of the 24h chart ⇒ the next window of that hour within 24 hours */
+export function hourWindow(hour: number, nowMs: number, timeZone: string): { from: string; to: string } | null {
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+  const fmt = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hour12: false });
+  const base = Math.floor(nowMs / 3600_000) * 3600_000;
+  for (let k = 0; k <= 24; k++) {
+    const start = base + k * 3600_000;
+    if (Number(fmt.format(new Date(start))) % 24 === hour) {
+      return { from: new Date(Math.max(start, nowMs)).toISOString(), to: new Date(start + 3600_000).toISOString() };
+    }
+  }
+  return null;
+}
+
+function jobFilterOf(q: (k: string) => string | undefined, nowMs = Date.now()): JobFilter {
+  const status = q("status") ?? "";
+  const kind = q("kind") ?? "";
+  const tenant = q("tenant");
+  const hour = q("hour");
+  return {
+    now: new Date(nowMs).toISOString(),
+    status: ((STATUSES as readonly string[]).includes(status) ? status : "") as JobStatusFilter,
+    tenantId: tenant !== undefined && /^\d{1,18}$/.test(tenant) ? Number(tenant) : null,
+    channelRef: q("channel") || undefined,
+    group: q("group") || undefined,
+    kind: kind === "message" || kind === "agent" ? kind : "",
+    window: hour !== undefined && hour !== "" ? hourWindow(Number(hour), nowMs, botTimeZone()) : null,
+    q: (q("q") ?? "").slice(0, 100),
+  };
+}
+
+const pageOf = (v: string | undefined) => Math.max(0, Math.min(10_000, Number(v ?? 0) || 0));
+
+/** Cross-client totals are cached 15 s (tree-cache.ts); any dashboard write below clears them */
+const TREE_TTL_MS = 15_000;
+const queryKey = (url: string) => url.split("?")[1] ?? "";
+
 export const scheduleRoutes = new Hono()
 
+  // the person who just toggled / ran / deleted / created a job sees it on the next load
+  .use("*", async (c, next) => {
+    await next();
+    if (c.req.method !== "GET") clearTreeCache("schedule");
+  })
+
+  .get("/summary", async (c) =>
+    c.json(await treeCached("schedule", "summary", TREE_TTL_MS, async () => ({ ...(await scheduleSummary(nowIso(), botTimeZone())), timezone: botTimeZone() }))),
+  )
+
+  .get("/tenants", async (c) =>
+    c.json(
+      await treeCached("schedule", `tenants?${queryKey(c.req.url)}`, TREE_TTL_MS, async () => {
+        const f = await withSearch(jobFilterOf((k) => c.req.query(k)));
+        const r = await scheduleTenants(f, pageOf(c.req.query("page")));
+        const refs = await clientRefs(r.items.map((i) => i.tenantId));
+        return { items: r.items.map((i) => ({ ...i, client: refs.get(i.tenantId) })), hasMore: r.hasMore, timezone: botTimeZone() };
+      }),
+    ),
+  )
+
+  .get("/channels", async (c) => {
+    const f = await withSearch(jobFilterOf((k) => c.req.query(k)));
+    if (f.tenantId === null || f.tenantId === undefined) return c.json({ error: "Thiếu tenant" }, 400);
+    const rows = await scheduleChannels({ ...f, tenantId: f.tenantId });
+    const ids = [...new Set(rows.flatMap((r) => r.accountIds))];
+    const labels = new Map<string, string>();
+    if (ids.length) {
+      for (const a of await getDb().all<{ id: string; label: string }>(`SELECT id, label FROM accounts WHERE id IN (${ids.map(() => "?").join(",")})`, ids)) labels.set(a.id, a.label);
+    }
+    const client = (await clientRefs([f.tenantId])).get(f.tenantId);
+    const groups = new Map<PlatformGroup, { group: PlatformGroup; label: string; channels: unknown[] }>();
+    for (const r of rows) {
+      const own = r.accountIds.length === 1 && r.channelRef === r.accountIds[0];
+      const label = r.group === "zalo" && own ? labels.get(r.accountIds[0]!) || r.channelRef : r.group === "web" ? client?.domain || r.channelRef : r.channelRef;
+      const g = groups.get(r.group) ?? { group: r.group, label: PLATFORM_GROUP_LABEL[r.group], channels: [] };
+      g.channels.push({ ...r, label });
+      groups.set(r.group, g);
+    }
+    return c.json({ client, groups: [...groups.values()], timezone: botTimeZone() });
+  })
+
+  // "Tắt lịch của kênh": từng job qua setEnabled (cùng đường route PATCH) để bản soi lịch site cập nhật (SW-0)
+  .post("/channels/:accountId/disable", async (c) => {
+    const accountId = c.req.param("accountId");
+    if (!(await getAccount(accountId))) return c.json({ error: "Account không tồn tại" }, 404);
+    const jobs = await getDb().all<{ id: string; thread_id: string }>("SELECT id, thread_id FROM scheduled_jobs WHERE account_id = ? AND enabled = 1", [accountId]);
+    let n = 0;
+    for (const j of jobs) if (await setEnabled(accountId, j.thread_id, j.id, false)) n++;
+    log.info({ accountId, n }, "Tắt mọi lịch của kênh từ dashboard");
+    return c.json({ ok: true, disabled: n });
+  })
+
   .get("/", async (c) => {
+    // SP-B3: lịch của MỘT kênh theo cây (tenant + channel), có phân trang
+    if (c.req.query("channel")) {
+      const f = await withSearch(jobFilterOf((k) => c.req.query(k)));
+      if (f.tenantId === null || f.tenantId === undefined) return c.json({ error: "Thiếu tenant" }, 400);
+      const r = await scheduleJobsOfChannel({ ...f, tenantId: f.tenantId, channelRef: f.channelRef! }, pageOf(c.req.query("page")));
+      return c.json({ items: r.items.map(redactJob), hasMore: r.hasMore, timezone: botTimeZone() });
+    }
     const accountId = c.req.query("accountId") ?? "";
     // PHASE-0.81 S81-X1a: tên/nội dung lịch hẹn của số tenant bị ẩn
     return c.json({ items: (await listJobsForAccount(accountId)).map(redactJob), timezone: botTimeZone() });

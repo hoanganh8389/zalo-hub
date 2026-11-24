@@ -1,0 +1,44 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.broadcast.control",
+  "connector": "zalo_personal",
+  "label": "Điều khiển lần gửi thông báo hàng loạt (liệt kê, dừng, tiếp, huỷ)",
+  "group": "contacts",
+  "domain": "contacts",
+  "risk": "R2",
+  "scope": "account",
+  "confirm": "never",
+  "standing": "owner_command",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "điều khiển lần chạy - sổ lần chạy ở broadcast_runs, kết quả vào Journal broadcast.run do site ghi"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "broadcast_control"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.146 S146-B7: chỉ chủ, chỉ chat riêng; chỉ lần chạy của chính số + tenant của lượt. Lệnh của chủ là sự đồng ý (Tiếp = gửi nốt phần chiến dịch chủ đã duyệt ở web). Có mã + unit; chưa chạy thật với mô hình (T146-1).",
+  "intents": {
+    "examples": [
+      "dừng BC-2f81a0",
+      "tiếp BC-2f81a0",
+      "huỷ phần còn lại của BC-2f81a0",
+      "đang gửi thông báo nào vậy"
+    ],
+    "keywords": [
+      "dừng BC-",
+      "tiếp BC-",
+      "huỷ BC-",
+      "dừng gửi thông báo",
+      "đang gửi thông báo"
+    ]
+  }
+}

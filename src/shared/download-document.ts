@@ -22,3 +22,17 @@ export async function downloadDocument(url: string): Promise<DownloadedDocument 
     return null;
   }
 }
+
+// [2026-10-18 02:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 S121-M1 — tệp GHI ÂM (cuộc họp 1 giờ ≈ 30-60 MB) cần trần riêng; tài liệu giữ 20 MB
+export const MAX_RECORDING_BYTES = 150 * 1024 * 1024;
+
+/** Tải tệp ghi âm (.m4a/.mp3/…) - như downloadDocument nhưng trần 150 MB. null = lỗi / quá lớn. */
+export async function downloadRecording(url: string): Promise<DownloadedDocument | null> {
+  try {
+    const file = await downloadFromPublicUrl(url, { maxBytes: MAX_RECORDING_BYTES });
+    return { data: file.data, fileName: file.fileName || "ghi-am" };
+  } catch (err) {
+    log.debug({ err }, "Không tải được tệp ghi âm");
+    return null;
+  }
+}

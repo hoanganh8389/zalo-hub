@@ -75,8 +75,10 @@ export function taoQuanSatStep(input: {
   guard: ToolLoopGuard;
   trace: StepTrace[];
   layLanChay: () => number;
+  /** [2026-10-16 03:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-B4: gọi MỘT lần cho mỗi tool đã chạy xong (ok = có kết quả và không phải kết quả lỗi). Lỗi trong callback bị nuốt. */
+  onToolRun?: (run: { tool: string; ok: boolean }) => void;
 }) {
-  const { guard, trace, layLanChay } = input;
+  const { guard, trace, layLanChay, onToolRun } = input;
 
   // Tự bắt lỗi thay vì để SDK bắt. `notify()` của ai@7.0.37 gọi callback trong
   // `try {...} catch (e) {}` RỖNG, nên một lỗi ở đây không đỏ lên ở đâu cả:
@@ -89,6 +91,15 @@ export function taoQuanSatStep(input: {
       log.error({ err }, "Quan sát step lỗi - guard và trace mất dữ liệu của step này");
     }
   };
+
+  function emitRun(tool: string, ok: boolean): void {
+    if (!onToolRun) return;
+    try {
+      onToolRun({ tool, ok });
+    } catch (err) {
+      log.warn({ err, tool }, "onToolRun lỗi - bỏ qua");
+    }
+  }
 
   function quanSat(step: StepDaChay): void {
     // Ghi nhận TRƯỚC phần log tool bên dưới: quyết định chặn phải có mặt trong
@@ -115,6 +126,7 @@ export function taoQuanSatStep(input: {
         },
         "Tool đã chạy",
       );
+      if (r.toolName) emitRun(r.toolName, !laKetQuaLoi(r.output));
     }
 
     // Tool CHẠY LỖI không bao giờ lọt vào `toolResults` - getter đó chỉ lọc
@@ -134,6 +146,7 @@ export function taoQuanSatStep(input: {
         },
         "Tool chạy lỗi",
       );
+      if (p.toolName) emitRun(p.toolName, false);
     }
 
     if (!getTuning("AGENT_TRACE_ENABLED")) return;

@@ -19,3 +19,7 @@ qr*.png
 
 # Cấu hình MCP server của máy dev (đường dẫn tuyệt đối, có thể chứa token)
 .mcp.json
+
+# Bằng chứng "đúng mã đã lên chưa" (deploy-sync-manifest.ts) - sinh lại mỗi đợt deploy, không
+# phải nguồn; sinh bằng `pnpm deploy:manifest:write`, upload cùng source lên VPS mỗi lần.
+deploy-manifest.json

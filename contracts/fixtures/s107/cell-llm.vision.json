@@ -1,0 +1,80 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.vision",
+  "notes": "PHASE-0.107 vòng 6 (74) wave R2 - S107-B51. POST /wp/llm/v1/vision/analyze. Same auth / headers / error envelope / budget gate / concurrency cap / idempotency / ledger identity (surface `gateway:<caller or 'vision'>`) / x_bizcity as cell-llm.chat.json. Request body = what the Hub receives at /llm/router/v1/tools/vision-analyze: `{prompt?, media:[{url|image_url|b64, mime_type|mime, filename?, id?, size?}], model?, max_tokens (512..8000, default 1800)}` or the shorthand `{image_url, mime}`; at most 4 images are used. Accepted image forms: http(s) URL (passed through untouched to the provider, the cell never fetches it), `data:image/<png|jpeg|webp|gif>;base64,...` URL, or bare base64 in `b64` + `mime`; decoded size cap 8 MB per image (422 invalid_request hint image_too_large); mime outside png/jpeg/jpg/webp/gif => 422 hint unsupported_mime; no usable image => 422 hint missing_image. Hub legacy mapping of the 422 hints: missing_image => 400, unsupported_mime => 415, image_too_large => 413. Model: the cell `vision` purpose (primary + fallback chain, never the `chat` model: a text model cannot read images); when no vision primary is configured the cell's existing vision SIDECAR settings (vision_sidecar_base_url/model/api_key, the one `read_image` uses) serve as a single-model provider; neither => 503 llm_not_ready. A client-forced `model` allowed by the plan is honoured, otherwise replaced (X-BizCity-Model-Strict: 1 => 403 model_not_allowed). Response 200 = the Hub success shape plus `x_bizcity`; `cost_usd` of the Hub shape is NOT returned (the cell never exposes provider cost to the relay; the Hub prices tokens from billed_usage). `usage` = REAL provider tokens: the Hub adapter replaces it by x_bizcity.billed_usage and drops x_bizcity. `fallback_used` is true when a fallback model of the chain served the call. If the model does not return JSON, `summary` is the raw reply, `confidence` is 'low' and the lists are empty (raw_text always carries the full reply). ACCOUNTING: token-based => ONE `llm` ledger row per provider attempt with usage, cell token bonus; llm_usage event purpose `vision`.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/vision/analyze",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Site": "tranghana.vn",
+      "X-BizCity-Caller": "twinbrain_mpr",
+      "Idempotency-Key": "gw:123:vi-0001",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "prompt": "Ảnh này là gì?",
+      "media": [ { "url": "https://cdn.tranghana.vn/uploads/a.png", "mime_type": "image/png", "filename": "a.png" } ],
+      "model": "",
+      "max_tokens": 1800
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "summary": "Một con mèo ngồi trên mái nhà",
+      "entities": [ "mèo" ],
+      "ocr_text": [],
+      "layout": {},
+      "style": {},
+      "objects": [ "mèo", "mái nhà" ],
+      "confidence": "high",
+      "model": "google/gemini-2.0-flash-001",
+      "fallback_used": false,
+      "usage": { "prompt_tokens": 1600, "completion_tokens": 140, "total_tokens": 1740 },
+      "latency_ms": 2310,
+      "meta": { "media_count": 1, "modality": "vision_analyze", "engine": "vision_llm" },
+      "raw_text": "{\"summary\":\"Một con mèo ngồi trên mái nhà\",\"entities\":[\"mèo\"],\"objects\":[\"mèo\",\"mái nhà\"],\"confidence\":\"high\"}",
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "gw-123-5d1e2f3a4b5c",
+        "ledger_seq": 18411,
+        "billed_usage": { "prompt_tokens": 2080, "completion_tokens": 182, "total_tokens": 2262 },
+        "served_model": "google/gemini-2.0-flash-001",
+        "lane": "cell",
+        "op": "vision"
+      }
+    }
+  },
+  "client_view": {
+    "note": "Hub answer to the client: same body, usage = billed numbers, x_bizcity dropped, no cost_usd needed.",
+    "usage": { "prompt_tokens": 2080, "completion_tokens": 182, "total_tokens": 2262 }
+  },
+  "ledger_row": {
+    "note": "one cell token_ledger row per provider attempt with usage",
+    "entry_kind": "llm",
+    "platform": "gateway",
+    "account_id": "web-123",
+    "channel_ref": "gateway",
+    "thread_id": null,
+    "actor_role": "system",
+    "surface": "gateway:twinbrain_mpr",
+    "ref_request_id": "gw-123-5d1e2f3a4b5c",
+    "prompt_tokens": 1600,
+    "completion_tokens": 140,
+    "billed_prompt_tokens": 2080,
+    "billed_completion_tokens": 182,
+    "markup_pct": "30.00"
+  },
+  "errors": {
+    "missing_image": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Cần ít nhất một ảnh (url http(s), data URL hoặc base64)", "hint": "missing_image" } } },
+    "unsupported_mime": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Mime \"image/bmp\" không được hỗ trợ", "hint": "unsupported_mime" } } },
+    "image_too_large": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Ảnh quá lớn (tối đa 8388608 byte)", "hint": "image_too_large" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "llm_not_ready": { "status": 503, "body": { "error": { "code": "llm_not_ready", "message": "Cell chưa chọn model vision" } }, "note": "no vision primary and no vision sidecar configured" },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "openrouter 502: upstream timeout" } } }
+  }
+}

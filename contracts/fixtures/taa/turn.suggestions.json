@@ -1,0 +1,23 @@
+{
+  "contract": "twin-agent-turn@1.4.0",
+  "name": "turn.suggestions",
+  "notes": "PHASE-0.89 S89-Q2 (doc 44). Additive, optional `final_done.suggestions` (≤ 3 notebook buttons + optional `deep`): names, ids and counts only - never passage text, hash or UID (R-CID-11). Absent when nothing matched or when the turn already ran notebook_search. A `notebook` button with scope `mine` is re-asked with focus_notebook_id = notebook_id (S89-B5); scope `shop` and `deep` are sent as a plain message (`ask`). Customers only ever get scope `shop`; `deep` only for an owner with mode deep_analysis and ≥ 2 own notebooks matching. Older clients ignore the field.",
+  "final_done": {
+    "trace_id": "TWTRACE0000000000000001",
+    "answer_md": "Bé 6 tháng tăng 400 g/tháng là trong ngưỡng bình thường.",
+    "finish_reason": "stop",
+    "tokens": { "prompt": 820, "completion": 64 },
+    "model": "m",
+    "packs_read": [],
+    "suggestions": [
+      { "kind": "notebook", "scope": "mine", "notebook_id": 50, "label": "Baby Coach - Tăng cân", "hits": 9, "ask": "bé 6 tháng tăng cân thế nào là đủ?" },
+      { "kind": "notebook", "scope": "shop", "notebook_id": 21, "label": "Dinh dưỡng nhi", "hits": 4, "ask": "Tra trong tài liệu \"Dinh dưỡng nhi\": bé 6 tháng tăng cân thế nào là đủ?" },
+      { "kind": "deep", "label": "Phân tích chuyên sâu", "ask": "Phân tích chuyên sâu trong sổ ghi chú: bé 6 tháng tăng cân thế nào là đủ?" }
+    ]
+  },
+  "suggestion_keys": {
+    "notebook": ["kind", "scope", "notebook_id", "label", "hits", "ask"],
+    "deep": ["kind", "label", "ask"]
+  },
+  "limits": { "max_notebooks": 3, "min_hits": 2, "probe_budget_ms": 150 }
+}

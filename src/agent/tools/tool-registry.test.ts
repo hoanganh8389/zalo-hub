@@ -100,12 +100,14 @@ async function configureSidecar(): Promise<void> {
 /** Các tool chỉ vào schema khi hạ tầng riêng của chúng đã sẵn sàng
  * (scrape_social_data + create_voice gate theo cấu hình RIÊNG của agent) */
 const GATED_TOOLS = [
+  "biz_query", // [2026-11-13 08:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 7 — chỉ có khi CORE_TOOLSET=on + có mode biz
   "read_image",
   "create_image",
   "scrape_social_data",
   "create_voice",
   "create_music",
   "create_video",
+  "create_photo_video", // [2026-10-14 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4: chỉ vào schema khi MoneyPrinter bật (MONEYPRINTER_API_KEY) — mặc định test không có
 ];
 
 /** PHASE-0.87: tool nền (không có `mode`) - tool của khối Owner Agent chỉ vào schema ở lượt chủ + đúng mode */
@@ -243,11 +245,31 @@ describe("tool-registry", () => {
   // lệnh (undo_message), và 10 tool quản trị nhóm cùng lý do (kick/chuyển
   // quyền/duyệt thành viên...).
   const TOOL_LOAI_KHOI_LICH = [
+    "biz_query", // [2026-11-13 08:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 7
     "add_reaction",
+    // [2026-10-17 11:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 S120-B5 — gửi thay chủ: mọi tin phải có lời duyệt của chủ ở một tin sau, job không tự gửi
+    "approve_outbound",
+    "broadcast_control", // PHASE-0.146 S146-B7
+    "find_recipient",
+    "send_to_contact",
+    // [2026-10-17 11:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 CT1/CT2 — hợp đồng mẫu: chỉ chủ nhắn riêng; job không tự lưu mẫu / soạn hợp đồng
+    "compose_contract",
+    "list_contract_templates",
+    "save_contract_template",
+    // [2026-10-17 12:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-L6 — ba tool Composio bỏ cổng mode `channel` (Gmail / Drive … là của chính người nối) nên nay là tool KHÔNG-mode: vẫn không chạy trong lượt lịch
+    "connected_apps_approve",
+    "connected_apps_draft",
+    "connected_apps_read",
     // PHASE-0.87 BC-16: notebook_search (scope mine|shop) không gắn một mode - lượt lịch không có
     "notebook_search",
+    // PHASE-0.119 S119-B3: read_file (lệch test từ trước PHASE-0.120 - bổ sung cho khớp catalog)
+    "read_file",
     "read_image",
     "save_memory",
+    "send_channel_card", // PHASE-0.109 S70-2: thẻ của kênh chat, không có trong lượt lịch
+    "send_channel_media", // [2026-10-28 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G: ảnh gốc từ Kho trên kênh chat
+    "send_order_payment", // PHASE-0.109 S70-3b
+    "place_order", // PHASE-0.115 S115-W3
     "schedule_task",
     "send_file",
     "send_sticker",
@@ -274,6 +296,15 @@ describe("tool-registry", () => {
     "create_video",
     "tag_member",
     "undo_message",
+    // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-B4 — gửi thẳng qua enqueueSend như send_file
+    "send_product_card",
+    "send_site_media", // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.98 S98-M2
+    "create_photo_video", // [2026-10-14 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4: việc nền, bộ chạy riêng gửi kết quả — không vào lượt theo lịch
+    "group_save", // PHASE-0.124 W2
+    "group_compile", // PHASE-0.124 W4: gửi thẳng file (deliverFile)
+    "group_track", // PHASE-0.124 W4
+    "group_brief", // PHASE-0.124 W1: bậc quyền theo người đang ra lệnh
+    "group_secretary", // [2026-10-19 09:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W1: cần người đang ra lệnh (bậc quyền theo người gửi) + gửi thẳng tin báo vào nhóm
   ];
 
   it("isolated:true (lượt theo lịch) loại đủ 30 tool kể cả khi hạ tầng/cấu hình đã sẵn sàng", async () => {
@@ -299,7 +330,8 @@ describe("tool-registry", () => {
     const macDinh = registry.buildAgentTools({ ...makeContext([], [], true, true, true), guruNotebookIds: [1] });
     const roFalse = registry.buildAgentTools({ ...makeContext([], [], true, true, true), guruNotebookIds: [1], isolated: false });
     for (const tools of [macDinh, roFalse]) {
-      for (const key of TOOL_LOAI_KHOI_LICH) {
+      // [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-B4 — send_product_card còn cần lượt có công cụ tìm sản phẩm của website (turnAvailable), kiểm ở site-tool-consult.test.ts
+      for (const key of TOOL_LOAI_KHOI_LICH.filter((k) => !k.startsWith("connected_apps_") /* cần lượt có người (chủ / nhân sự), không có ở lượt không-axis */ && k !== "send_product_card" && k !== "send_channel_card" && k !== "send_channel_media" && k !== "send_order_payment" && k !== "place_order" && k !== "send_site_media" && k !== "create_photo_video" && k !== "biz_query" /* PHASE-001 nhóm 7: chỉ khi CORE_TOOLSET=on */)) {
         assert.ok(tools[key], `${key} phải còn khi không cô lập (đã cấu hình đủ hạ tầng)`);
       }
     }
@@ -307,7 +339,7 @@ describe("tool-registry", () => {
     await imageStore.clearImageSettings();
   });
 
-  it("runsInScheduledTurn khai đúng false cho đúng 31 tool, còn lại mặc định undefined (coi như true)", async () => {
+  it("runsInScheduledTurn khai đúng false cho đúng các tool trong TOOL_LOAI_KHOI_LICH, còn lại mặc định undefined (coi như true)", async () => {
     // PHASE-0.87: tool của khối Owner Agent (có `mode`) cũng runsInScheduledTurn:false - kiểm riêng ở describe dưới
     const bịLoại = registry.TOOL_DEFINITIONS.filter((t) => t.runsInScheduledTurn === false && !t.mode).map((t) => t.key);
     assert.deepEqual(bịLoại.sort(), [...TOOL_LOAI_KHOI_LICH].sort());
@@ -318,7 +350,7 @@ describe("tool-registry", () => {
     assert.equal(new Set(keys).size, keys.length, "key tool phải duy nhất");
     for (const def of registry.TOOL_DEFINITIONS) {
       assert.ok(def.label && def.description, `tool ${def.key} thiếu label/description cho UI`);
-      assert.ok(["read", "action"].includes(def.group));
+      assert.ok(["read", "action", "journal"].includes(def.group)); // [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8
     }
   });
 });
@@ -470,10 +502,10 @@ describe("tool-registry - ownerGate theo người gửi", () => {
   const gated = () => registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate).map((d) => d.key);
   const keys = (sender: { isOwner: boolean; isGroup: boolean } | undefined) => registry.listAvailableTools(scope(), { sender }).map((t) => t.key);
 
-  it("13 tool có cổng: owner_dm = list_threads/read_thread/undo_message; owner_any = quản trị nhóm", () => {
+  it("20 tool có cổng: owner_dm = list_threads/read_thread/undo_message/create_photo_video + 3 tool gửi thay + 3 tool hợp đồng mẫu (PHASE-0.120); owner_any = quản trị nhóm", () => {
     const dm = registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate === "owner_dm").map((d) => d.key).sort();
-    assert.deepEqual(dm, ["list_threads", "read_thread", "undo_message"]);
-    assert.equal(registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate === "owner_any").length, 10);
+    assert.deepEqual(dm, ["approve_outbound", "broadcast_control", "compose_contract", "create_photo_video", "find_recipient", "list_contract_templates", "list_threads", "read_thread", "save_contract_template", "send_to_contact", "undo_message"]); // [2026-10-14 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4
+    assert.equal(registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate === "owner_any").length, 11); // PHASE-0.124: + group_secretary (lệnh chủ)
   });
 
   it("khách 1-1 / người khác trong nhóm ⇒ không tool chỉ-chủ; chủ trong nhóm ⇒ chỉ quản trị nhóm; chủ nhắn riêng ⇒ đủ", () => {
@@ -488,13 +520,50 @@ describe("tool-registry - ownerGate theo người gửi", () => {
   });
 
   it("turnSenderOf: UID trống ⇒ không ai là chủ (fail closed như cổng)", () => {
-    assert.deepEqual(registry.turnSenderOf({ ownerUserId: "" }, { senderId: "", isGroup: false }), { isOwner: false, isGroup: false });
-    assert.deepEqual(registry.turnSenderOf({ ownerUserId: "u1" }, { senderId: "u1", isGroup: true }), { isOwner: true, isGroup: true });
+    // [2026-10-19 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W1 — + groupAccess (cổng group_tier): chủ luôn có, UID trống thì không
+    assert.deepEqual(registry.turnSenderOf({ ownerUserId: "" }, { senderId: "", isGroup: false }), { isOwner: false, isGroup: false, groupAccess: false });
+    assert.deepEqual(registry.turnSenderOf({ ownerUserId: "u1" }, { senderId: "u1", isGroup: true }), { isOwner: true, isGroup: true, groupAccess: true });
   });
 
   it("schema của lượt khách trong nhóm nhỏ hơn rõ rệt (bằng chứng bớt token)", () => {
     const ctx = { ...makeContext([]), account: { ...makeContext([]).account, ownerUserId: "owner-1" }, message: { threadId: "g1", threadType: 1, senderId: "khach-9", isGroup: true } as never };
     const built = registry.buildAgentTools(ctx);
     for (const k of gated()) assert.equal(built[k], undefined, k);
+  });
+});
+
+/** [2026-10-21 09:09 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B3 (G127-12) — vì sao tool vắng: một mã cổng cho mỗi lần loại, gộp theo cổng cho trace lượt */
+describe("tool-registry - lý do loại tool (PHASE-0.127 S127-B3)", () => {
+  const scope = (off: string[] = []) => ({ agent: { disabledTools: [] } as never, account: { disabledTools: off } });
+  const owner = { role: "owner" as const, modes: ["notebook" as const], capture: { files: true, remember: true } };
+
+  it("không truyền drops ⇒ kết quả y như trước; có drops ⇒ mỗi tool vắng có đúng một cổng", () => {
+    const plain = registry.listAvailableTools(scope(["get_datetime"]), { axis: owner }).map((t) => t.key);
+    const drops: import("./tool-registry.js").ToolDrop[] = [];
+    const withDrops = registry.listAvailableTools(scope(["get_datetime"]), { axis: owner, drops }).map((t) => t.key);
+    assert.deepEqual(withDrops, plain);
+    assert.ok(drops.some((d) => d.key === "get_datetime" && d.gate === "deny"));
+    const all = registry.TOOL_DEFINITIONS.map((t) => t.key);
+    assert.equal(withDrops.length + drops.length, all.length, "mỗi tool hoặc có mặt hoặc có đúng một lý do");
+    for (const d of drops) assert.ok((registry.TOOL_DROP_GATES as readonly string[]).includes(d.gate));
+  });
+
+  it("quest allow / lượt lịch / thiếu mode ra đúng mã cổng", () => {
+    const d1: import("./tool-registry.js").ToolDrop[] = [];
+    registry.listAvailableTools(scope(), { axis: { ...owner, quest: { allow: ["get_datetime"] } } as never, drops: d1 });
+    assert.ok(d1.some((d) => d.gate === "quest_allow"));
+    const d2: import("./tool-registry.js").ToolDrop[] = [];
+    registry.listAvailableTools(scope(), { axis: { ...owner, modes: [] }, drops: d2 });
+    // notebook_search còn có turnAvailable (cổng "turn" đứng trước "mode") — một tool chỉ mang lý do của cổng ĐẦU TIÊN loại nó
+    assert.ok(["turn", "mode"].includes(d2.find((d) => d.key === "notebook_search")?.gate ?? ""));
+    assert.ok(d2.some((d) => d.gate === "mode"));
+  });
+
+  it("summarizeToolDrops gộp theo cổng, ≤ 5 tên, không nêu tên tool site", () => {
+    const s = registry.summarizeToolDrops([
+      ...Array.from({ length: 7 }, (_, k) => ({ key: `t${k}`, gate: "mode" as const, native: true })),
+      { key: "site.secret.tool", gate: "mcp_site", native: false },
+    ]);
+    assert.deepEqual(s.map((r) => [r.gate, r.n, r.keys.length]), [["mode", 7, 5], ["mcp_site", 1, 0]]);
   });
 });

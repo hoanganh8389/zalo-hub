@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { computeChecksums, diffChecksums, listFixtureFiles, mcpDir, MCP_MANIFEST_CONTRACT, readChecksumManifest } from "../../contracts/checksum.js";
 import { postHubMcp, type JsonRpcRequest } from "../brain-core/mcp/hub-mcp-client.js";
 import { parseToolsList } from "../brain-core/mcp/site-tools.js";
-import { interpretMcpResult, needsConfirmationText } from "../agent/tools/mcp-result.js";
+import { interpretMcpResult, lateWriteText, needsConfirmationText, pendingWriteText, WRITE_IN_PROGRESS_CODE } from "../agent/tools/mcp-result.js";
 import { CANONICAL_MCP_TOOLS } from "../agent/tools/owner-tools/mcp-first.js";
 
 /**
@@ -20,7 +20,9 @@ const load = (name: string): Json => JSON.parse(fs.readFileSync(path.join(mcpDir
 const at = (obj: unknown, dotted: string): unknown =>
   dotted.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Json)[k] : undefined), obj);
 
-const EXPECTED = ["bridge.denied", "bridge.tools_call.sales_summary", "bridge.tools_list.owner", "confirm.flow", "inventory.reserve", "resources"];
+const EXPECTED = [
+  "bridge.denied", "bridge.tools_call.sales_summary", "bridge.tools_list.owner", "capabilities.manifest", "confirm.flow", "inventory.reserve", "resources", "write.idempotency",
+];
 
 /** fetch that answers once with `status` + `body` and remembers the request */
 function fakeFetch(status: number, body: unknown) {
@@ -35,13 +37,13 @@ function fakeFetch(status: number, body: unknown) {
 const opts = { keyId: 7, accountId: "100001", principalHash: "aa11".repeat(16), turnId: "zh-7-100001-t9f3a2", timeoutMs: 5000 };
 
 describe("mcp fixtures (PHASE-0.88 §mcp)", () => {
-  it("đủ 6 file, mỗi file có contract/name/notes, checksum khớp CHECKSUMS.json", () => {
+  it("đủ 8 file, mỗi file có contract/name/notes, checksum khớp CHECKSUMS.json", () => {
     const files = listFixtureFiles(mcpDir()).map((f) => f.replace(/\.json$/, ""));
     assert.deepEqual([...files].sort(), [...EXPECTED].sort());
     for (const f of files) {
       const j = load(f);
       assert.equal(j.name, f, `${f}: name`);
-      assert.match(String(j.contract), /^(bizcity-mcp-bridge@1\.0\.0|bizcity-mcp-tool@1\.0\.0|bizcity-resource-uri@1\.0\.0)$/, `${f}: contract`);
+      assert.match(String(j.contract), /^(bizcity-mcp-bridge@1\.0\.0|bizcity-mcp-tool@1\.0\.0|bizcity-resource-uri@1\.0\.0|bizcity-mcp-capabilities@1\.0\.0)$/, `${f}: contract`);
       assert.ok(String(j.notes ?? "").length > 40, `${f}: notes`);
     }
     const manifest = readChecksumManifest(mcpDir());
@@ -147,5 +149,35 @@ describe("mcp fixtures (PHASE-0.88 §mcp)", () => {
     const res = load("resources");
     assert.ok((res.valid as string[]).every((u) => u.startsWith("bizcity://")));
     assert.ok((res.invalid as string[]).length > 0);
+  });
+  it("write.idempotency: cell_rules khớp hằng số cell; câu chờ / câu báo trễ / câu bỏ cuộc chứa đúng chữ của fixture", async () => {
+    const f = load("write.idempotency");
+    const late = await import("../agent/tools/mcp-late-write.js");
+    assert.deepEqual([...late.LATE_WRITE_RETRY_MS], at(f, "cell_rules.retry_after_ms"));
+    const key = String(at(f, "first_call.params._meta.idempotency_key"));
+    assert.match(key, /^[^:]+:order\.create:1$/, "turn:tool:n");
+    const pending = pendingWriteText("order_create");
+    for (const w of at(f, "first_call.cell_tool_text_contains") as string[]) assert.ok(pending.includes(w), w);
+    const inProgress = interpretMcpResult({ ok: true, result: at(f, "retry_in_progress.result") as Json });
+    assert.ok(inProgress.kind === "tool_error" && inProgress.code === WRITE_IN_PROGRESS_CODE);
+    const done = interpretMcpResult({ ok: true, result: at(f, "retry_done.result") as Json });
+    const text = lateWriteText("order.create", "Tạo đơn", done);
+    for (const w of at(f, "retry_done.proactive_message_contains") as string[]) assert.ok(text.includes(w), w);
+    const giveUp = lateWriteText("order.create", "Tạo đơn", null);
+    for (const w of at(f, "cell_rules.give_up_text_contains") as string[]) assert.ok(giveUp.includes(w), w);
+    assert.ok(!text.includes("mcp_confirm_EXAMPLE") && !giveUp.includes("mcp_confirm_EXAMPLE"), "không lộ confirm_token");
+  });
+
+  it("capabilities.manifest: nhãn mode của cell = mode_labels_vi; khối health = đúng 5 khoá; principal_ref 8 hex", async () => {
+    const f = load("capabilities.manifest");
+    const man = await import("../agent/tools/mcp-capabilities-manifest.js");
+    const health = await import("../brain-core/mcp/mcp-health.js");
+    assert.deepEqual(man.MODE_LABELS_VI, f.mode_labels_vi);
+    assert.equal(man.MCP_CAPABILITIES_CONTRACT, at(f, "overview_field.mcp.contract"));
+    assert.deepEqual(Object.keys(health.mcpHealthBlock()).sort(), Object.keys(at(f, "health_block.mcp") as Json).sort());
+    for (const p of at(f, "overview_field.mcp.principals") as Json[]) {
+      assert.match(String(p.principal_ref), /^[0-9a-f]{8}$/);
+      assert.deepEqual(p.labels_vi, (p.modes as string[]).filter((m) => !(p.plan_denied_modes as string[]).includes(m)).map((m) => (f.mode_labels_vi as Json)[m]));
+    }
   });
 });

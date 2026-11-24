@@ -179,6 +179,18 @@ describe("dashboard-server", () => {
     assert.match(res.headers.get("content-type") ?? "", /application\/json/);
   });
 
+  // [2026-10-10 12:18 AM Johnny Chu - Chu Hoàng Anh] BIZCITY-BRAND-UI — một file thiếu không được trả index.html (logo vỡ không ai thấy)
+  it("file tĩnh thiếu ⇒ 404 thật; deep link không đuôi ⇒ vẫn index.html", async () => {
+    const { DUOI_FILE_TINH } = await import("./dashboard-server.js");
+    assert.ok(DUOI_FILE_TINH.test("/logo_bizcity.vn_.fw_.png"));
+    assert.ok(!DUOI_FILE_TINH.test("/sessions"));
+    const missing = await app.request("/khong-co-file-nay.png");
+    assert.equal(missing.status, 404);
+    assert.doesNotMatch(await missing.text(), /<html/i);
+    const deep = await app.request("/sessions");
+    if (deep.status === 200) assert.match(await deep.text(), /<html/i); // chỉ khi máy test có web/dist
+  });
+
   it("tạo agent + tạo account gắn agent + đổi tên qua API", async () => {
     const createAgent = await authed("/api/agents", {
       method: "POST",
@@ -262,6 +274,11 @@ describe("dashboard-server", () => {
     assert.equal(data.items.find((t) => t.key === "web_search")?.hasSettings, true);
     assert.equal(data.items.find((t) => t.key === "web_fetch")?.hasSettings, true);
     assert.equal(data.items.find((t) => t.key === "add_reaction")?.hasSettings, false);
+    // D85-10: nhạc/video có Settings (cấu hình NỀN TẢNG cho tenant) như vẽ ảnh
+    assert.equal(data.items.find((t) => t.key === "create_music")?.hasSettings, true);
+    assert.equal(data.items.find((t) => t.key === "create_video")?.hasSettings, true);
+    assert.equal(data.items.find((t) => t.key === "create_voice")?.hasSettings, true);
+    assert.equal(data.items.find((t) => t.key === "scrape_social_data")?.hasSettings, true);
     // Test env không có key Brave -> mặc định DuckDuckGo, không lộ key
     assert.equal(data.search.provider, "duckduckgo");
     assert.equal(data.search.hasBraveApiKey, false);

@@ -1,5 +1,7 @@
 import { startConfigReconciler } from "./wp-surface/config-reconciler.js";
 import { startBrainCore } from "./brain-core/index.js";
+import { bootHarnessRunner } from "./harness/harness-client.js";
+import { BIZ_CENTRAL_BRAIN } from "./brain-core/authorship.js";
 import { startAlertEvaluator, stopAlertEvaluator } from "./brain-core/alerts/evaluator.js";
 import { closeGapOnBoot, recordPresenceHeartbeat } from "./brain-core/presence/presence-store.js";
 import { env } from "./config/env.js";
@@ -8,11 +10,22 @@ import { closeDatabase, initDatabase, storeDriver } from "./db/index.js";
 import { startMediaCleanupSchedule } from "./conversation/media-store.js";
 import { startUsageRetentionSchedule } from "./brain-core/usage/usage-retention.js";
 import { startHubSinkWorker, stopHubSinkWorker } from "./hub-sink/hub-sink.js";
+import { startTokenLedgerWorker, stopTokenLedgerWorker } from "./brain-core/ledger/ledger-worker.js"; // [2026-10-13 02:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107
 import { startScheduler, stopScheduler } from "./scheduler/scheduler-loop.js";
+import { startScheduledJobMirror, stopScheduledJobMirror } from "./scheduler/scheduled-job-mirror.js";
+import { stopLateWrites } from "./agent/tools/mcp-late-write.js";
 import { startDashboardServer, stopDashboardServer } from "./server/dashboard-server.js";
+import { bootCatalogSelfCheck } from "./contracts/catalog-selfcheck-boot.js";
 import { createLogger } from "./shared/logger.js";
 import { startTempFileCleanupSchedule } from "./shared/temp-file-store.js";
 import { startWpSurface, stopWpSurface } from "./wp-surface/server.js";
+import { startComposioReport, stopComposioReport } from "./composio/composio-report.js"; // [2026-10-16 10:57 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-R2
+import { startGroupBriefSweep } from "./agent/group-secretary/group-brief-job.js";
+import { setEntryMetaBackfillSource, startEntryMetaSweep } from "./brain-api/entry-meta-sweep.js"; // [2026-10-24 09:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-Mb // [2026-10-19 10:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W3
+import { setEntryMetaDailyMaxSource } from "./brain-api/entry-meta-queue.js"; // [2026-10-25 Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-Mb — read-at-save limits from the dashboard tuning
+import { getTuning as getEntryMetaTuning } from "./config/runtime-tuning-settings.js";
+import { startComposioPoller, stopComposioPoller } from "./composio/composio-poller.js"; // [2026-10-15 07:10 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-B7
+import { startFbHook, stopFbHook } from "./channel-hook/server.js"; // [2026-10-14 07:32 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.109 S109-O1
 import { startAllAccounts, stopAllAccounts } from "./zalo/account-manager.js";
 
 // Vòng đời tiến trình cũng cần scope: không có thì badge scope trên trang Logs
@@ -27,6 +40,7 @@ logger.info(
     store: env.STORE_DRIVER,
     cellId: env.CELL_ID,
     hubMode: Boolean(env.CELL_SECRET),
+    brain: `${BIZ_CENTRAL_BRAIN.name} - ${BIZ_CENTRAL_BRAIN.author} - QTG ${BIZ_CENTRAL_BRAIN.registration.certificate_no}`,
   },
   "Khởi động zalo-hub",
 );
@@ -60,9 +74,15 @@ function shutdown(signal: string): void {
   shuttingDown = true;
   logger.info({ signal }, "Đang tắt zalo-hub...");
   stopScheduler();
+  stopScheduledJobMirror();
+  stopLateWrites();
   stopAlertEvaluator();
   stopWpSurface();
+  stopFbHook(); // PHASE-0.109 S109-O1
+  stopComposioPoller(); // [2026-10-15 07:10 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-B7
+  stopComposioReport(); // [2026-10-16 10:57 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-R2
   stopHubSinkWorker();
+  stopTokenLedgerWorker(); // [2026-10-13 02:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8
   stopDashboardServer();
   stopAllAccounts();
   void closeDatabase().finally(() => process.exit(0));
@@ -103,18 +123,64 @@ startTempFileCleanupSchedule();
 startDashboardServer();
 // Bề mặt /wp/* cho Hub (chỉ khi có CELL_SECRET) + worker outbox cell → Hub
 await startWpSurface();
+// [2026-10-14 07:32 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.109 S109-O1/B8 — cổng webhook kênh chăm sóc (Meta gọi thẳng cell qua ProxyPass bizcity.vn/fb-hook/) + nạp lại journal kênh sau restart
+await startFbHook();
+// [2026-10-15 07:10 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-B7 — plan B: the cell polls the Composio-only Messenger pages that were switched to "tự soạn nháp" / "tự gửi"; no-op without a key or when COMPOSIO_POLL=off
+startComposioPoller();
+// [2026-10-16 10:57 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.114 S114-R2 — báo cáo Fanpage hằng ngày gửi Zalo chủ (20h mặc định, chủ đổi / hủy được); no-op khi COMPOSIO_REPORT=off hoặc chưa có khoá
+startComposioReport();
+// [2026-10-19 10:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W3 — quét nhóm đang theo dõi im ≥ 2 giờ ⇒ ghi sổ ghi chép nhóm
+startGroupBriefSweep();
+// [2026-10-24 09:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-Mb — quét 10 phút: tệp chờ đọc / "Đọc lại" (+ tệp cũ khi ENTRY_META_BACKFILL > 0) vào hàng đợi đọc lúc lưu
+setEntryMetaDailyMaxSource(() => getEntryMetaTuning("ENTRY_META_DAILY_MAX"));
+setEntryMetaBackfillSource(() => getEntryMetaTuning("ENTRY_META_BACKFILL"));
+startEntryMetaSweep();
+// [2026-10-25 10:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B21 — 20:00 VN note to the owner when book offers are still unanswered today (doc 35 §5)
+void import("./scheduler/doc-digest.js").then((m) => m.startDocDigest()).catch(() => undefined);
+// Owner decision 2026-10-05: the cell checks its own tool catalog against the contract at boot (a failure is logged, never fatal)
+bootCatalogSelfCheck(logger);
 startHubSinkWorker();
+// [2026-10-13 02:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8/B13/B15 — sổ cái token: chốt ngày, gửi bản chiếu cho site, giữ 400 ngày
+startTokenLedgerWorker();
 // D-ZA-2: đối soát cấu hình tenant qua Hub (khởi động + mỗi 10 phút; no-op khi không có CELL_SECRET)
 startConfigReconciler();
 // PHASE-0.81: brain-core - kéo platform config (C-2) + đồng bộ notebook của Guru (C-4) mỗi 10 phút
 startBrainCore();
+// [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B2 — runner harness (OpenClaw loopback) khi HARNESS_BASE_URL có; không có ⇒ harness off, không chặn boot
+bootHarnessRunner();
+// [2026-10-14 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4 — bộ chạy nền video từ ảnh Zalo (MoneyPrinter loopback); PHOTO_VIDEO_ENABLED=auto bật khi có MONEYPRINTER_API_KEY, không có ⇒ không làm gì
+void import("./photo-video/photo-video-deliver.js").then((m) => m.startPhotoVideoRunner()).catch((err) => logger.warn({ err: String(err?.message ?? err).slice(0, 120) }, "không khởi động được bộ chạy video từ ảnh"));
+// [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B5 — việc harness dở dang của tiến trình trước ⇒ capped/restart (hàng chờ chỉ ở RAM, 0 thử lại)
+void import("./harness/harness-breaker.js").then((m) => m.reapStaleHarnessJobs()).then((n) => { if (n > 0) logger.warn({ n }, "đóng việc harness dở dang sau khởi động lại"); }).catch(() => {});
+// [2026-10-20 02:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.125 Q1 — việc nền dở dang của tiến trình trước: lease hết hạn ⇒ bước đang chạy thành `unknown` (đối soát từ checkpoint), rồi chạy tiếp việc theo kế hoạch
+void Promise.all([import("./jobs/job-store.js"), import("./jobs/quest-runner.js"), import("./jobs/quest-live.js")])
+  .then(async ([store, quest, live]) => {
+    const n = await store.recoverLeases();
+    const m = await quest.resumeQuestJobs(live.liveQuestDeps());
+    if (n > 0 || m > 0) logger.warn({ leases: n, quests: m }, "chạy tiếp việc nền dở dang sau khởi động lại");
+    // [2026-10-21 09:32 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B6 (G127-1) — không chỉ lúc boot: mỗi 5 phút gỡ lease đã hết hạn và chạy tiếp việc dở (idempotent: lease + attempt)
+    setInterval(() => {
+      void store
+        .recoverLeases()
+        .then(() => quest.resumeQuestJobs(live.liveQuestDeps()))
+        .then((k) => { if (k > 0) logger.warn({ quests: k }, "chạy tiếp việc nền dở dang (nhịp 5 phút)"); })
+        .catch(() => undefined);
+    }, 5 * 60_000).unref();
+  })
+  .catch((err) => logger.warn({ err: String(err?.message ?? err).slice(0, 120) }, "không chạy tiếp được việc nền dở dang"));
 // PHASE-0.85 §Z6 (S85-A10): đánh giá cảnh báo vận hành mỗi 5 phút - no-op êm khi chưa có tenant nào
 startAlertEvaluator();
 
 startAllAccounts()
   // Scheduler cần account đã sẵn sàng để lấy api lúc dispatch - khởi động SAU,
   // không phải song song. SCHEDULER_ENABLED=false thì hàm này tự no-op.
-  .then(() => startScheduler())
+  .then(async () => {
+    await startScheduler();
+    // [2026-10-28 06:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B8 — thông báo nhóm đang gửi dở lúc tắt: chạy tiếp (bước đã gửi không gửi lại); cần số đã chạy ⇒ SAU startAllAccounts
+    void import("./broadcast/broadcast-runner.js").then((m) => m.resumeBroadcastRuns()).catch(() => undefined);
+    // D-SCH-CELL-1: job lịch hẹn của chủ/nhân sự hiện lên Lịch/CRM website qua MCP booking.sync_job (no-op khi chưa nối Hub)
+    startScheduledJobMirror();
+  })
   .catch((err) => {
     logger.fatal({ err }, "Khởi động thất bại");
     process.exit(1);

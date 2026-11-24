@@ -2,7 +2,13 @@ import { env } from "../config/env.js";
 import type { AgentProfile } from "../config/agent-store.js";
 import { createLogger } from "../shared/logger.js";
 import { wrapUntrustedContent } from "../agent/tools/wrap-untrusted-content.js";
-import { faqToPersonaSuffix } from "./config-bundle.js";
+import { bizcityToolKeyOf, faqToPersonaSuffix } from "./config-bundle.js";
+import { customerToolsOf } from "../brain-core/mcp/site-tools.js";
+import { bizcityClampMinScore, CONSULT_DEFAULT_MIN_SCORE } from "../agent/consult/consult-pick.js";
+import type { BizCityConsultTurn } from "../agent/turn-axis.js";
+// [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2/B6 — khối `policy` (brain-policy@1) cạnh `consult`
+import { bizcityBrainPolicyOf, type BrainPolicyTurn } from "../agent/policy/brain-policy.js";
+import { standingOfProfile, type StandingSkill } from "../skills/standing.js"; // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3
 
 const log = createLogger("guru-context");
 
@@ -19,21 +25,42 @@ const log = createLogger("guru-context");
  * turn answers without it. Nothing here is written to the DB.
  */
 
+// [2026-10-25 12:52 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.134 S134-C7 (D134-20, web-76 request: Guru vault_folders ⇒ context_scope.folder) — the folders of the Kho tri thức the owner picked for this Guru (scope.vault_folders, site 76ac33f0); [] / absent = none
+/** PURE: valid folder ids only ("30" or "30/lop-tieng-trung"), de-duplicated, ≤ 4, never throws */
+/** [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-L1/B11 — `scope.role` + `scope.domains` of the profile, cleaned (ids /^[a-z_]{2,20}$/, ≤ 20); absent ⇒ {} */
+export function guruScopeOf(p: { scope?: { role?: unknown; domains?: unknown } } | null | undefined): { guruRole?: string; guruDomains?: string[] } {
+  const role = typeof p?.scope?.role === "string" && /^[a-z_]{2,20}$/.test(p.scope.role) ? p.scope.role : undefined;
+  const d = Array.isArray(p?.scope?.domains) ? [...new Set((p!.scope!.domains as unknown[]).filter((x): x is string => typeof x === "string" && /^[a-z_]{2,20}$/.test(x)))].slice(0, 20) : [];
+  return { ...(role ? { guruRole: role } : {}), ...(d.length ? { guruDomains: d } : {}) };
+}
+
+export function vaultFoldersOf(p: { scope?: { vault_folders?: unknown } } | null | undefined): string[] {
+  const raw = p?.scope?.vault_folders;
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((x): x is string => typeof x === "string" && /^[0-9]{2}(\/[a-z0-9-]{1,40})?$/.test(x)))].slice(0, 4);
+}
+
 export type GuruProfile = {
   contract: string;
   guru: { ref: string; etag: string; is_default?: boolean; name?: string };
   instruction: { source: string; text: string; faq?: { q: string; a: string }[] };
-  scope?: { knowledge?: string; contact_block?: string; max_blocks?: number; max_context_chars?: number; notebook_ids?: number[] };
-  /** C-8 (`bizcity-guru-context/1.2`): `engine_rules_text` = hằng ENGINE_RULES của resolver site, cell đặt TRƯỚC instruction */
+  scope?: { /** [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-L1/B11 role-scope@1.1 */ role?: string; domains?: string[]; vault_folders?: string[]; knowledge?: string; contact_block?: string; max_blocks?: number; max_context_chars?: number; notebook_ids?: number[]; customer_tools?: string[]; /** [2026-10-09 03:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2b — D95-20 phạm vi danh mục Woo cho khách; [] = mọi danh mục */ product_cat_ids?: number[] };
+  /** [2026-10-09 03:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G4b — luật bác sĩ (doc 25 §1.5): mặc định {enabled:true, min_score:60}, kẹp 40–90; khoá lạ bỏ */
+  consult?: { enabled?: boolean; min_score?: number };
+  /** [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — brain-policy@1.0.0 (INTERFACES I-1); cell cũ bỏ qua; đọc qua bizcityBrainPolicyOf */
+  policy?: unknown;
   compose?: { prefer?: string; engine_rules?: string; engine_rules_text?: string; engine_rules_version?: string };
+  /** [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — doc 22 K4: the site's approved · always skills for everyone (optional; an older site sends none) */
+  standing?: unknown;
 };
 export type GuruBlock = { kind: string; label?: string; ref?: string; text: string };
 
 type Deps = { fetch?: typeof fetch; now?: () => number };
 
 export const PROFILE_TTL_MS = 300_000;
-const PROFILE_TIMEOUT_MS = 4_000;
-export const CONTEXT_TIMEOUT_MS = 2_500;
+// [2026-10-28 07:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G — turn 14864: the profile (cell → Hub → site) timed out at 4 s ⇒ bundle ⇒ no Kho folders ⇒ the model went to the web. 8 s (the Hub waits ≤ 5 s for the site).
+const PROFILE_TIMEOUT_MS = 12_000; // the Hub now waits ≤ 10 s for the site
+export const CONTEXT_TIMEOUT_MS = 8_000; // was 2_500 (the Hub itself waits 2 s for the site; the cold WordPress boot of both sides came to more)
 /** Nhận mọi bản 1.x (1.0 cũ, 1.2 có luật soạn câu C-8) - trường lạ bỏ qua */
 const CONTRACT_RE = /^bizcity-guru-context\/1\.\d+$/;
 
@@ -60,6 +87,32 @@ export function invalidateGuru(keyId: number, refs: readonly string[]): number {
   return n;
 }
 
+// [2026-11-23 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K10 — which numbers of a key hold a cached profile of these refs (all refs when empty): the invalidate route pulls them again at once
+export function cachedGuruKeys(keyId: number, refs: readonly string[]): { accountId: string; ref: string }[] {
+  const want = new Set(refs);
+  const out: { accountId: string; ref: string }[] = [];
+  for (const k of profiles.keys()) {
+    const [key, accountId = "", ref = ""] = k.split("|");
+    if (Number(key) === keyId && (want.size === 0 || want.has(ref))) out.push({ accountId, ref });
+  }
+  return out;
+}
+
+/**
+ * [2026-11-23 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K10 — the "always · everyone" skills (name + version) this cell holds for one number right now,
+ * from the cached Guru profile(s) of that number (newest wins). `held: false` ⇒ nothing cached: the next message pulls a fresh profile. For the site's "đã nhận" check.
+ */
+export function standingHeld(keyId: number, accountId: string): { held: boolean; items: { name: string; version: number }[]; at: string } {
+  let best: { profile: GuruProfile; at: number } | null = null;
+  for (const [k, v] of profiles) {
+    const [key, acc] = k.split("|");
+    if (Number(key) === keyId && acc === accountId && (!best || v.at > best.at)) best = { profile: v.profile, at: v.at };
+  }
+  if (!best) return { held: false, items: [], at: "" };
+  const items = standingOfProfile((best.profile as { standing?: unknown }).standing).map((s) => ({ name: s.name, version: s.version }));
+  return { held: true, items, at: new Date(best.at).toISOString() };
+}
+
 /** Bản profile đã cache (bất kể tuổi) - A7.1 dùng khi lấy trước quá hạn */
 export function peekGuruProfile(keyId: number, accountId: string, ref: string): GuruProfile | null {
   return profiles.get(`${keyId}|${accountId}|${ref}`)?.profile ?? null;
@@ -69,6 +122,9 @@ export function peekGuruProfile(keyId: number, accountId: string, ref: string): 
 export function guruRefOf(agent: Pick<AgentProfile, "agentRef" | "tenantId">): string | null {
   return agent.tenantId > 0 && /^guru:\d{1,18}$/.test(agent.agentRef) ? agent.agentRef : null;
 }
+
+// [2026-10-28 06:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G — the Hub route is guru:<n> (WordPress matches the raw path): keep the colon of a validated ref, never %3A
+const refPath = (ref: string): string => encodeURIComponent(ref).replace(/%3A/gi, ":");
 
 function base(): string {
   return env.HUB_BASE_URL.replace(/\/+$/, "");
@@ -85,7 +141,7 @@ export async function getGuruProfile(keyId: number, accountId: string, ref: stri
   const k = `${keyId}|${accountId}|${ref}`;
   const hit = profiles.get(k);
   if (hit && now - hit.at < PROFILE_TTL_MS) return hit.profile;
-  const url = `${base()}/zalo-hub/guru/${encodeURIComponent(ref)}?${new URLSearchParams({ key_id: String(keyId), account_id: accountId })}`;
+  const url = `${base()}/zalo-hub/guru/${refPath(ref)}?${new URLSearchParams({ key_id: String(keyId), account_id: accountId })}`;
   try {
     const res = await (deps.fetch ?? globalThis.fetch)(url, {
       method: "GET",
@@ -119,7 +175,7 @@ export async function getGuruContext(
 ): Promise<GuruBlock[] | null> {
   if (!env.CELL_SECRET || keyId <= 0) return null;
   try {
-    const res = await (deps.fetch ?? globalThis.fetch)(`${base()}/zalo-hub/guru/${encodeURIComponent(ref)}/context`, {
+    const res = await (deps.fetch ?? globalThis.fetch)(`${base()}/zalo-hub/guru/${refPath(ref)}/context`, {
       method: "POST",
       headers: headers({ "content-type": "application/json" }),
       body: JSON.stringify({ key_id: keyId, account_id: accountId, thread_id: turn.threadId, query: turn.query.slice(0, 2000) }),
@@ -166,7 +222,58 @@ export type GuruTurn = {
   engineRulesText: string;
   /** Guru có notebook (scope ≠ base) - để lượt biết phải truy xuất tri thức tại cell */
   knowledgeScope: string;
+  /** PHASE-0.91 R-AP-6 (G-C): knowledge tools the Guru opened to customers (read through `guru:public`); [] = none / old site */
+  customerTools: string[];
+  /** [2026-10-25 Johnny Chu - Chu Hoàng Anh] PHASE-0.136 S136-B4 — Kho tri thức folders mapped to this Guru (site `scope.vault_folders`); a CUSTOMER reads only the public ones, the site decides */
+  vaultFolders?: string[];
+  /** [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-L1/B11 — vai Guru + lĩnh vực công cụ (site `scope.role` / `scope.domains`, role-scope@1.1); vắng ⇒ không cắt */
+  guruRole?: string;
+  guruDomains?: string[];
+  /** [2026-10-09 03:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G4b — tư vấn kiểu bác sĩ của Guru; thiếu khoá ⇒ {enabled:true, minScore:60} */
+  consult: BizCityConsultTurn;
+  /** [2026-10-09 03:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-F2b — id product_cat Guru mở cho khách (site đã lọc id có thật); [] = mọi danh mục */
+  productCatIds: number[];
+  /** [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — brain-policy@1 của Guru (null = site chưa gửi ⇒ chạy như trước); guruToolsOff đã ánh xạ sang khoá tool cell */
+  policy: BrainPolicyTurn | null;
+  /** [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — the Guru profile's always-skills for everyone (parsed); absent / old site ⇒ [] */
+  standing?: StandingSkill[];
 };
+
+/**
+ * [2026-10-09 03:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G4b — `consult` của profile ⇒ của lượt (fixture consult/guru.profile.consult.json `expect.consult`)
+ * [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — `policy.match.threshold` (khi có) THAY `consult.min_score`: một nguồn (doc 20 §2 `match`)
+ */
+export function bizcityGuruConsultOf(raw: unknown, policy: Pick<BrainPolicyTurn, "matchThreshold"> | null = null): BizCityConsultTurn {
+  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const minScore = policy?.matchThreshold != null ? bizcityClampMinScore(policy.matchThreshold) : o.min_score === undefined || o.min_score === null ? CONSULT_DEFAULT_MIN_SCORE : bizcityClampMinScore(o.min_score);
+  return { enabled: o.enabled !== false, minScore };
+}
+
+/** [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2 — policy của Guru đang CACHE cho số (không gọi Hub) — overview / client-mcp */
+export function bizcityPeekGuruPolicy(keyId: number, accountId: string, agent: Pick<AgentProfile, "agentRef" | "tenantId"> | null): BrainPolicyTurn | null {
+  const ref = agent ? guruRefOf(agent) : null;
+  const prof = ref ? peekGuruProfile(keyId, accountId, ref) : null;
+  return prof ? bizcityBrainPolicyOf(prof.policy) : null;
+}
+
+/** [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2/B6 — `profile.policy` ⇒ chính sách lượt; `guru_tools_off` ⇒ khoá tool cell (id lạ bỏ) */
+export function bizcityGuruPolicyOf(raw: unknown): BrainPolicyTurn | null {
+  const p = bizcityBrainPolicyOf(raw);
+  if (!p) return null;
+  if (p.warnings.length) log.warn({ warnings: p.warnings.slice(0, 5), version: p.version }, "policy của Guru đã làm sạch (cắt/bỏ phần sai)");
+  return { ...p, guruToolsOff: [...new Set(p.guruToolsOff.map(bizcityToolKeyOf).filter((k): k is string => !!k))] };
+}
+
+export function bizcityProductCatIdsOf(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const out: number[] = [];
+  for (const v of raw) {
+    const n = typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v;
+    if (typeof n === "number" && Number.isInteger(n) && n > 0 && !out.includes(n)) out.push(n);
+    if (out.length >= 200) break;
+  }
+  return out;
+}
 
 /**
  * A7.2: có gọi context của lượt không. Gọi khi Guru có tri thức ngoài base mà cell CHƯA có notebook tại chỗ, hoặc
@@ -199,7 +306,7 @@ export async function guruForTurn(
   deps: Deps = {},
 ): Promise<GuruTurn> {
   const ref = guruRefOf(params.agent);
-  const empty: GuruTurn = { section: "", source: "none", ref: ref ?? "", etag: "", instructionChars: 0, blocks: 0, contact: false, engineRulesText: "", knowledgeScope: "base" };
+  const empty: GuruTurn = { section: "", source: "none", ref: ref ?? "", etag: "", instructionChars: 0, blocks: 0, contact: false, engineRulesText: "", knowledgeScope: "base", customerTools: [], vaultFolders: [], consult: bizcityGuruConsultOf(undefined), productCatIds: [], policy: null };
   if (!ref || !env.CELL_SECRET) return empty;
   const keyId = params.tenantId && params.tenantId > 0 ? params.tenantId : params.agent.tenantId;
   const profile = await getGuruProfile(keyId, params.accountId, ref, deps);
@@ -216,6 +323,7 @@ export async function guruForTurn(
   }
   if (!profile) return { ...empty, section, source: "bundle", blocks, contact };
   const persona = personaFromProfile(profile);
+  const policy = bizcityGuruPolicyOf(profile.policy); // [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B2
   return {
     persona,
     section,
@@ -227,5 +335,13 @@ export async function guruForTurn(
     contact,
     engineRulesText: String(profile.compose?.engine_rules_text ?? "").trim(),
     knowledgeScope: profile.scope?.knowledge ?? "base",
+    customerTools: customerToolsOf(profile.scope?.customer_tools),
+    vaultFolders: vaultFoldersOf(profile),
+    ...guruScopeOf(profile), // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-L1/B11
+    consult: bizcityGuruConsultOf(profile.consult, policy),
+    productCatIds: bizcityProductCatIdsOf(profile.scope?.product_cat_ids),
+    policy,
+    standing: standingOfProfile(profile.standing), // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3
+    // [2026-10-12 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 D100-25 owner-only — bundle cũ còn `journal.guest_capture`/`guest_capture_threads`/`guest_journal_kinds` ⇒ bỏ qua, không đọc, không hành động
   };
 }

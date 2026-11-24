@@ -1,0 +1,39 @@
+{
+  "contract": "cell-output-ready@1.0.0",
+  "name": "cell-output-ready",
+  "notes": "PHASE-0.110 (D110-12). A file the cell made OUTSIDE a chat turn (background job, e.g. the video MoneyPrinter built from the owner's Zalo photos). Cell outbox -> POST <HUB>/wp-json/bizcity/v1/zalo-hub/cell-output-ready (Bearer cell secret) -> Hub (same relay as turn-complete, number resolved by account_id on THAT cell, dedupe on idempotency_key) -> POST {site}/wp-json/bizcity-twin/v1/cell-output-ready with the per-account callback Bearer. The site records one `cell_output_created` per file (NO assistant_message, NO turn count), then pulls the bytes through the Hub by media_id (cell-chat/media/:id) and sideloads them into the media library (hook bizcity-r2 pushes to R2). Idempotent on idempotency_key and on media_id. 4xx dead-letters, 5xx retries 48 h. Only owner (role owner) in phase 1 (D110-10); tenant 0 emits nothing.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/cell-output-ready",
+    "headers": { "Authorization": "Bearer <cell_secret>", "Content-Type": "application/json" },
+    "body": {
+      "event": "cell_output_ready",
+      "contract": "cell-output-ready@1.0.0",
+      "idempotency_key": "cor:7:pv_01JTAA0000000000000000PV01",
+      "trace_id": "01JTAA0000000000000000PV01",
+      "surface": "zalo_personal",
+      "account_id": "100001",
+      "wp_user_id": 0,
+      "role": "owner",
+      "source": "photo_video",
+      "job_id": "pv_01JTAA0000000000000000PV01",
+      "files": [
+        {
+          "contract": "cell-output@1.0.0",
+          "output_id": "co_0123456789abcdef01234567",
+          "kind": "video",
+          "name": "video-tu-anh.mp4",
+          "mime": "video/mp4",
+          "bytes": 8388608,
+          "media_id": "cm_0123456789abcdef01234567",
+          "expires_at": "2026-10-21T13:00:00.000Z",
+          "trace_id": "01JTAA0000000000000000PV01",
+          "session_id": "",
+          "via": "zalo"
+        }
+      ]
+    }
+  },
+  "response": { "status": 200, "body": { "ok": true, "duplicate": false, "stored": 1 } },
+  "response_duplicate": { "status": 200, "body": { "ok": true, "duplicate": true, "stored": 0 } }
+}

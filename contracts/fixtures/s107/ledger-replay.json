@@ -1,0 +1,50 @@
+{
+  "contract": "ledger-close@1",
+  "name": "ledger-replay",
+  "notes": "PHASE-0.107 S107-B8/H11. When a ledger_close answer is `gap` or `mismatch`, the Hub reads the cell ledger rows it is missing. Same auth as other /wp/* routes (Bearer cell secret + X-BizCity-Key-Id; key must match the path). Each item of `events` is EXACTLY the event the cell put (or would put) in the usage batch for that ledger row - same keys and types as usage-batch.v12.json (`llm_usage` without `type`, `tool_usage` with `type`), so the Hub ingests it through the same path (dedupe on request_id). No thread, actor or contact (R-B2B2C). Ordered by ledger_seq, max `limit` 500; `next_seq` = the next seq to ask for, or null when done. Fixed 2026-10-13 12:58 PM (Hub lane report: earlier draft used a custom row shape without purpose/unit/service).",
+  "request": {
+    "method": "GET",
+    "path": "/wp/tenants/123/ledger?from_seq=2&limit=500",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "ledger-close@1",
+      "key_id": 123,
+      "from_seq": 2,
+      "events": [
+        {
+          "type": "tool_usage",
+          "request_id": "zh-123-100123-5521-2-create_image",
+          "key_id": 123,
+          "account_id": 100123,
+          "platform": "zalo_personal",
+          "channel_ref": "zp:100123",
+          "surface": "zalo",
+          "service": "zalo_hub",
+          "purpose": "tool",
+          "tool": "create_image",
+          "tool_kind": "builtin",
+          "provider": "openrouter",
+          "model": "google/gemini-2.5-flash-image",
+          "unit": "image",
+          "units": 1,
+          "provider_cost_usd": 0.039,
+          "tokens_prompt": 0,
+          "tokens_completion": 0,
+          "ledger_seq": 2,
+          "ledger_row_hash": "caa55c0538785199364fed261644e9cf7834f33378417f5d3b325fc6532708fd",
+          "latency_ms": 61200,
+          "is_error": false,
+          "error_code": "",
+          "ts": "2026-10-13T05:31:40Z"
+        }
+      ],
+      "next_seq": null
+    }
+  },
+  "errors": {
+    "key_mismatch": { "status": 403, "body": { "ok": false, "code": "key_mismatch" } }
+  }
+}

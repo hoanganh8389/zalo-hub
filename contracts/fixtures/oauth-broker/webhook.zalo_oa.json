@@ -1,0 +1,23 @@
+{
+  "route": "POST {hub}/wp-json/bizcity/v1/oauth-broker/zalo_oa/webhook",
+  "signature": {
+    "header": "X-ZEvent-Signature",
+    "value": "mac=sha256(app_id + raw_body + timestamp + OA_SECRET_KEY)",
+    "no_secret_configured": 403
+  },
+  "event": {
+    "app_id": "3210976720641736281",
+    "event_name": "user_send_text",
+    "timestamp": "1790000000000",
+    "sender": { "id": "55" },
+    "recipient": { "id": "777" },
+    "message": { "text": "giá?", "msg_id": "m1" }
+  },
+  "oa_of": { "user_*": "recipient.id", "oa_*": "sender.id", "follow|unfollow": "oa_id" },
+  "relay": {
+    "to": "POST {site}/wp-json/bizcity-channel/v1/connect/zalo_oa/relay",
+    "header": "X-BizCity-Relay-Signature: sha256=hmac_sha256(raw_body, sha256(site 1API key))",
+    "site_handoff": "POST bizcity-channel/v1/webhook/zalo_oa/{account _uid}"
+  },
+  "unregistered_oa": { "status": 200, "relayed": 0 }
+}

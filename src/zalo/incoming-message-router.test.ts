@@ -167,7 +167,7 @@ describe("routeIncomingMessage - tin FILE ĐÍNH KÈM ghi passive (group không 
       ACC,
       apiGia,
       SELF,
-      tinFileRaw(threadId, "https://z.vn/file/abc", "ghi-chu.txt", "m-file"),
+      tinFileRaw(threadId, "https://z.vn/file/abc", "nen.zip", "m-file"), // [2026-10-17 12:07 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119: .txt đọc được rồi nên không còn là "đuôi chưa hỗ trợ"; .zip thì vẫn chưa
     );
     // Ghi row NGAY (đồng bộ) nhưng trích chữ + setMessageContent chạy async
     // ngay sau - đợi 1 nhịp cho promise nội bộ chạy xong.

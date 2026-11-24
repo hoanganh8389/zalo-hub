@@ -1,0 +1,35 @@
+{
+  "contract": "group-broadcast@1",
+  "name": "group-broadcast.brain.runs",
+  "notes": [
+    "PHASE-0.146 S146-B8 (doc 21 §5). `GET /wp/brain/broadcast/runs?accountId=&broadcast_ref=&limit=` - mới nhất trước; `counts` luôn cộng đủ `total`; KHÔNG nội dung, KHÔNG `thread_id`. `run_ref` = `BR-` + 10 hex (site không ghim độ dài)."
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/broadcast/runs?accountId=100001&broadcast_ref=BC-2f81a0&limit=10"
+  },
+  "response": {
+    "ok": true,
+    "items": [
+      {
+        "run_ref": "BR-0a0a0a0a0a",
+        "broadcast_ref": "BC-2f81a0",
+        "rev": 3,
+        "origin": "schedule",
+        "state": "completed_partial",
+        "stop_code": "",
+        "counts": {
+          "total": 2,
+          "ok": 1,
+          "failed": 0,
+          "skipped": 1,
+          "pending": 0
+        },
+        "scheduled_for": "2026-10-29T01:30:00.000Z",
+        "started_at": "2026-10-29T01:30:02.000Z",
+        "ended_at": "2026-10-29T01:31:10.000Z",
+        "eta_s": 0
+      }
+    ]
+  }
+}

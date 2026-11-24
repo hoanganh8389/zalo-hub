@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "cf7.form.set_recipient",
+  "connector": "cf7",
+  "label": "Đổi người nhận thư của form (xem trước đã che → xác nhận)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R2",
+  "confirm": "always",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "publish",
+  "journal": {
+    "when": "never",
+    "reason": "thay đổi website - lịch sử ở WordPress + nhật ký MCP"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "cf7.form.set_recipient"
+  },
+  "cell_tools": [
+    "change_form_recipient"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L8: cửa DUY NHẤT đổi nơi thông tin khách điền được gửi tới; một địa chỉ, xem trước đã che, token gắn tham số, giữ địa chỉ cũ để revert. Có mã + unit, chưa ca thật. Cửa của cell: change_form_recipient (hai bước)",
+  "scope": "site",
+  "intents": {
+    "examples": [
+      "đổi email nhận thư của form liên hệ",
+      "cho form gửi về email mới của shop"
+    ],
+    "keywords": [
+      "đổi email nhận form",
+      "đổi người nhận form",
+      "form gửi về email"
+    ]
+  }
+}

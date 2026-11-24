@@ -1,0 +1,36 @@
+{
+  "contract": "executor-registry@1",
+  "connector": "sheets",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "status": "coded",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "id": "sheets.report.summarize",
+  "label": "Tổng hợp thu chi từ sổ",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell",
+    "op": "sheets.report"
+  },
+  "note": "PHASE-0.117 S117-S3: đọc theo trang + cộng bằng mã, không dùng model để cộng",
+  "intents": {
+    "examples": [
+      "tổng hợp thu chi tháng này từ sổ",
+      "báo cáo thu chi tuần trên sheet"
+    ],
+    "keywords": [
+      "tổng hợp thu chi",
+      "báo cáo thu chi",
+      "tổng thu chi tháng"
+    ]
+  }
+}

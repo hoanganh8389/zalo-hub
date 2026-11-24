@@ -23,6 +23,11 @@ const cache = new Map<string, string>();
 const accountCache = new Map<string, Map<string, string>>();
 let loaded = false;
 
+/** [2026-10-12 01:35 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P26 — lets hot paths read tuning only when it costs no DB open */
+export function isSettingsCacheLoaded(): boolean {
+  return loaded;
+}
+
 export function readSetting(key: string): string | undefined {
   if (!loaded) loadSettingsCacheSync();
   return cache.get(key);

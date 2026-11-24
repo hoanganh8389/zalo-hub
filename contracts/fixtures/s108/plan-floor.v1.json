@@ -1,0 +1,62 @@
+{
+  "contract": "plan-floor@1",
+  "name": "plan-floor.v1",
+  "notes": "PHASE-0.108 S108-B2/H1/L21 (Q108-R2/R7 owner-approved 2026-10-13). The cell's price floor for one Zalo-number plan: set on the cell dashboard (Cấu hình › Giá sàn gói số Zalo), pushed to the Hub exactly like token-policy@1 (Bearer = cell secret), read by each client site from the Hub with the site's OWN 1API key. Only two unit prices travel — the cell never sees what a site sells for. The site computes floor(package) = months × (fee_per_number_month + allowance_in_million_tokens × vnd_per_mtok_billed), rounded UP to 1.000 VND (allowance 0 = unlimited ⇒ unlimited_reference_mtok), and blocks saving/ordering a package below it (SOFT guard at the site: 20 §5.4). The Hub keeps ONE record (highest version); an older version is answered 200 {state:'stale'} and ignored, an identical one {state:'unchanged'}. A floor with effective_from in the future is NOT pushed yet (the Hub keeps the old one until then). Not set ⇒ nothing is pushed (never a zero floor) and the site sells with a warning.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/zalo-hub/plan-floor",
+    "headers": { "Authorization": "Bearer <cell secret>", "Content-Type": "application/json" }
+  },
+  "body": {
+    "contract": "plan-floor@1",
+    "cell_id": "zh-hn-1",
+    "floor": {
+      "version": 3,
+      "currency": "VND",
+      "fee_per_number_month": 20000,
+      "vnd_per_mtok_billed": 32000,
+      "unlimited_reference_mtok": 20,
+      "effective_from": "2026-10-14T00:00:00.000Z"
+    }
+  },
+  "responses": {
+    "stored": { "status": 200, "body": { "ok": true, "state": "stored", "version": 3 } },
+    "unchanged": { "status": 200, "body": { "ok": true, "state": "unchanged", "version": 3 } },
+    "stale": { "status": 200, "body": { "ok": true, "state": "stale", "version": 3 } },
+    "invalid": { "status": 400, "body": { "ok": false, "code": "invalid_payload", "reason_bucket": "invalid_param" } },
+    "unauthorized": { "status": 401, "body": { "ok": false, "code": "unauthorized", "reason_bucket": "service_auth_failed" } }
+  },
+  "rules": {
+    "money": "fee_per_number_month and vnd_per_mtok_billed are whole VND, 0 ≤ v ≤ 100000000, and fee + rate > 0 (two zeros mean 'not set', never a floor)",
+    "unlimited_reference_mtok": "number, 0 ≤ v ≤ 100000; a plan with allowance 0 (unlimited) is floored as if it were this many million tokens a month",
+    "version": "positive integer, +1 on every save at the cell; the Hub keeps the highest",
+    "effective_from": "ISO 8601 UTC; the cell pushes only when it is due"
+  },
+  "site_read": {
+    "request": { "method": "GET", "path": "/wp-json/bizcity/v1/zalo-hub/plan-floor", "headers": { "Authorization": "Bearer <site_api_key>" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "contract": "plan-floor@1",
+        "version": "3",
+        "floor": {
+          "fee_per_number_month": 20000,
+          "vnd_per_mtok_billed": 32000,
+          "unlimited_reference_mtok": 20,
+          "effective_from": "2026-10-14T00:00:00.000Z"
+        },
+        "stored_at": "2026-10-13T14:02:11Z"
+      }
+    },
+    "not_set": { "status": 200, "body": { "contract": "plan-floor@1", "version": "", "floor": null } }
+  },
+  "floor_cases": [
+    { "name": "1 month, 4 M tokens", "months": 1, "allowance": 4000000, "expected": 148000 },
+    { "name": "3 months", "months": 3, "allowance": 4000000, "expected": 444000 },
+    { "name": "6 months", "months": 6, "allowance": 4000000, "expected": 888000 },
+    { "name": "12 months", "months": 12, "allowance": 4000000, "expected": 1776000 },
+    { "name": "unlimited uses the reference", "months": 1, "allowance": 0, "expected": 660000 },
+    { "name": "rounds UP to 1.000", "months": 1, "allowance": 1300000, "expected": 62000 },
+    { "name": "no months, no floor", "months": 0, "allowance": 4000000, "expected": 0 }
+  ]
+}

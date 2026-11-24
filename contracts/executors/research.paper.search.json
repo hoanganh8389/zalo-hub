@@ -1,0 +1,40 @@
+{
+  "contract": "executor-registry@1",
+  "id": "research.paper.search",
+  "connector": "cell",
+  "label": "Tìm bài báo khoa học (arXiv, Scholar)",
+  "group": "research",
+  "domain": "research",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "search_arxiv",
+    "search_scholar"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tìm bài báo khoa học về dinh dưỡng trẻ em",
+      "tìm các nghiên cứu khoa học về nhịn ăn gián đoạn",
+      "tra scholar xem có paper nào về RAG"
+    ],
+    "keywords": [
+      "bài báo khoa học",
+      "nghiên cứu khoa học",
+      "paper",
+      "arxiv",
+      "scholar",
+      "công trình nghiên cứu"
+    ]
+  }
+}

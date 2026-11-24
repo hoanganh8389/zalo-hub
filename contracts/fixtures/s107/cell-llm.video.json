@@ -1,0 +1,68 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.video",
+  "notes": "PHASE-0.107 vòng 6 (74) W-R3 · S107-B55. The cell executes Hub `video/router/v1` (generate · faceswap · kling-vto). Same auth/headers/error shape as cell-llm.chat.json (Bearer cell-secret + X-BizCity-Key-Id; X-BizCity-Caller; Idempotency-Key, and `X-Idempotency-Key` is accepted as an alias because the Hub video client sends that one). ASYNC: POST creates a provider task and answers 202 with {success, task_id, status:'pending', ...}; the Hub polls GET /wp/llm/v1/video/status/:task_id (or piapi/status/:task_id - same handler) until status is completed|failed. Create bodies (Hub semantics unchanged): generate = {prompt, model?, image_url?, duration?, aspect_ratio?, negative_prompt?, motion_reference_url?, with_audio?, resolution?} (prompt OR image_url required; `model` empty ⇒ kling/v1-5/pro when the cell has a PiAPI key, else the cell's configured OpenRouter video model); faceswap = {swap_image, target_image}; kling-vto = {human_image, cloth_image}. Model→provider: a PiAPI model (GET /wp/llm/v1/video/models lists them: kling · runway · luma · hailuo · pika · pixverse · wan, the Hub's own MODEL_MAP) runs on PiAPI with the cell's `platform_piapi_api_key`; the model configured in the cell's platform video settings (e.g. bytedance/seedance-2.0-mini) runs on OpenRouter video; anything else ⇒ 422 unknown_model. Response 202 = {success:true, task_id, status:'pending', model, provider, idempotency_replayed:false, x_bizcity} for generate; faceswap/kling-vto = {success, task_id, status, operation:'faceswap'|'kling-vto', idempotency_replayed, x_bizcity}. Idempotency: same key + same request ⇒ 200 with the SAME body and idempotency_replayed:true (also after a cell restart - persisted in gateway_tasks, request hash only, no prompt stored); same key + different request ⇒ 409 idempotency_conflict. Status response 200 (normalised for both providers) = {success:true, task_id, status: pending|processing|completed|failed|staged, progress 0..100, video_url, image_url, output (provider output when completed, else null), error, operation (= the create op, e.g. video.generate), x_bizcity}; the Hub adds cost_usd/user fields itself. Ownership: only the tenant that created the task may poll it (other tenant ⇒ 403 permission_denied, unknown id ⇒ 404 task_not_found - a task the Hub created on its OLD path is unknown to the cell ⇒ the Hub adapter falls back to its path on 404; malformed id ⇒ 422). Accounting: ONE `tool` ledger row per task, written at SUCCESSFUL SUBMISSION (not at completion, never by polling): generate = tool video_generate, unit `segment` (5 s), units = ceil(duration/5), default 5 s ⇒ 1 (Hub prices a segment like its estimate_video_cost); faceswap = piapi_faceswap and kling-vto = piapi_kling_vto, unit `task`, units 1; ledger `model` = video model id / face-swap / kling-vto; identity platform gateway, account web-<key_id>, actor_role system, surface gateway:<caller>. A failed submission bills nothing (only an is_error row with units 0). Neither PiAPI nor OpenRouter reports a refund for a task that fails after submission ⇒ the cell writes NO reversal: status failed + x_bizcity.billed:true tell the Hub, which decides any goodwill credit with its own wallet policy. Polls take no concurrency slot and no budget gate (a tenant out of budget can still collect a task it already paid for). If the cell crashed between submitting and billing, the first poll bills the task once (idempotent by task_id).",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/video/generate",
+    "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123", "X-BizCity-Caller": "video_kling", "Idempotency-Key": "v-1" },
+    "body": { "prompt": "Cảnh biển lúc hoàng hôn", "model": "kling/v1-5/pro", "duration": 10, "aspect_ratio": "16:9" }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "success": true,
+      "task_id": "task-vid-1",
+      "status": "pending",
+      "model": "kling/v1-5/pro",
+      "provider": "piapi",
+      "idempotency_replayed": false,
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "zh-123-web-123-x-8c1b0e7a55d2f9a3-video_generate",
+        "ledger_seq": 18522,
+        "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+        "served_model": "kling/v1-5/pro",
+        "lane": "cell",
+        "op": "video.generate",
+        "tool": "video_generate",
+        "units": { "unit": "segment", "units": 2 },
+        "provider": "piapi",
+        "billed": true
+      }
+    }
+  },
+  "flow": {
+    "replay": { "note": "same Idempotency-Key + same body", "status": 200, "body": { "success": true, "task_id": "task-vid-1", "status": "pending", "model": "kling/v1-5/pro", "provider": "piapi", "idempotency_replayed": true, "x_bizcity": "<same as create>" } },
+    "status_request": { "method": "GET", "path": "/wp/llm/v1/video/status/task-vid-1", "headers": { "Authorization": "Bearer <cell_secret>", "X-BizCity-Key-Id": "123" } },
+    "status_processing": {
+      "status": 200,
+      "body": { "success": true, "task_id": "task-vid-1", "status": "processing", "progress": 40, "video_url": "", "image_url": "", "output": null, "error": "", "operation": "video.generate", "x_bizcity": { "contract": "cell-llm@1", "ledger_seq": 18522, "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 }, "served_model": "kling/v1-5/pro", "lane": "cell", "op": "video.generate", "tool": "video_generate", "units": { "unit": "segment", "units": 2 }, "provider": "piapi", "billed": true } }
+    },
+    "status_completed": {
+      "status": 200,
+      "body": { "success": true, "task_id": "task-vid-1", "status": "completed", "progress": 100, "video_url": "https://cdn.piapi.ai/v.mp4", "image_url": "", "output": { "video_url": "https://cdn.piapi.ai/v.mp4" }, "error": "", "operation": "video.generate", "x_bizcity": { "contract": "cell-llm@1", "ledger_seq": 18522, "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 }, "served_model": "kling/v1-5/pro", "lane": "cell", "op": "video.generate", "tool": "video_generate", "units": { "unit": "segment", "units": 2 }, "provider": "piapi", "billed": true } }
+    },
+    "status_failed": {
+      "status": 200,
+      "body": { "success": true, "task_id": "task-vid-1", "status": "failed", "progress": 0, "video_url": "", "image_url": "", "output": null, "error": "Video generation failed.", "operation": "video.generate", "x_bizcity": { "billed": true, "note": "no reversal row is written - the provider reports no refund" } }
+    },
+    "faceswap": { "request": { "method": "POST", "path": "/wp/llm/v1/video/faceswap", "body": { "swap_image": "https://cdn.example/a.jpg", "target_image": "https://cdn.example/b.jpg" } }, "response": { "status": 202, "body": { "success": true, "task_id": "task-fs-1", "status": "pending", "operation": "faceswap", "idempotency_replayed": false, "x_bizcity": { "op": "video.faceswap", "tool": "piapi_faceswap", "units": { "unit": "task", "units": 1 }, "provider": "piapi", "billed": true } } } },
+    "kling_vto": { "request": { "method": "POST", "path": "/wp/llm/v1/video/kling-vto", "body": { "human_image": "https://cdn.example/h.jpg", "cloth_image": "https://cdn.example/c.jpg" } }, "response": { "status": 202, "body": { "success": true, "task_id": "task-vto-1", "status": "pending", "operation": "kling-vto", "idempotency_replayed": false, "x_bizcity": { "op": "video.kling_vto", "tool": "piapi_kling_vto", "units": { "unit": "task", "units": 1 }, "provider": "piapi", "billed": true } } } },
+    "models": { "request": { "method": "GET", "path": "/wp/llm/v1/video/models" }, "response": { "status": 200, "body": { "success": true, "models": { "kling/v1-5/pro": { "label": "kling/v1-5/pro", "provider": "piapi" }, "bytedance/seedance-2.0-mini": { "label": "bytedance/seedance-2.0-mini", "provider": "openrouter" } } } } },
+    "openrouter_variant": { "note": "model == the cell's configured OpenRouter video model ⇒ provider 'openrouter'; status completed carries video_url from the provider's unsigned_urls[0]", "request_body": { "prompt": "Mèo nhảy", "duration": 6, "aspect_ratio": "9:16", "with_audio": true }, "response_body": { "success": true, "task_id": "or-job-1", "status": "pending", "model": "bytedance/seedance-2.0-mini", "provider": "openrouter", "idempotency_replayed": false } }
+  },
+  "errors": {
+    "invalid_request": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Thiếu prompt hoặc image_url" } } },
+    "unknown_model": { "status": 422, "body": { "error": { "code": "unknown_model", "message": "Model video không hỗ trợ: khong-co/model" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "permission_denied": { "status": 403, "note": "status of a task created by another tenant", "body": { "error": { "code": "permission_denied", "message": "Tác vụ không thuộc khoá này" } } },
+    "task_not_found": { "status": 404, "body": { "error": { "code": "task_not_found", "message": "Không tìm thấy tác vụ", "hint": "Tác vụ không do cell này tạo hoặc đã hết hạn" } } },
+    "idempotency_conflict": { "status": 409, "body": { "error": { "code": "idempotency_conflict", "message": "Idempotency-Key đã dùng cho yêu cầu khác", "hint": "Tạo khoá mới rồi thử lại" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "provider_busy": { "status": 429, "headers": { "Retry-After": "5" }, "body": { "error": { "code": "provider_busy", "message": "piapi 429: ...", "retry_after_s": 5 } } },
+    "video_not_ready": { "status": 503, "body": { "error": { "code": "video_not_ready", "message": "Cell chưa cấu hình khoá nhà cung cấp cho tác vụ này" } } },
+    "provider_not_ready": { "status": 503, "body": { "error": { "code": "provider_not_ready", "message": "piapi: khoá của cell bị nhà cung cấp từ chối" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "piapi 500: ..." } } }
+  }
+}

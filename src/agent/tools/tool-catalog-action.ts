@@ -13,12 +13,19 @@ import { createImageTool } from "./create-image-tool.js";
 import { agentCoMusic, createMusicTool } from "./create-music-tool.js";
 import { agentCoTts, createVoiceTool } from "./create-voice-tool.js";
 import { agentCoVideo, createVideoTool } from "./create-video-tool.js";
+import { createPhotoVideoTool, photoVideoAvailable } from "./create-photo-video-tool.js"; // [2026-10-14 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4
 import { createScheduleTaskTool } from "./schedule-task-tool.js";
 import { createSaveMemoryTool } from "./save-memory-tool.js";
 import { createSendFileTool } from "./send-file-tool.js";
 import { createSendStickerTool } from "./send-sticker-tool.js";
 import { createTagMemberTool } from "./tag-member-tool.js";
 import { createUndoMessageTool } from "./undo-message-tool.js";
+import { createSendSiteMediaTool } from "./site-media.js"; // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.98 S98-M2
+import { createChannelProductCardTool } from "./channel-product-card-tool.js";
+import { createChannelMediaTool } from "./channel-media-tool.js"; // [2026-10-28 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G
+import { createSendOrderPaymentTool } from "./channel-order-payment-tool.js";
+import { createPlaceOrderTool } from "./channel-place-order-tool.js";
+import { createSendProductCardTool } from "./send-product-card-tool.js"; // [2026-10-09 03:33 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-B4
 import type { ToolDefinition } from "./tool-catalog-types.js";
 
 /**
@@ -150,8 +157,10 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
     // Cấu hình TTS RIÊNG từng agent (trang Agents). Chỉ vào schema của agent khi
     // agent đó có đủ base URL + model + key TTS - scope không truyền (trang Tools
     // hỏi hạ tầng chung) thì coi là "được", badge thật do client tính theo agent.
+    // D85-10 Z8-4: Settings ở trang Tools = TTS NỀN TẢNG (platform_tts_*), nguồn duy nhất của agent tenant
+    hasSettings: true,
     available: (scope) => (scope ? agentCoTts({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
-    unavailableHint: "Cấu hình mục Giọng nói (TTS) cho agent này ở trang Agents",
+    unavailableHint: "Agent của tenant: Tools → Tạo giọng nói (voice) → Settings. Agent của cell: mục Giọng nói (TTS) ở trang Agents",
     // Gửi thẳng qua enqueueSend (upload + sendVoice), né trần ngày - CÙNG nhóm
     // với create_image/send_file.
     runsInScheduledTurn: false,
@@ -165,8 +174,13 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
     group: "action",
     // Cấu hình OpenRouter RIÊNG từng agent (trang Agents). Chỉ vào schema khi
     // agent đó có đủ model + key - cùng nếp create_voice/agentCoTts.
+    // D85-10 (2026-10-02): nút Settings ở trang Tools mở cấu hình NỀN TẢNG
+    // (platform_music_*) - đây là nguồn DUY NHẤT agent của tenant (tenantId > 0)
+    // dùng (registry.ts resolveMusic). Agent của cell (tenant 0) vẫn đọc mục
+    // Tạo nhạc riêng ở trang Agents.
+    hasSettings: true,
     available: (scope) => (scope ? agentCoMusic({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
-    unavailableHint: "Cấu hình mục Tạo nhạc cho agent này ở trang Agents",
+    unavailableHint: "Agent của tenant: Tools → Tạo nhạc AI → Settings. Agent của cell: mục Tạo nhạc ở trang Agents",
     // Gửi thẳng qua enqueueSend (câu báo + file), né trần ngày - cùng nhóm
     // create_image/create_voice.
     runsInScheduledTurn: false,
@@ -180,12 +194,28 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
     group: "action",
     // Cấu hình OpenRouter RIÊNG từng agent (trang Agents). Chỉ vào schema khi
     // agent đó có đủ model + key - cùng nếp create_voice/create_music.
+    // D85-10: cùng nếp create_music - Settings = cấu hình NỀN TẢNG (platform_video_*) cho tenant.
+    hasSettings: true,
     available: (scope) => (scope ? agentCoVideo({ tenantId: scope.account.tenantId ?? 0, agent: scope.agent }) : true),
-    unavailableHint: "Cấu hình mục Tạo video cho agent này ở trang Agents",
+    unavailableHint: "Agent của tenant: Tools → Tạo video AI → Settings. Agent của cell: mục Tạo video ở trang Agents",
     // Gửi thẳng qua enqueueSend (câu báo + file), né trần ngày - cùng nhóm
     // create_image/create_music.
     runsInScheduledTurn: false,
     build: (ctx) => createVideoTool(ctx),
+  },
+  {
+    key: "create_photo_video",
+    platform: "zalo",
+    label: "Video từ ảnh",
+    description: "Dựng video dọc có giọng đọc tiếng Việt + phụ đề từ chính các ảnh chủ vừa gửi (chạy nền, gửi lại khi xong)",
+    group: "action",
+    // [2026-10-14 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4 (D110-1/D110-10): chỉ chủ số nhắn riêng. Vào schema khi MoneyPrinter được bật (PHOTO_VIDEO_ENABLED auto + MONEYPRINTER_API_KEY).
+    // Dùng chung hạn mức `create_video` của gói (capabilityOfTool). Chạy nền nên KHÔNG gửi trong lượt; bộ chạy nền gửi bằng deliverProactively (đếm trần).
+    ownerGate: "owner_dm",
+    available: () => photoVideoAvailable(),
+    unavailableHint: "Cần MONEYPRINTER_API_KEY (và MoneyPrinter chạy ở MONEYPRINTER_BASE_URL) trong env/.env của cell; PHOTO_VIDEO_ENABLED=off tắt hẳn",
+    runsInScheduledTurn: false,
+    build: (ctx) => createPhotoVideoTool(ctx),
   },
   {
     key: "tag_member",
@@ -247,5 +277,71 @@ export const ACTION_TOOL_DEFINITIONS: ToolDefinition[] = [
     // Luật số 1 của Hermes: job không được đẻ job
     runsInScheduledTurn: false,
     build: (ctx) => createScheduleTaskTool(ctx),
+  },
+  {
+    // [2026-10-09 03:33 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-B4/F8 — bước ⑤ Gợi ý của luật bác sĩ: thẻ ảnh + giá + link cho món ĐÃ CHỌN trong lượt (ref từ consult-result)
+    key: "send_product_card",
+    platform: "zalo",
+    label: "Gửi thẻ sản phẩm",
+    description: "Gửi thẻ (ảnh, tên, giá, tình trạng, link) của món vừa được gợi ý từ kết quả tìm sản phẩm của website",
+    group: "action",
+    // Chỉ có nghĩa khi lượt có công cụ tìm sản phẩm của website (nơi duy nhất điền axis.consultItems); job_due không gửi thẻ
+    turnAvailable: (t) => !t.axis?.jobDue && (t.axis?.siteTools ?? []).some((d) => d.name === "commerce.search_products"),
+    // Gửi thẳng qua enqueueSend (như send_file) - né trần ngày của lượt theo lịch
+    runsInScheduledTurn: false,
+    build: (ctx) => createSendProductCardTool(ctx),
+  },
+  {
+    // [2026-10-15 Johnny Chu - Chu Hoàng Anh] PHASE-0.109 S70-2 — thẻ sản phẩm của kênh chat (Messenger): xếp hàng, runner gửi sau câu trả lời chữ. Zalo giữ send_product_card (platform zalo)
+    key: "place_order",
+    label: "Đặt hàng cho khách (kênh chat)",
+    description: "Khách tự đặt đơn trong Messenger: xem trước giá từ website, khách xác nhận, tạo đơn + giữ hàng + ghi khách mới vào CRM + gửi QR thanh toán",
+    group: "action",
+    // [2026-10-15 Johnny Chu - Chu Hoàng Anh] PHASE-0.115 S115-W3 — chỉ lượt kênh chat có công cụ website; site mở order.place khi biết khách (header) và chủ không tắt (bizcity_guest_order)
+    turnAvailable: (t) => t.axis?.surface === "channel" && !t.axis?.jobDue && (t.axis?.siteTools ?? []).some((d) => d.name === "commerce.search_products"),
+    runsInScheduledTurn: false,
+    build: (ctx) => createPlaceOrderTool(ctx),
+  },
+  {
+    key: "send_order_payment",
+    label: "Gửi thông tin thanh toán (kênh chat)",
+    description: "Gửi QR chuyển khoản, tài khoản và nút Thanh toán của đơn khách vừa đặt trong Messenger (thông tin lấy từ website)",
+    group: "action",
+    // [2026-10-15 Johnny Chu - Chu Hoàng Anh] PHASE-0.109 S70-3b — chỉ lượt kênh chat có công cụ website (nơi tra đơn); site đối chiếu khách với đơn
+    turnAvailable: (t) => t.axis?.surface === "channel" && !t.axis?.jobDue && (t.axis?.siteTools ?? []).some((d) => d.name === "commerce.search_products"),
+    runsInScheduledTurn: false,
+    build: (ctx) => createSendOrderPaymentTool(ctx),
+  },
+  {
+    key: "send_channel_card",
+    label: "Gửi thẻ sản phẩm (kênh chat)",
+    description: "Xếp thẻ (ảnh, tên, giá, nút xem) của món vừa gợi ý để gửi ngay sau câu trả lời trong Messenger",
+    group: "action",
+    turnAvailable: (t) => t.axis?.surface === "channel" && !t.axis?.jobDue && (t.axis?.siteTools ?? []).some((d) => d.name === "commerce.search_products"),
+    runsInScheduledTurn: false,
+    build: (ctx) => createChannelProductCardTool(ctx),
+  },
+  {
+    // [2026-10-28 09:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G — the original photo of a public Kho note on Messenger (after the text, like a card)
+    key: "send_channel_media",
+    label: "Gửi ảnh gốc từ Kho (kênh chat)",
+    description: "Xếp ảnh gốc (poster, bảng giá) của tài liệu trong Kho tri thức để gửi ngay sau câu trả lời trong Messenger",
+    group: "action",
+    turnAvailable: (t) => t.axis?.surface === "channel" && !t.axis?.jobDue && (t.axis?.siteMedia ?? []).length > 0,
+    runsInScheduledTurn: false,
+    build: (ctx) => createChannelMediaTool(ctx),
+  },
+  {
+    // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.98 S98-M2 (media-out@1) — gửi ẢNH website (sản phẩm, bài viết, thư viện, ảnh bài vừa đăng) thay vì chỉ link
+    key: "send_site_media",
+    platform: "zalo",
+    label: "Gửi ảnh từ website",
+    description: "Gửi ảnh mà công cụ website của lượt này trả về (sản phẩm, bài viết, thư viện ảnh) thẳng vào chat",
+    group: "action",
+    // Chỉ khi lượt có công cụ website (nơi duy nhất điền axis.siteMedia); job_due không gửi
+    // [2026-10-28 02:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-G5 — also when the turn already collected media (Kho photos of a guest turn: no site tool list there)
+    turnAvailable: (t) => !t.axis?.jobDue && ((t.axis?.siteTools ?? []).length > 0 || (t.axis?.siteMedia ?? []).length > 0),
+    runsInScheduledTurn: false,
+    build: (ctx) => createSendSiteMediaTool(ctx),
   },
 ];

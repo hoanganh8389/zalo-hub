@@ -1,0 +1,68 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.music",
+  "notes": "PHASE-0.107 vòng 8 (78) R5 - S107-X3. POST /wp/llm/v1/music. Same conventions as cell-llm.tts.json / cell-llm.chat.json (auth, headers, error envelope, budget gate 402 before the provider, concurrency cap, ledger identity platform `gateway` / account `web-<key_id>` / surface `gateway:<caller or 'music'>`, x_bizcity). The CELL composes with the platform music settings it already has (Dịch vụ nền tảng › Nhạc: provider openrouter (default) | google-ai-studio; same client as the agent tool create_music); the provider key never leaves the cell. Request body = `{prompt (<= 4000 chars; genre, mood, lyrics), model?, format?}`; model / format, when sent, override the cell setting for this call only (format applies to openrouter only: wav | mp3 | flac | opus | pcm16). SYNCHRONOUS, NOT a gateway_tasks job: the music client streams/collects the whole track inside one call (cell timeout MUSIC_GEN_TIMEOUT_MS), so there is no task id and no poll route; the Hub relay must allow >= the cell timeout (use >= 300 s). Response 200 is JSON: `{success:true, audio_b64, mime_type, ext, bytes, provider, model, latency_ms, x_bizcity}`. ACCOUNTING: ONE `tool` ledger row per successful track (tool `music`, unit `track` - the unit the agent create_music tool already meters in; NOT `call`/`task`: one call = one track), units 1, provider cost null, + the Hub `tool_usage` event; NO `llm` row; x_bizcity.billed_usage 0/0/0; the Hub needs a `music` / `track` price row (the cell never prices tools). Provider failure => error row (units 0, ref `<request_id>-err`). Idempotency replay: same key => same body, nothing composed or billed twice. Platform music not configured => 503 music_not_ready. Never returns a key, a key suffix or a base URL.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/music",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Site": "tranghana.vn",
+      "X-BizCity-Caller": "bot_media_music",
+      "Idempotency-Key": "gw:123:mu-0001",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "prompt": "Nhạc nền lofi thư giãn, nhịp chậm, piano và mưa nhẹ",
+      "model": "",
+      "format": "mp3"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "audio_b64": "SUQzBAAAAAAAI1RTU0UAAAAPAAAD...",
+      "mime_type": "audio/mpeg",
+      "ext": "mp3",
+      "bytes": 2914822,
+      "provider": "google-ai-studio",
+      "model": "lyria-3.5",
+      "latency_ms": 41200,
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "gw-123-1c2d3e4f5a6b",
+        "ledger_seq": 18431,
+        "billed_usage": { "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 },
+        "served_model": "lyria-3.5",
+        "lane": "cell",
+        "op": "music",
+        "tool": "music",
+        "units": { "unit": "track", "units": 1 }
+      }
+    }
+  },
+  "ledger_row": {
+    "note": "the cell token_ledger row (entry_kind tool). Event to the Hub: tool_usage {tool:'music', unit:'track', units:1, tool_kind:'builtin', ledger_seq}. No llm row.",
+    "entry_kind": "tool",
+    "tool": "music",
+    "tool_kind": "builtin",
+    "units": 1,
+    "platform": "gateway",
+    "account_id": "web-123",
+    "channel_ref": "gateway",
+    "thread_id": null,
+    "actor_role": "system",
+    "surface": "gateway:bot_media_music",
+    "ref_request_id": "zh-123-web-123-x-gw-123-1c2d3e4f5a6b-music"
+  },
+  "errors": {
+    "missing_prompt": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "Thiếu prompt", "hint": "missing_prompt" } } },
+    "prompt_too_long": { "status": 422, "body": { "error": { "code": "invalid_request", "message": "prompt tối đa 4000 ký tự", "hint": "prompt_too_long" } } },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "music_not_ready": { "status": 503, "body": { "error": { "code": "music_not_ready", "message": "Cell chưa cấu hình dịch vụ tạo nhạc" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "music: Tạo nhạc quá lâu (hơn 240 giây) nên đã dừng" } } }
+  }
+}

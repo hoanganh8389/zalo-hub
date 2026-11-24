@@ -41,7 +41,12 @@ export function createNotebookRememberTool(ctx: Pick<ToolContext, "axis">) {
         );
         if (r === "unavailable") return ketQuaLoi("Số này chưa nối với máy chủ lưu sổ ghi chú - chưa lưu được, nói thật với chủ.");
         if (r === "queued") axis.captured++;
-        return `Đã ghi vào sổ ghi chú ngày ${captureDayLabel(new Date(), botTimeZone())}.`;
+        // [2026-10-23 09:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 — chủ 21:3x: "Ghi nhớ vào sổ ghi chú … cần thông báo đã lưu rõ ràng như bên zalo cá nhân" ⇒ one FIXED receipt
+        // sentence (what was kept, which day, where to see it) instead of the model's own wording; the first sentence stays byte-equal for older readers.
+        const day = captureDayLabel(new Date(), botTimeZone());
+        const said = (title || text).replace(/\s+/g, " ").trim();
+        const quote = said.length > 80 ? `${said.slice(0, 79)}…` : said;
+        return `Đã ghi vào sổ ghi chú ngày ${day}. Trả lời đúng một câu: "✅ Đã ghi vào sổ ghi chú ngày ${day} (Bộ não thứ hai): “${quote}”. Anh nhắn 'mở bản đồ não' để xem lại." KHÔNG thêm mã sổ tự bịa.`;
       } catch (err) {
         return ketQuaLoi(`Ghi nhớ lỗi: ${err instanceof Error ? err.message : String(err)}`);
       }

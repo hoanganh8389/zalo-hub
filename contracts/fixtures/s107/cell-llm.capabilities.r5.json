@@ -1,0 +1,15 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.capabilities.r5",
+  "notes": "PHASE-0.107 vòng 8 (78) W-R5 · S107-X3 - ADDITIVE to cell-llm.capabilities.r4b.json (all earlier keys unchanged). GET /wp/llm/v1/capabilities now also returns areas.tts / areas.music (true = the cell implements the area), ready.tts = the platform TTS settings are complete for the chosen provider, ready.music = the platform music settings are complete, and `ops` gains `tts: ['audio/speech']` and `music: ['music']` (the paths after POST /wp/llm/v1/). The Hub sends TTS / music to the cell only when areas[<area>] AND ready[<area>] are true. Never returns a key, a key suffix or a base URL.",
+  "request": { "method": "GET", "path": "/wp/llm/v1/capabilities", "headers": { "Authorization": "Bearer <cell_secret>" } },
+  "response": {
+    "status": 200,
+    "body": {
+      "areas": { "tts": true, "music": true },
+      "ready": { "tts": true, "music": true },
+      "ops": { "tts": ["audio/speech"], "music": ["music"] }
+    }
+  },
+  "variants": { "not_configured": { "ready": { "tts": false, "music": false } } }
+}

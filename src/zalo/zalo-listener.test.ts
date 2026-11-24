@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
-import { startListener } from "./zalo-listener.js";
+import { isSessionConflictClose, reconnectDelayMs, startListener } from "./zalo-listener.js";
 
 /**
  * Lỗi ĐÃ XẢY RA THẬT: `Listener` của zca-js kế thừa `EventEmitter` của Node,
@@ -76,5 +76,25 @@ describe("startListener - lỗi kết nối KHÔNG được làm sập process",
     stop();
 
     assert.equal(daGoiStop, true);
+  });
+});
+
+describe("reconnectDelayMs - phiên khác giữ nick không được đá qua đá lại", () => {
+  it("3000/3003 là xung đột phiên, mã khác thì không", () => {
+    assert.equal(isSessionConflictClose(3000), true);
+    assert.equal(isSessionConflictClose(3003), true);
+    assert.equal(isSessionConflictClose(1006), false);
+  });
+
+  it("đóng thường lùi 1s,2s,4s... tối đa 60s", () => {
+    assert.equal(reconnectDelayMs(0, 1006), 1000);
+    assert.equal(reconnectDelayMs(3, 1006), 8000);
+    assert.equal(reconnectDelayMs(20, 1006), 60_000);
+  });
+
+  it("xung đột phiên lùi 30s trở lên, tối đa 5 phút", () => {
+    assert.equal(reconnectDelayMs(0, 3000), 30_000);
+    assert.equal(reconnectDelayMs(1, 3000), 60_000);
+    assert.equal(reconnectDelayMs(20, 3003), 300_000);
   });
 });

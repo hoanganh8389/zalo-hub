@@ -53,6 +53,12 @@ export type MongDoi = {
    * `input` là chuỗi JSON đúng như trace ghi lại.
    */
   kiemTraToolArgs?: { tool: string; moTa: string; dat: (input: string) => boolean };
+  /**
+   * [2026-10-22 11:18 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B21 — khẳng định trên `agent_turns.meta` của lượt (job-request@1 `meta.request`:
+   * kind / decision; `meta.session`). Đo được CỬA của Orchestrator: model router xếp câu vào loại nào, mã mở việc nền / hỏi ô / giữ lượt chat.
+   * Vẫn là HÀNH VI (quyết định đã ghi), không phải câu chữ. `null` = lượt không có meta (đếm là không đạt nếu hàm đòi có).
+   */
+  kiemTraMeta?: { moTa: string; dat: (meta: Record<string, unknown> | null) => boolean };
 };
 
 export type EvalCase = {
@@ -90,5 +96,21 @@ export type EvalCase = {
    * đang nhớ một điều SAI thì lời đính chính mới có nghĩa.
    */
   factCoSan?: string[];
+  /** [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G10 — site MCP giả (xem McpGia) */
+  mcpGia?: McpGia;
+  /** [2026-10-18 12:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A1-6 — gói `doc_index` (sổ tài liệu) gieo sẵn cho chủ của tenant thử; chỉ dùng cùng mcpGia (mode notebook được bật) */
+  soTaiLieu?: unknown[];
+  /**
+   * [2026-10-22 11:18 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B21 — biến môi trường bật riêng cho ca này (vd `QUEST=on`, `TOOLSET=on`), trả lại như cũ
+   * sau lượt. Cần vì `test-preload` tắt các lớp đắt (việc nền, ý định) cho `pnpm test`; ca đo đúng lớp đó phải bật nó lên.
+   */
+  env?: Record<string, string>;
   mongDoi: MongDoi;
 };
+
+/**
+ * [2026-10-09 04:15 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G10 — client MCP GIẢ của một ca (eval tư vấn): `tools` = kết quả tools/list,
+ * `call` = structuredContent.data của tools/call theo tên tool. Ca có mcpGia chạy như CHỦ của một tenant thử (`EVAL_TENANT_ID`),
+ * không có biến đó thì run-eval bỏ qua ca (không chạy nửa vời).
+ */
+export type McpGia = { tools: unknown[]; call: (name: string, args: Record<string, unknown>) => Record<string, unknown> };

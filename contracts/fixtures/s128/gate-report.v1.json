@@ -1,0 +1,208 @@
+{
+  "contract": "gate-report@1.0.0",
+  "notes": "PHASE-0.128 W1 S128-B6 (R-PROMPT-CHAIN PC-4 v2) — one report per attempt, five layers G1…G5 in order, closed codes (gate/gate-codes.ts), verdict refuse > wait_approval > fix > ask_owner_once > pass. Built by runGates; the compact layers ride in link-trace.gate.layers.",
+  "valid": [
+    {
+      "contract": "gate-report@1.0.0",
+      "job_id": "job_mvj6kyr82529e1fa0658",
+      "step_id": "ghi_so",
+      "attempt": 1,
+      "schema_id": "ledger.write.v1",
+      "side_effect": "write",
+      "gates": [
+        {
+          "g": "G1",
+          "name": "schema",
+          "result": "pass"
+        },
+        {
+          "g": "G2",
+          "name": "permission",
+          "result": "pass",
+          "tool_calls": 1,
+          "max": 12
+        },
+        {
+          "g": "G3",
+          "name": "evidence",
+          "result": "skip",
+          "refs": 0,
+          "verified": 0
+        },
+        {
+          "g": "G4",
+          "name": "business",
+          "result": "pass"
+        },
+        {
+          "g": "G5",
+          "name": "approval",
+          "result": "pass",
+          "risk": "R1"
+        }
+      ],
+      "verdict": "pass",
+      "ask": null,
+      "fix": null,
+      "on_timeout": "apply_suggest"
+    },
+    {
+      "contract": "gate-report@1.0.0",
+      "job_id": "job_mvj6kyr82529e1fa0658",
+      "step_id": "ghi_so",
+      "attempt": 1,
+      "schema_id": "ledger.write.v1",
+      "side_effect": "write",
+      "gates": [
+        {
+          "g": "G1",
+          "name": "schema",
+          "result": "pass"
+        },
+        {
+          "g": "G2",
+          "name": "permission",
+          "result": "pass",
+          "tool_calls": 1,
+          "max": 12
+        },
+        {
+          "g": "G3",
+          "name": "evidence",
+          "result": "skip",
+          "refs": 0,
+          "verified": 0
+        },
+        {
+          "g": "G4",
+          "name": "business",
+          "result": "warn",
+          "code": "required_missing",
+          "field": "doi_tuong",
+          "suggest": "Khách lẻ",
+          "policy": "ask_once_then_default"
+        },
+        {
+          "g": "G5",
+          "name": "approval",
+          "result": "pass",
+          "risk": "R1"
+        }
+      ],
+      "verdict": "ask_owner_once",
+      "ask": {
+        "field": "doi_tuong",
+        "question": "Khoản này của ai (khách / người nộp) ạ?",
+        "suggest": "Khách lẻ",
+        "max_asks_per_step": 1
+      },
+      "fix": null,
+      "on_timeout": "apply_suggest"
+    },
+    {
+      "contract": "gate-report@1.0.0",
+      "job_id": "job_mvj6kyr82529e1fa0658",
+      "step_id": "ghi_so",
+      "attempt": 1,
+      "schema_id": "ledger.write.v1",
+      "side_effect": "write",
+      "gates": [
+        {
+          "g": "G1",
+          "name": "schema",
+          "result": "pass"
+        },
+        {
+          "g": "G2",
+          "name": "permission",
+          "result": "refuse",
+          "code": "tool_not_allowed",
+          "field": "send_zalo_message",
+          "tool_calls": 1,
+          "max": 12
+        },
+        {
+          "g": "G3",
+          "name": "evidence",
+          "result": "skip",
+          "refs": 0,
+          "verified": 0
+        },
+        {
+          "g": "G4",
+          "name": "business",
+          "result": "pass"
+        },
+        {
+          "g": "G5",
+          "name": "approval",
+          "result": "pass",
+          "risk": "R1"
+        }
+      ],
+      "verdict": "refuse",
+      "ask": null,
+      "fix": null,
+      "on_timeout": "refuse"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "a worker verdict 'ok' does not exist — only the Gate decides",
+      "base": 0,
+      "patch": {
+        "verdict": "ok"
+      },
+      "code": "invalid_enum_value"
+    },
+    {
+      "why": "four layers are not a report",
+      "base": 0,
+      "patch": {
+        "gates": [
+          {
+            "g": "G1",
+            "name": "schema",
+            "result": "pass"
+          },
+          {
+            "g": "G2",
+            "name": "permission",
+            "result": "pass",
+            "tool_calls": 1,
+            "max": 12
+          },
+          {
+            "g": "G3",
+            "name": "evidence",
+            "result": "skip",
+            "refs": 0,
+            "verified": 0
+          },
+          {
+            "g": "G4",
+            "name": "business",
+            "result": "pass"
+          }
+        ]
+      },
+      "code": "too_small"
+    },
+    {
+      "why": "an ask needs its suggestion (R-ASK-SUGGEST)",
+      "base": 1,
+      "patch": {
+        "ask.suggest": null
+      },
+      "code": "invalid_type"
+    },
+    {
+      "why": "no free field",
+      "base": 0,
+      "patch": {
+        "owner_ok": true
+      },
+      "code": "unrecognized_keys"
+    }
+  ]
+}

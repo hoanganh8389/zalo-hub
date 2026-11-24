@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import type { PlatformMediaView } from "../dashboard-api-client";
 import { AgentApifySection } from "./agent-apify-section";
 import type { AgentDetailForm } from "./agent-detail-form";
 import { AgentModelSection } from "./agent-model-section";
+import { AgentPlatformMediaNote } from "./agent-platform-media-note";
 import { AgentMusicSection } from "./agent-music-section";
 import { AgentSttSection } from "./agent-stt-section";
 import { AgentToolsSection } from "./agent-tools-section";
@@ -24,6 +26,9 @@ export function AgentFormLayout({
   onChange,
   soTaiKhoan,
   agentId,
+  tenantId = 0,
+  platformMedia = null,
+  platformMediaLoi = false,
 }: {
   danhTinh: ReactNode;
   form: AgentDetailForm;
@@ -31,7 +36,13 @@ export function AgentFormLayout({
   soTaiKhoan: number;
   /** id agent đã lưu (màn Sửa) - cho nút Test kết nối lấy key đã lưu. Màn Tạo bỏ trống. */
   agentId?: string;
+  /** D85-10 Z8-1: > 0 = agent của tenant - nhạc/video/TTS đọc cấu hình NỀN TẢNG, các mục riêng thay bằng ghi chú. Màn Tạo luôn 0 (dashboard chỉ tạo agent của cell) */
+  tenantId?: number;
+  /** Trạng thái nền tảng cho ghi chú (chỉ cần khi tenantId > 0) */
+  platformMedia?: PlatformMediaView | null;
+  platformMediaLoi?: boolean;
 }) {
+  const laTenant = tenantId > 0;
   return (
     <div className="space-y-5">
       {/* Danh tính bên trái, Model bên phải - hai nhóm ngắn, xếp dọc nối nhau
@@ -44,16 +55,36 @@ export function AgentFormLayout({
         <AgentModelSection form={form} onChange={onChange} agentId={agentId} />
       </div>
       {/* Giọng nói (TTS) chiếm trọn bề ngang: base URL + model + giọng + key */}
-      <AgentTtsSection form={form} onChange={onChange} agentId={agentId} />
+      {laTenant ? (
+        <AgentPlatformMediaNote kind="tts" view={platformMedia} loadError={platformMediaLoi} />
+      ) : (
+        <AgentTtsSection form={form} onChange={onChange} agentId={agentId} />
+      )}
       {/* Giọng nói đến (STT) chiếm trọn bề ngang: base URL + model + key -
           đặt ngay cạnh TTS cho dễ tìm (2 mặt của cùng một khái niệm giọng nói) */}
-      <AgentSttSection form={form} onChange={onChange} agentId={agentId} />
+      {laTenant ? (
+        <AgentPlatformMediaNote kind="stt" view={platformMedia} loadError={platformMediaLoi} />
+      ) : (
+        <AgentSttSection form={form} onChange={onChange} agentId={agentId} />
+      )}
       {/* Tạo nhạc chiếm trọn bề ngang: model + voice + format + key */}
-      <AgentMusicSection form={form} onChange={onChange} agentId={agentId} />
+      {laTenant ? (
+        <AgentPlatformMediaNote kind="music" view={platformMedia} loadError={platformMediaLoi} />
+      ) : (
+        <AgentMusicSection form={form} onChange={onChange} agentId={agentId} />
+      )}
       {/* Tạo video chiếm trọn bề ngang: model + key */}
-      <AgentVideoSection form={form} onChange={onChange} agentId={agentId} />
+      {laTenant ? (
+        <AgentPlatformMediaNote kind="video" view={platformMedia} loadError={platformMediaLoi} />
+      ) : (
+        <AgentVideoSection form={form} onChange={onChange} agentId={agentId} />
+      )}
       {/* Cào dữ liệu (Apify) chiếm trọn bề ngang: token + 4 actor, mỗi ô 1 dòng */}
-      <AgentApifySection form={form} onChange={onChange} />
+      {laTenant ? (
+        <AgentPlatformMediaNote kind="apify" view={platformMedia} loadError={platformMediaLoi} />
+      ) : (
+        <AgentApifySection form={form} onChange={onChange} />
+      )}
       {/* Công cụ chiếm trọn bề ngang: mỗi dòng có mô tả riêng - nhét
           vào nửa màn là mô tả vỡ dòng liên tục */}
       <AgentToolsSection

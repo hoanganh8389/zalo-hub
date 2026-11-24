@@ -46,13 +46,19 @@ const toRow = (r: Row): ThreadRow => ({
   pausedUntil: r.paused_until,
 });
 
-/** Ghi nhận 1 tin đến cho thread (tạo mới nếu chưa có). displayName rỗng = giữ tên cũ. */
+/**
+ * Ghi nhận 1 tin đến cho thread (tạo mới nếu chưa có). displayName rỗng = giữ tên cũ.
+ * PHASE-0.91 R-CLIENT-TREE: `platform`/`channelRef` = kênh đã nhận thread (mặc định Zalo, kênh = số). Chỉ ghi lúc TẠO -
+ * kênh của một thread không đổi, nên không nằm trong phần update.
+ */
 export async function recordThreadActivity(params: {
   accountId: string;
   threadId: string;
   threadType: number;
   displayName: string;
   lastSenderName: string;
+  platform?: string;
+  channelRef?: string;
 }): Promise<void> {
   const db = getDb();
   await db.run(
@@ -69,6 +75,8 @@ export async function recordThreadActivity(params: {
           "last_message_at",
           "last_sender_name",
           "summary",
+          "platform",
+          "channel_ref",
         ],
         conflict: ["account_id", "thread_id"],
         update: {
@@ -77,6 +85,10 @@ export async function recordThreadActivity(params: {
           last_sender_name: "EXCLUDED.last_sender_name",
           // Tên mới chỉ ghi đè khi không rỗng (tin sau có thể thiếu tên)
           display_name: "CASE WHEN EXCLUDED.display_name != '' THEN EXCLUDED.display_name ELSE display_name END",
+          // dòng tạo trước bằng đường khác (placeholder, backfill) còn kênh rỗng: điền một lần, sau đó không bao giờ đổi.
+          // platform đứng TRƯỚC channel_ref - MySQL tính SET từ trái sang phải, channel_ref lúc này vẫn là giá trị cũ
+          platform: "CASE WHEN channel_ref = '' THEN EXCLUDED.platform ELSE platform END",
+          channel_ref: "CASE WHEN channel_ref = '' THEN EXCLUDED.channel_ref ELSE channel_ref END",
         },
       },
       db.dialect,
@@ -91,8 +103,34 @@ export async function recordThreadActivity(params: {
       nowIso(),
       params.lastSenderName,
       "",
+      params.platform || "zalo",
+      params.channelRef || params.accountId,
     ],
   );
+}
+
+export type ThreadTurnStatus = "ok" | "error" | "blocked" | "skipped";
+
+/**
+ * PHASE-0.91 doc 81 §1.3 - kết thúc 1 lượt: kết quả + vai đã quyết (không đọc nội dung) cho trang Sessions.
+ * Vai bỏ trống = giữ vai cũ (lượt hẹn giờ, lượt bị chặn trước khi quyết vai). Không bao giờ ném lỗi: một lần ghi sổ
+ * hỏng không được làm hỏng lượt đã trả lời.
+ */
+export async function markThreadTurn(
+  accountId: string,
+  threadId: string,
+  o: { status: ThreadTurnStatus; role?: string | null },
+): Promise<void> {
+  const role = o.role === "owner" || o.role === "staff" || o.role === "customer" ? o.role : null;
+  await getDb()
+    .run("UPDATE threads SET last_turn_status = ?, last_turn_at = ?, role = COALESCE(?, role) WHERE account_id = ? AND thread_id = ?", [
+      o.status,
+      nowIso(),
+      role,
+      accountId,
+      threadId,
+    ])
+    .catch(() => undefined);
 }
 
 /** Bot có được phép trả lời thread này không. Thread chưa từng thấy = có. */
@@ -156,6 +194,12 @@ export async function hasDisplayName(accountId: string, threadId: string): Promi
     [accountId, threadId],
   );
   return row !== undefined && row.display_name !== "";
+}
+
+/** [2026-10-19 11:18 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 B10 — tên hiển thị của thread (nhóm) để điền tin báo thư ký; "" khi chưa có */
+export async function getThreadDisplayName(accountId: string, threadId: string): Promise<string> {
+  const row = await getDb().get<{ display_name: string }>("SELECT display_name FROM threads WHERE account_id = ? AND thread_id = ?", [accountId, threadId]);
+  return row?.display_name ?? "";
 }
 
 /** `undefined` = thread chưa tồn tại (khác với đã tồn tại nhưng type chưa rõ = -1) */

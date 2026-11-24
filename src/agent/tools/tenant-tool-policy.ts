@@ -1,5 +1,6 @@
-import { decideCapability, decideOwnerMode, TENANT_UNAVAILABLE_TOOLS, type CapReason } from "../../brain-core/entitlement/capability.js";
+import { decideCapability, decideOpenCapability, decideOwnerMode, decideVertical, TENANT_UNAVAILABLE_TOOLS, type CapReason } from "../../brain-core/entitlement/capability.js";
 import { peekSnapshot } from "../../brain-core/entitlement/store.js";
+import { photoVideoEnabled } from "../../video/moneyprinter-client.js"; // [2026-10-14 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4
 import { spentSince } from "../../brain-core/entitlement/spend-counter.js";
 import {
   resolveApify,
@@ -36,11 +37,13 @@ const REGISTRY_CHECK: Partial<Record<string, (scope: ProviderScope) => { ok: boo
   stt: resolveStt,
   create_music: resolveMusic,
   create_video: resolveVideo,
+  // [2026-10-14 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4: nhà cung cấp của video từ ảnh là MoneyPrinter của chính cell (env), không phải registry OpenRouter của create_video
+  create_photo_video: () => ({ ok: photoVideoEnabled() }),
   scrape_social_data: resolveApify,
   read_image: resolveVisionSidecar,
 };
 
-export type ToolDecision = { ok: true; cap: import("../../brain-core/entitlement/schema.js").ToolCapability | null } | { ok: false; reason: CapReason };
+export type ToolDecision = { ok: true; cap: import("../../brain-core/entitlement/schema.js").ToolCapability | null } | { ok: false; reason: CapReason; resets_at?: string };
 
 /**
  * Quyết định MỘT tool cho MỘT account của tenant, tại thời điểm gọi (đọc snapshot cache đồng bộ -
@@ -73,4 +76,14 @@ export function toolDecisionForTenant(toolKey: string, tenantId: number, agent: 
 /** PHASE-0.87 BC-4 - plan gate of an agent mode for a tenant (cell owner `tenantId <= 0` ⇒ always allowed) */
 export function ownerModeAllowedForTenant(mode: string, tenantId: number): boolean {
   return tenantId <= 0 || decideOwnerMode(peekSnapshot(tenantId), mode);
+}
+
+/** PHASE-0.89 S89-C2: the plan lets this tenant use the whole site-MCP tool group (`mcp_site`); silent snapshot ⇒ yes; cell-local tenant 0 always */
+export function mcpSiteAllowedForTenant(tenantId: number): boolean {
+  return tenantId <= 0 || decideOpenCapability(peekSnapshot(tenantId), "mcp_site").ok;
+}
+
+/** PHASE-0.89 S89-B11: the plan lets this tenant use the vertical brain mode (cell-local tenant 0 always can) */
+export function verticalAllowedForTenant(verticalId: string, tenantId: number): boolean {
+  return tenantId <= 0 || decideVertical(peekSnapshot(tenantId), verticalId);
 }

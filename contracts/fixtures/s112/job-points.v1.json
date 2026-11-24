@@ -1,0 +1,43 @@
+{
+  "contract": "job-points@1",
+  "name": "job-points.v1",
+  "notes": "PHASE-0.112 S112-B10 (doc 20 §5-§6; chủ duyệt D112-9 bảng điểm, D112-11 hiệu quả là hệ số). Bảng điểm hoàn thành của MỘT kết quả + công thức điểm hiệu quả. Runtime của cell KHÔNG đọc thư mục contracts/: `src/brain-core/activity/job-points.ts` mang bản sao và test khẳng định hai bên bằng nhau. Đổi điểm = tăng `rev` + chạy lại `contracts:checksum`; việc đã tính giữ `points_rev` cũ ở `job_outcomes`. Khoá của `task_points` là `activity_label` của công cụ (doc 10 §3). `reply` chỉ tính cho khách, trần `reply_cap_per_customer_per_day` lượt / khách / ngày. Việc hỏng 0 điểm. Hiệu quả 0-20 so với trung vị `r` của mọi số đủ việc trên cell (r = điểm / (token / 10000)); `maturity_factor` = 0.8 + 0.02 × hiệu quả (1 khi chưa chấm được).",
+  "rev": "job-points@1:2026-10-17",
+  "reply_points": 1,
+  "reply_cap_per_customer_per_day": 20,
+  "automation_points": 3,
+  "other_task_points": 2,
+  "task_points": {
+    "nhắc việc": 2,
+    "gửi tệp": 2,
+    "bình chọn": 2,
+    "ảnh": 3,
+    "tài liệu": 3,
+    "bảng tính": 3,
+    "bài trình chiếu": 3,
+    "giọng nói": 3,
+    "video": 5,
+    "video từ ảnh": 5,
+    "nhạc": 5,
+    "lịch hẹn": 5,
+    "đơn hàng": 10,
+    "trang": 3,
+    "landing": 3
+  },
+  "efficiency": {
+    "min_jobs_30d": 20,
+    "window_days": 30,
+    "formula": "clamp(10 + 5*log2(r/median_r), 0, 20)",
+    "maturity_factor": { "base": 0.8, "per_point": 0.02, "when_null": 1 },
+    "cases": [
+      { "name": "bằng trung vị", "points": 120, "billed_tokens": 100000, "jobs_done": 40, "median_r": 12, "expect": 10 },
+      { "name": "gấp đôi trung vị", "points": 240, "billed_tokens": 100000, "jobs_done": 40, "median_r": 12, "expect": 15 },
+      { "name": "gấp bốn trung vị (trần 20)", "points": 480, "billed_tokens": 100000, "jobs_done": 40, "median_r": 12, "expect": 20 },
+      { "name": "một nửa trung vị", "points": 60, "billed_tokens": 100000, "jobs_done": 40, "median_r": 12, "expect": 5 },
+      { "name": "kém hơn nhiều: sàn 0", "points": 1, "billed_tokens": 1000000, "jobs_done": 40, "median_r": 12, "expect": 0 },
+      { "name": "dưới 20 việc: chưa chấm", "points": 120, "billed_tokens": 100000, "jobs_done": 19, "median_r": 12, "expect": null },
+      { "name": "không có token: chưa chấm", "points": 120, "billed_tokens": 0, "jobs_done": 40, "median_r": 12, "expect": null },
+      { "name": "không có trung vị: chưa chấm", "points": 120, "billed_tokens": 100000, "jobs_done": 40, "median_r": null, "expect": null }
+    ]
+  }
+}

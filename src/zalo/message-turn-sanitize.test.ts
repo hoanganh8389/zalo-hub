@@ -165,7 +165,8 @@ describe("processBatch - làm sạch đầu ra trước khi gửi", () => {
 
     assert.equal(daGui.length, 1, "phải nhắn đúng một câu lỗi");
     assert.ok(!daGui[0]!.includes("Quy tắc an toàn"), `nội dung rò lọt xuống Zalo: ${daGui[0]}`);
-    assert.match(daGui[0]!, /trục trặc kỹ thuật/);
+    // [2026-10-19 07:55 PM Johnny Chu - Chu Hoàng Anh] câu báo lỗi chung đổi theo lời chủ (send-reply-in-parts.ts TECHNICAL_ERROR_REPLY)
+    assert.match(daGui[0]!, /em đang xử lý/);
 
     // KHÔNG ghi câu lỗi vào history - nó là thông báo hệ thống
     const cuaBot = (await historyStore.getRecentMessages(ACC, THREAD)).filter((m) => m.role === "assistant");

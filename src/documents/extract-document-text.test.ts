@@ -279,7 +279,7 @@ describe("extractXlsxText", () => {
 
 describe("extractDocumentText - dispatch", () => {
   it("đuôi lạ -> throw thay vì âm thầm trả rỗng", async () => {
-    await assert.rejects(() => extract.extractDocumentText(Buffer.from("x"), "txt"));
+    await assert.rejects(() => extract.extractDocumentText(Buffer.from("x"), "exe")); // [2026-10-17 12:06 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119: txt đọc được rồi, đuôi lạ lấy "exe"
   });
 
   it("dispatch đúng hàm theo từng đuôi hỗ trợ", async () => {
@@ -302,7 +302,8 @@ describe("isSupportedDocumentExtension", () => {
     assert.equal(extract.isSupportedDocumentExtension("docx"), true);
     assert.equal(extract.isSupportedDocumentExtension("xlsx"), true);
     assert.equal(extract.isSupportedDocumentExtension("pptx"), true);
-    assert.equal(extract.isSupportedDocumentExtension("txt"), false);
+    assert.equal(extract.isSupportedDocumentExtension("txt"), true); // [2026-10-17 12:06 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119: chữ thuần được hỗ trợ
+    assert.equal(extract.isSupportedDocumentExtension("exe"), false);
     assert.equal(extract.isSupportedDocumentExtension(""), false);
   });
 });

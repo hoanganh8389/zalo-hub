@@ -20,7 +20,7 @@ import { isOwnerSender } from "./owner-sender.js";
 export type TurnRole = "owner" | "staff" | "customer";
 export type RoleEvidence = "owner_uid_match" | "staff_uid_match" | "default_customer";
 export type TurnBlock = "base" | "owner_agent";
-export type TurnSurface = "zalo_personal" | "twinchat" | "gpt";
+export type TurnSurface = "zalo_personal" | "twinchat" | "gpt" | "channel";
 
 /** Roles that get the Owner Agent block (mode-gated tools/packs, own notebook). Owner-only gates stay `role === "owner"`. */
 export function isAgentRole(role: TurnRole | string | undefined): role is "owner" | "staff" {
@@ -37,6 +37,8 @@ export type TurnRoleResult =
       blocks: TurnBlock[];
       /** owner/staff: the principal of the turn (never logged) */
       userHash: string;
+      /** S97-L1: WP caps of that principal as projected by the site; undefined ⇒ bundle older than owner-agent-block@1.5 */
+      caps?: string[];
       /** capture switches of THAT principal (all false for a customer) */
       capture: { files: boolean; remember: boolean };
     };
@@ -75,6 +77,7 @@ export function resolveTurnRole({ account, latest }: TurnRoleInput): TurnRoleRes
       modes: [...principal.modes],
       blocks: ["base", "owner_agent"],
       userHash: principal.userHash,
+      ...(principal.caps ? { caps: [...principal.caps] } : {}),
       capture: { files: oa!.capture.files !== false, remember: oa!.capture.remember !== false },
     };
   }
@@ -89,6 +92,7 @@ export function resolveTurnRole({ account, latest }: TurnRoleInput): TurnRoleRes
         modes: [...s.modes],
         blocks: ["base", "owner_agent"],
         userHash: s.userHash,
+        ...(s.caps ? { caps: [...s.caps] } : {}),
         capture: { files: s.capture.files, remember: s.capture.remember },
       };
     }

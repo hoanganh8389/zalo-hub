@@ -1,0 +1,51 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.write.create",
+  "connector": "zalo_personal",
+  "label": "Tạo tài liệu (Word, Markdown, HTML, văn bản)",
+  "group": "document",
+  "domain": "document",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.document.output",
+    "title_from": "file_name"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_word_document",
+    "create_markdown_file",
+    "create_html_file",
+    "create_text_file"
+  ],
+  "meter": {
+    "label": "tài liệu"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "soạn văn bản thông báo nghỉ lễ gửi file word",
+      "tạo file word giới thiệu sản phẩm",
+      "viết bài giới thiệu công ty ra file docx",
+      "làm file văn bản báo cáo tuần"
+    ],
+    "keywords": [
+      "file word",
+      "văn bản",
+      "docx",
+      "soạn văn bản",
+      "tạo file",
+      "xuất word"
+    ]
+  }
+}

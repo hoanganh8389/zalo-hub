@@ -178,6 +178,10 @@ describe("PUT /wp/config · áp dụng đầy đủ", () => {
     assert.equal(getTuningForAccount(acc, "MANUAL_REPLY_PAUSE_MINUTES"), 45);
     assert.equal(getTuningForAccount(acc, "MESSAGE_BATCH_DEBOUNCE_MS"), 3000);
     assert.equal(getTuningForAccount(acc, "LLM_MAX_STEPS"), 9);
+    // R-AF-15 (owner 2026-10-09): bundle vẫn ghi giá trị theo account (hợp đồng không đổi) nhưng vòng lặp agent đọc `getCellTuning` - số bước chỉ theo trang Cấu hình của cell
+    const { getCellTuning } = await import("../config/runtime-tuning-settings.js");
+    assert.equal(getCellTuning("LLM_MAX_STEPS"), getTuning("LLM_MAX_STEPS"), "giá trị theo account không đè số bước của cell");
+    assert.notEqual(getCellTuning("LLM_MAX_STEPS"), 9);
     assert.equal(getTuningForAccount(acc, "SCHEDULER_MAX_PROACTIVE_PER_DAY"), 50);
     assert.equal(getTuningForAccount(acc, "LLM_TURN_TIMEOUT_MS"), getTuning("LLM_TURN_TIMEOUT_MS"), "ngoài khoảng ⇒ giữ giá trị cell");
     assert.equal(getTuningForAccount(acc, "HISTORY_CONTEXT_LIMIT"), getTuning("HISTORY_CONTEXT_LIMIT"));
@@ -231,7 +235,10 @@ describe("PUT /wp/config · áp dụng đầy đủ", () => {
     const body = await json<ApplyResponse>(res);
     assert.equal(body.version_applied, 5);
     assert.ok(body.ignored.includes("agents.sales.tools_disabled.la-lam"));
+    // phản hồi giữ nguyên hợp đồng (cảnh báo vẫn có); [2026-10-19 09:06 PM Johnny Chu - Chu Hoàng Anh] nhưng lượt đọc getCellTuning ⇒ giá trị client không thành trần thời gian lượt
     assert.ok(body.warnings.some((w) => w.includes("thấp hơn trần vẽ ảnh")), body.warnings.join("|"));
+    const tuningMod = await import("../config/runtime-tuning-settings.js");
+    assert.notEqual(tuningMod.getCellTuning("LLM_TURN_TIMEOUT_MS"), 120_000, "giá trị client đẩy xuống (120 giây) không thành trần thời gian lượt");
 
     const agents = await import("../config/agent-store.js");
     const sales = (await agents.getAgent("t111:sales"))!;

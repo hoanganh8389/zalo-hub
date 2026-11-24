@@ -1,0 +1,81 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.rerank",
+  "notes": "PHASE-0.107 vòng 6 (74) wave R2 - S107-B50. POST /wp/llm/v1/rerank. Same auth, headers (X-BizCity-Key-Id tenant check, X-BizCity-Client-Site / X-BizCity-Caller / X-BizCity-User-Id, Idempotency-Key), error envelope {error:{code,message,hint?,retry_after_s?}}, budget gate BEFORE the provider call (402), per-tenant concurrency cap (429 cell_busy + Retry-After), ledger identity (platform `gateway`, account `web-<key_id>`, channel_ref `gateway`, actor_role `system`, surface `gateway:<caller or 'rerank'>`) and `x_bizcity` block as cell-llm.chat.json. Request body = what the Hub receives today at /llm/router/v1/rerank: `{query, candidates:[{id,text}|string,...], top_k=5 (1..50), model?}`; at most 50 candidates are used (the rest are dropped), each text is cut to 1500 chars, empty texts are skipped; `query` is required (422 invalid_request hint missing_query). The Hub-only fields (trace_id, session_id, conversation_id, site_url, plugin_name) are NOT needed by the cell; the Hub keeps its twin_events emitter and its 5-minute transient cache (the cell has no cache, only Idempotency-Key replay). Implementation CHOSEN: LLM rerank (same behaviour as the Hub handler): the cell scores every candidate 0..10 with its purpose-`rerank` model (no `rerank` primary configured => falls back to the cell `chat` purpose model; a client-forced `model` is honoured when the tenant plan allows it, else silently replaced) in JSON mode, temperature 0, max_tokens 800; when the model answers non-JSON or omits an id, that id gets the Hub's pseudo score (10 - 10*i/n, original order) so a usable ranking always comes back. Response 200 = the Hub success shape `{success:true, results:[{id,score,rank}], model, usage, latency_ms, cached:false}` plus `x_bizcity` (`{contract, request_id, ledger_seq, billed_usage, served_model, lane:'cell', op:'rerank'}`). `usage` = the REAL provider tokens; the Hub adapter replaces it by x_bizcity.billed_usage and DROPS x_bizcity before answering the client (Q107-2). Empty (or all-blank) candidate list => 200 `{success:true, results:[], model, cached:false}` with NO provider call, NO ledger row and NO x_bizcity (nothing to bill). ACCOUNTING: token-based => exactly ONE `llm` ledger row per provider attempt that returned usage (fallback model attempts included), with the cell token bonus; request_id `gw-<key_id>-<hash(op-prefixed idempotency key or random)>` (the op name is part of the idempotency scope, so the same Idempotency-Key used on another op never replays this answer nor collides in the ledger); llm_usage event purpose is `chat_web`. Idempotency replay (15 min, in memory): same key => same body, no provider call, no second ledger row.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/llm/v1/rerank",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Site": "tranghana.vn",
+      "X-BizCity-Caller": "kg_hub_rerank",
+      "Idempotency-Key": "gw:123:rr-0001",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "query": "giá gói Pro",
+      "candidates": [
+        { "id": "a", "text": "Chính sách đổi trả" },
+        { "id": "b", "text": "Bảng giá gói Pro 500k" },
+        "chuỗi trần"
+      ],
+      "top_k": 2,
+      "model": ""
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "results": [
+        { "id": "b", "score": 9, "rank": 1 },
+        { "id": "2", "score": 5, "rank": 2 }
+      ],
+      "model": "google/gemini-2.5-flash",
+      "usage": { "prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1100 },
+      "latency_ms": 842,
+      "cached": false,
+      "x_bizcity": {
+        "contract": "cell-llm@1",
+        "request_id": "gw-123-3b9c0d7e1a2f",
+        "ledger_seq": 18410,
+        "billed_usage": { "prompt_tokens": 1300, "completion_tokens": 130, "total_tokens": 1430 },
+        "served_model": "google/gemini-2.5-flash",
+        "lane": "cell",
+        "op": "rerank"
+      }
+    }
+  },
+  "client_view": {
+    "note": "what the HUB answers to the client after the adapter step (unchanged legacy shape): usage = billed numbers, no x_bizcity. Candidate ids that were bare strings are their 0-based index as a string.",
+    "usage": { "prompt_tokens": 1300, "completion_tokens": 130, "total_tokens": 1430 }
+  },
+  "ledger_row": {
+    "note": "the cell token_ledger row for this call (token-ledger@1 shape, abbreviated); one per provider attempt with usage",
+    "entry_kind": "llm",
+    "platform": "gateway",
+    "account_id": "web-123",
+    "channel_ref": "gateway",
+    "thread_id": null,
+    "actor_role": "system",
+    "surface": "gateway:kg_hub_rerank",
+    "ref_request_id": "gw-123-3b9c0d7e1a2f",
+    "prompt_tokens": 1000,
+    "completion_tokens": 100,
+    "billed_prompt_tokens": 1300,
+    "billed_completion_tokens": 130,
+    "markup_pct": "30.00"
+  },
+  "errors": {
+    "invalid_request": {
+      "status": 422,
+      "body": { "error": { "code": "invalid_request", "message": "Thiếu query", "hint": "missing_query" } },
+      "note": "Hub legacy mapping: 400 {success:false,error:'query is required'}"
+    },
+    "budget_exhausted": { "status": 402, "body": { "error": { "code": "budget_exhausted", "message": "Ví của khoá đã hết số dư", "hint": "Nạp thêm token" } } },
+    "cell_busy": { "status": 429, "headers": { "Retry-After": "2" }, "body": { "error": { "code": "cell_busy", "message": "Cell đang bận", "retry_after_s": 2 } } },
+    "llm_not_ready": { "status": 503, "body": { "error": { "code": "llm_not_ready", "message": "Cell chưa cấu hình khoá LLM" } } },
+    "provider_error": { "status": 502, "body": { "error": { "code": "provider_error", "message": "openrouter 502: upstream timeout" } } }
+  }
+}

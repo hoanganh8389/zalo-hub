@@ -1,0 +1,35 @@
+{
+  "contract": "executor-registry@1",
+  "id": "contract.template.list",
+  "connector": "cell",
+  "label": "Xem các hợp đồng mẫu",
+  "group": "contract",
+  "domain": "contract",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "scope": "account",
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "list_contract_templates"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.120 doc 70 CT1: chỉ đọc kho mẫu của số. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "có những hợp đồng mẫu nào",
+      "xem các mẫu hợp đồng đã lưu"
+    ],
+    "keywords": [
+      "hợp đồng mẫu",
+      "các mẫu hợp đồng",
+      "xem mẫu hợp đồng"
+    ]
+  }
+}

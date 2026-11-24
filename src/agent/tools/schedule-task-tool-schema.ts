@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_BATCH_ITEMS } from "./schedule-batch.js"; // [2026-10-26 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B14
 
 /**
  * Lịch chạy - union RỜI theo `kind`, KHÔNG dùng `z.discriminatedUnion`: 'once'
@@ -64,16 +65,20 @@ export const MAX_PAYLOAD_CHARS = 4000;
  * agent-actions.ts/test đều dùng type này để narrow theo action.
  */
 export type ScheduleTaskInput =
-  | { action: "create"; name: string; kind: "message" | "agent"; payload: string; schedule: ScheduleInput }
-  | { action: "list" }
-  | { action: "cancel"; id: string }
+  | { action: "create"; name: string; kind: "message" | "agent"; payload: string; schedule: ScheduleInput; publish_scenario?: string; skill?: string; doc_code?: string }
+  | { action: "create_many"; items: CreateScheduleTaskInput[]; invalid: { i: number; reason: string }[] } // [2026-10-26 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B14
+  // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B9/B10 (doc 20 §5 H9) — list scope · confirm_token (turn 2 of the card) · pause / resume
+  | { action: "list"; scope?: "thread" | "mine" }
+  | { action: "cancel"; id: string; confirm_token?: string }
   | {
       action: "update";
       id: string;
       name?: string;
       payload?: string;
       schedule?: ScheduleInput;
-    };
+      confirm_token?: string;
+    }
+  | { action: "pause" | "resume"; id: string };
 export type CreateScheduleTaskInput = Extract<ScheduleTaskInput, { action: "create" }>;
 export type UpdateScheduleTaskInput = Extract<ScheduleTaskInput, { action: "update" }>;
 type ScheduleInput = z.infer<typeof scheduleInputSchema>;
@@ -99,39 +104,69 @@ type ScheduleInput = z.infer<typeof scheduleInputSchema>;
  * gửi cho model vẫn đúng `type:"object"` - đã kiểm lại bằng chính lệnh tái
  * hiện lỗi ở trên.
  */
+/**
+ * [2026-10-13 Johnny Chu - Chu Hoàng Anh] PHASE-0.97 S97-W5 — ca thật "nhắc lịch anh 10 phút nữa gọi cho Hưng Trịnh" ⇒ bot nói "lỗi ở phần
+ * tham số bắt buộc" và không tạo lịch. Schema phẳng có nhiều trường tuỳ chọn; nhiều model điền các trường KHÔNG dùng bằng `null` hoặc "" (và số
+ * phút dạng chữ "10") ⇒ Zod từ chối cả lượt dù mọi trường bắt buộc đã đủ. Chuẩn hoá TRƯỚC khi kiểm: `null`/"" = vắng; "10" ⇒ 10; `once` + `minutes`
+ * hiểu là `inMinutes`; thiếu `kind` mà có `inMinutes` ⇒ `once`. Dùng `z.preprocess` ở TỪNG trường: JSON Schema gửi model giữ nguyên (type, mô tả,
+ * chỉ `action` bắt buộc — đã kiểm bằng zodSchema) nên không đụng lỗi `input_schema.type` ở chú thích trên.
+ */
+const blankToUndefined = (v: unknown): unknown => (v === null || (typeof v === "string" && v.trim() === "") ? undefined : v);
+const tolerant = <T extends z.ZodType>(inner: T) => z.preprocess(blankToUndefined, inner.optional());
+
+export function normalizeScheduleInput(v: unknown): unknown {
+  const x = blankToUndefined(v);
+  if (!x || typeof x !== "object" || Array.isArray(x)) return x;
+  const o: Record<string, unknown> = { ...(x as Record<string, unknown>) };
+  for (const k of ["inMinutes", "minutes"]) {
+    if (typeof o[k] === "string" && /^\d+$/.test((o[k] as string).trim())) o[k] = Number((o[k] as string).trim());
+  }
+  if (o.kind === "once" && o.inMinutes === undefined && o.date === undefined && typeof o.minutes === "number") {
+    o.inMinutes = o.minutes;
+    delete o.minutes;
+  }
+  if (o.kind === undefined && typeof o.inMinutes === "number") o.kind = "once";
+  return o;
+}
+
 export const scheduleTaskInputSchema = z
   .object({
-    action: z.enum(["create", "list", "cancel", "update"]).describe("Thao tác cần làm"),
-    name: z
-      .string()
-      .min(1)
-      .max(MAX_NAME_CHARS)
-      .optional()
+    action: z.enum(["create", "create_many", "list", "cancel", "update", "pause", "resume"]).describe("Thao tác cần làm. 'create_many' = đặt NHIỀU lịch khác nhau trong một lần (mảng items). 'pause' / 'resume' = tạm dừng / bật lại một lịch."),
+    // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B10 — list mọi lịch mình tạo ở số này (mọi cuộc trò chuyện)
+    scope: tolerant(z.enum(["thread", "mine"])).describe("Chỉ action='list': 'thread' (mặc định) = lịch của cuộc trò chuyện này; 'mine' = mọi lịch người đang nhắn đã đặt ở số này (kể cả cuộc trò chuyện khác), có ghi nguồn và lịch nào chỉ xem."),
+    // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B9 (D145-10) — lượt 2 của thẻ xác nhận huỷ / sửa
+    confirm_token: tolerant(z.string().trim().regex(/^sch-[0-9a-f]{6,20}$/)).describe("Chỉ khi người dùng vừa ĐỒNG Ý thẻ xác nhận huỷ / sửa lịch: mã confirm_token tool đã trả ở lượt trước. Không bao giờ tự bịa."),
+    // [2026-10-26 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B14 (D141-16) — mỗi phần tử kiểm RIÊNG ở transform: một lịch hỏng không làm hỏng cả lô
+    items: tolerant(z.array(z.record(z.string(), z.unknown())).max(MAX_BATCH_ITEMS))
+      .describe("CHỈ action='create_many': 1–10 lịch, mỗi lịch là {name, kind:'message'|'agent', payload, schedule:{kind:'cron',expr:'0 8 * * *'} | {kind:'once',date,time} | {kind:'once',inMinutes} | {kind:'every',minutes}}. Cùng một việc nhiều giờ ⇒ để MỘT lịch cron 'M H1,H2 * * *' (hoặc để các phần tử riêng, tool tự gộp)."),
+    name: tolerant(z.string().min(1).max(MAX_NAME_CHARS))
       .describe(
         "BẮT BUỘC khi action='create'. Nhãn ngắn để nhận ra lịch này trong action='list'. action='update': bỏ trống = giữ nguyên tên cũ.",
       ),
-    kind: z
-      .enum(["message", "agent"])
-      .optional()
+    kind: tolerant(z.enum(["message", "agent"]))
       .describe(
         "BẮT BUỘC khi action='create'. 'message' = gửi nguyên văn payload lúc tới giờ, không tốn lượt LLM. 'agent' = chạy 1 lượt agent có tool với payload là prompt.",
       ),
-    payload: z
-      .string()
-      .min(1)
-      .max(MAX_PAYLOAD_CHARS)
-      .optional()
+    payload: tolerant(z.string().min(1).max(MAX_PAYLOAD_CHARS))
       .describe(
         "BẮT BUỘC khi action='create'. Nội dung gửi (kind='message') hoặc prompt cho lượt agent (kind='agent') - phải TỰ CHỨA đủ ngữ cảnh. action='update': bỏ trống = giữ nguyên nội dung cũ.",
       ),
-    schedule: scheduleInputSchema
-      .optional()
+    schedule: z
+      .preprocess(normalizeScheduleInput, scheduleInputSchema.optional())
       .describe("BẮT BUỘC khi action='create'. action='update': bỏ trống = giữ nguyên lịch cũ."),
-    id: z
-      .string()
-      .min(1)
-      .optional()
-      .describe("BẮT BUỘC khi action='cancel' hoặc action='update' - id lấy từ action='list', TUYỆT ĐỐI không tự đoán"),
+    id: tolerant(z.string().min(1).max(100))
+      .describe("BẮT BUỘC khi action='cancel' / 'update' / 'pause' / 'resume' - id lấy từ action='list' (đủ 12 ký tự, hoặc ≥ 6 ký tự đầu nếu không trùng), mã lô SB-xxxx, hoặc đúng tên lịch người dùng nói; TUYỆT ĐỐI không tự đoán id"),
+    // [2026-10-09 10:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-W14 — "mỗi sáng 8h đăng bài web về …" nói trên Zalo (doc 80 §8.3)
+    publish_scenario: tolerant(z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/))
+      .describe(
+        "Chỉ khi action='create' + kind='agent' và việc theo lịch phải ĐĂNG kết quả (vd web_post, fb_post): mã kịch bản đăng trong danh sách kịch bản của website. Tới giờ trợ lý viết xong rồi chạy kịch bản này đúng một lần, không hỏi lại. Bỏ trống nếu chỉ cần báo/nhắc.",
+      ),
+    // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S102-B7 — "mỗi thứ Hai 8h gửi bảng nghiên cứu mới": lịch chạy đúng skill đã duyệt
+    skill: tolerant(z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,62}$/))
+      .describe("Chỉ khi action='create' + kind='agent' và việc theo lịch là làm theo MỘT skill của website (vd nghien-cuu-dinh-duong): tên skill trong mục 'Skill của website'. Tới giờ trợ lý làm đúng skill đó (nguồn, file) rồi gửi kết quả. Bỏ trống nếu không theo skill."),
+    // [2026-10-18 02:40 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.121 A3-2 (W3) — "nhắc anh trước khi hợp đồng thuê nhà hết hạn": lịch gắn với MỘT tài liệu của sổ
+    doc_code: tolerant(z.string().trim().toUpperCase().regex(/^(TL|JE)-\d{1,12}$/))
+      .describe("Chỉ khi action='create' và lịch nhắc về MỘT tài liệu trong \"Sổ tài liệu của Boss\" (vd hạn hợp đồng): mã TL-123 / JE-45 có trong sổ. Ngày hạn đọc từ sổ (key end_date), không đoán. Bỏ trống nếu không gắn tài liệu."),
   })
   .superRefine((data, ctx) => {
     if (data.action === "create") {
@@ -139,19 +174,47 @@ export const scheduleTaskInputSchema = z
       if (!data.kind) ctx.addIssue({ code: "custom", path: ["kind"], message: "Bắt buộc khi action='create'" });
       if (!data.payload) ctx.addIssue({ code: "custom", path: ["payload"], message: "Bắt buộc khi action='create'" });
       if (!data.schedule) ctx.addIssue({ code: "custom", path: ["schedule"], message: "Bắt buộc khi action='create'" });
+    } else if (data.action === "create_many") {
+      if (!data.items?.length) ctx.addIssue({ code: "custom", path: ["items"], message: "Bắt buộc khi action='create_many' (1–10 lịch)" });
     } else if (data.action === "cancel" || data.action === "update") {
-      if (!data.id) ctx.addIssue({ code: "custom", path: ["id"], message: "Bắt buộc khi action='cancel'/'update'" });
+      if (!data.id && !data.confirm_token) ctx.addIssue({ code: "custom", path: ["id"], message: "Bắt buộc khi action='cancel'/'update'" });
+    } else if (data.action === "pause" || data.action === "resume") {
+      if (!data.id) ctx.addIssue({ code: "custom", path: ["id"], message: "Bắt buộc khi action='pause'/'resume'" });
     }
   })
   .transform((data): ScheduleTaskInput => {
     switch (data.action) {
-      case "create":
-        return { action: "create", name: data.name!, kind: data.kind!, payload: data.payload!, schedule: data.schedule! };
+      case "create": {
+        // [2026-10-13 Johnny Chu - Chu Hoàng Anh] PHASE-0.97 S97-W5 — ca thật turn 2823 (log VPS): model gửi kind='message' kèm publish_scenario:"skill" / "x" và
+        // skill:"oops" / "xonsense" (điền rác cho trường tuỳ chọn) ⇒ doCreate từ chối "chỉ dùng với kind='agent'", model gửi lại y hệt 5 lần, guard chặn ⇒ nhắc
+        // lịch đơn giản không tạo được. Với kind='message' hai trường này VÔ NGHĨA (message không chạy kịch bản/skill) nên bỏ đi thay vì từ chối.
+        const keepExtras = data.kind === "agent";
+        return { action: "create", name: data.name!, kind: data.kind!, payload: data.payload!, schedule: data.schedule!, ...(keepExtras && data.publish_scenario ? { publish_scenario: data.publish_scenario } : {}), ...(keepExtras && data.skill ? { skill: data.skill } : {}), ...(data.doc_code ? { doc_code: data.doc_code } : {}) };
+      }
+      case "create_many": {
+        // [2026-10-26 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B14 — each item is normalised and checked on its own; the bad ones are reported by index
+        const items: CreateScheduleTaskInput[] = [];
+        const invalid: { i: number; reason: string }[] = [];
+        (data.items ?? []).forEach((raw, i) => {
+          const o = { ...raw } as Record<string, unknown>;
+          const sched = scheduleInputSchema.safeParse(normalizeScheduleInput(o.schedule));
+          const kind = o.kind === "agent" ? "agent" : "message";
+          const name = typeof o.name === "string" ? o.name.trim().slice(0, MAX_NAME_CHARS) : "";
+          const payload = typeof o.payload === "string" ? o.payload.trim().slice(0, MAX_PAYLOAD_CHARS) : "";
+          if (!sched.success) invalid.push({ i, reason: "thiếu hoặc sai mốc giờ (schedule); hỏi lại người dùng giờ cụ thể rồi đặt lại" });
+          else if (!name || !payload) invalid.push({ i, reason: "thiếu name hoặc payload" });
+          else items.push({ action: "create", name, kind, payload, schedule: sched.data });
+        });
+        return { action: "create_many", items, invalid };
+      }
       case "list":
-        return { action: "list" };
+        return { action: "list", ...(data.scope ? { scope: data.scope } : {}) };
       case "cancel":
-        return { action: "cancel", id: data.id! };
+        return { action: "cancel", id: data.id ?? "", ...(data.confirm_token ? { confirm_token: data.confirm_token } : {}) };
       case "update":
-        return { action: "update", id: data.id!, name: data.name, payload: data.payload, schedule: data.schedule };
+        return { action: "update", id: data.id ?? "", name: data.name, payload: data.payload, schedule: data.schedule, ...(data.confirm_token ? { confirm_token: data.confirm_token } : {}) };
+      case "pause":
+      case "resume":
+        return { action: data.action, id: data.id! };
     }
   });

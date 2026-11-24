@@ -44,6 +44,10 @@ export type TurnCompleteInput = {
   spans: Record<string, number>;
   /** BC-9 web: WordPress user of a TwinChat / Twin GPT turn (0 on Zalo) */
   wpUserId?: number;
+  /** [2026-10-12 10:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.105 S105-B13: Cell Chat */
+  via?: "cell_chat" | "zalo";
+  /** [2026-10-13 01:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.106 S106-B1: TwinChat session, cell thread kind, files made (`cell-output@1`) ⇒ contract 1.2.0 */
+  session?: { sessionId: string; threadKind: NonNullable<TwinAgentTurnCompleteEvent["thread_kind"]>; files: NonNullable<TwinAgentTurnCompleteEvent["files"]> };
   /** PHASE-0.87: reasoning level that really ran (web turns that picked a level) */
   reasoningEffort?: string;
   /** PHASE-0.87: present only when the user's picked level was lowered (code of the effort_limited frame) */
@@ -56,12 +60,14 @@ export function buildTurnCompleteEvent(i: TurnCompleteInput): TwinAgentTurnCompl
   const staff = a.role === "staff" && a.userHash !== "";
   return {
     event: "twin_agent_turn_complete",
-    contract: staff ? "twin-agent-turn-complete@1.1.0" : "twin-agent-turn-complete@1.0.0",
+    contract: i.session ? "twin-agent-turn-complete@1.2.0" : staff ? "twin-agent-turn-complete@1.1.0" : "twin-agent-turn-complete@1.0.0",
     idempotency_key: turnCompleteKey(a.tenantId, a.surface, a.traceId),
     trace_id: a.traceId,
     surface: a.surface,
     account_id: a.accountId,
     wp_user_id: i.wpUserId ?? 0,
+    ...(i.via ? { via: i.via } : {}),
+    ...(i.session ? { session_id: i.session.sessionId, thread_kind: i.session.threadKind, files: i.session.files.map((f) => ({ ...f })) } : {}),
     ...(i.reasoningEffort ? { reasoning_effort: i.reasoningEffort } : {}),
     ...(i.reasoningLimit ? { reasoning_limit: i.reasoningLimit } : {}),
     role: a.role,

@@ -16,23 +16,27 @@ import { saveTurnTrace } from "../agent/agent-trace-store.js";
 import type { resolveLanguageModel } from "../agent/llm-provider.js";
 import { getAccount, type AccountConfig } from "../config/account-store.js";
 import { botTimeZone } from "../config/runtime-tuning-settings.js";
+import { markThreadTurn } from "../conversation/thread-store.js";
 import { finishAgentTurn, openAgentTurn } from "../conversation/usage-store.js";
 import { createLogger } from "../shared/logger.js";
 import { runInTurnLogContext } from "../shared/turn-log-context.js";
 import { getRunningAccountApi } from "../zalo/account-manager.js";
 import type { ReplyTarget } from "../zalo/send-reply-in-parts.js";
-import { openRun } from "./job-run-log-store.js";
+import { finishRun, openRun } from "./job-run-log-store.js";
 import { ACCOUNT_NOT_RUNNING_REASON } from "./proactive-send-guard.js";
 import { concludeBlockedNotRun, concludeDeliveryFailed, conclude } from "./scheduled-job-conclude.js";
 import { buildSyntheticMessage, withLateLabel } from "./scheduled-job-prompt.js";
 import { blockedByGuard, sendAndConclude } from "./scheduled-job-send.js";
 import type { ScheduledJob } from "./scheduled-job-store.js";
 import { isSilentResponse } from "./silent-sentinel.js";
+import { bizcityIsBroadcastAnchorJob, bizcityIsWorkflowAnchorJob } from "./job-publish-scenario.js";
+import { bizcityRunWorkflowJob } from "./site-workflow-job.js";
 import { phanLoaiLoiProvider } from "../agent/provider-error-classifier.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
 import { evaluate } from "../brain-core/entitlement/store.js";
 import { BrainDeniedError, brainDenyReason } from "../brain-core/llm/errors.js";
 import { recordSideCallUsage } from "../brain-core/usage/record.js";
+import { partialUsageOfSteps } from "../brain-core/usage/read-usage.js"; // [2026-10-13 06:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B30/B34
 import { acquireTurnSlot, assertCircuitClosed, LlmCircuitOpenError, recordLlmFailure, recordLlmSuccess } from "../tenant/tenant-quota.js";
 import { lamSachTheoCauHinh } from "../zalo/prepare-outgoing-text.js";
 
@@ -109,6 +113,12 @@ export async function runScheduledJob(job: ScheduledJob, options: RunScheduledJo
 }
 
 async function dispatch(job: ScheduledJob, options: RunScheduledJobOptions, runId: number): Promise<void> {
+  // [2026-10-28 06:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B4 — lưới đỡ: dòng thông báo nhóm chỉ chạy qua scheduler-loop ⇒ broadcast-schedule.ts.
+  // Tới được đây (vd "Chạy ngay" của tab Lịch) thì KHÔNG gửi payload (là gói JSON) và KHÔNG mở lượt agent.
+  if (bizcityIsBroadcastAnchorJob(job)) {
+    await finishRun(runId, { status: "skipped", detail: "Dòng lịch thông báo nhóm - chạy ở trang Lịch thông báo." });
+    return;
+  }
   const timeZone = job.timezone || botTimeZone();
   // Account KHÔNG CHẠY thì dừng NGAY - trước cả khi mở lượt agent, tránh tốn
   // token cho một lượt chắc chắn không gửi được gì. `scheduler-loop.ts` đã
@@ -129,8 +139,16 @@ async function dispatch(job: ScheduledJob, options: RunScheduledJobOptions, runI
     threadType: job.threadType as ThreadType,
   };
 
+
+  // [2026-10-12 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 D100-25 owner-only — đích gửi luôn là luồng của chủ đặt lịch (đã gỡ nhánh luồng khách S100-B4).
   if (job.kind === "message") {
     await runMessageJob(job, target, runId, timeZone, options);
+    return;
+  }
+  // [2026-10-09 09:03 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-W3 — dòng neo workflow của site (D95-21): lượt chủ như job_due
+  // (tool đọc + publish_scenario một lần), tự giành hàng công bằng/mạch của tenant bên trong bizcityRunJobDueOwnerTurn.
+  if (bizcityIsWorkflowAnchorJob(job)) {
+    await bizcityRunWorkflowJob(job, account, api, target, runId, timeZone, options);
     return;
   }
   await runAgentJob(job, account, api, target, runId, timeZone, options);
@@ -246,6 +264,8 @@ async function runAgentJobInSlot(
   // {0,0,0} giả, ĐÈ MẤT số token thật vừa ghi đúng, và saveTurnTrace lần 2
   // chèn TRÙNG y hệt các dòng agent_steps đã lưu ở lần đầu (Mục 4, vòng 3).
   let turnFinished = false;
+  // [2026-10-13 06:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B30/B34 (G1) — bước đã tính tiền của lượt, kể cả khi lượt hỏng
+  const stepSink: { providerMetadata?: unknown; usage?: unknown }[] = [];
 
   await runInTurnLogContext({ accountId: job.accountId, threadId: job.threadId, turnId }, async () => {
     try {
@@ -257,12 +277,15 @@ async function runAgentJobInSlot(
         turnId,
         isolated: true,
         resolveModel: options.resolveModel,
+        stepSink,
       });
       await finishAgentTurn(turnId, result.usage);
       if (trace.length > 0) await saveTurnTrace(turnId, trace);
+      // lượt hẹn giờ không đổi vai của thread (doc 81 §1.3)
+      await markThreadTurn(job.accountId, job.threadId, { status: "ok" });
       turnFinished = true;
       recordLlmSuccess(tenantId);
-      if (tenantId > 0) {
+      if (tenantId >= 0) { // [2026-10-13 06:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B30/B34 (G4) — tenant 0 (chủ cell) cũng vào sổ cái
         await recordSideCallUsage({
           tenantId,
           accountId: job.accountId,
@@ -334,6 +357,9 @@ async function runAgentJobInSlot(
         if (loai !== "cau_hinh" && loai !== "auth") recordLlmFailure(tenantId);
         await finishAgentTurn(turnId, { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: trace.length });
         if (trace.length > 0) await saveTurnTrace(turnId, trace);
+        await markThreadTurn(job.accountId, job.threadId, { status: "error" });
+        // [2026-10-13 06:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B30/B34 (G1) — token/tiền các bước đã chạy trước khi lỗi vẫn vào sổ (is_error)
+        if (stepSink.length > 0) await recordSideCallUsage({ tenantId, accountId: job.accountId, purpose: "scheduled", turnId, model: "", usage: partialUsageOfSteps(stepSink), startedAt: batDauJob, isError: true, errorCode: loai }).catch(() => {});
       }
       // Chắc chắn "chưa gửi được" gì - đếm vào delivery_attempts (Finding 1)
       // thay vì markRun ngay.

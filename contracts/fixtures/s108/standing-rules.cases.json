@@ -1,0 +1,25 @@
+{
+  "contract": "brain-standing@1",
+  "name": "standing-rules.cases",
+  "notes": "PHASE-0.108 S108-B3 / T108-33 — the counting rule cap20_customer_only@1 as plain cases, run by BOTH the cell (src/brain-core/ledger/brain-standing.test.ts) and the site (tests/unit/UsagePlanRevenueCoreS108Test.php, BizCity_Brain_Standing_Rules). `groups` is already restricted to customer LLM turns grouped by (contact, day): turns = distinct turn ids of that customer on that day. The owner chatting with their own number, staff and tool calls never reach this stage (they are not customer LLM turns), so they are not a case here.",
+  "rule": "cap20_customer_only@1",
+  "cap": 20,
+  "cases": [
+    { "name": "one customer spamming 100 turns in a day counts 20", "groups": [ { "contact": "c1", "day": "2026-10-10", "turns": 100 } ], "expect": { "turns": 20, "customers": 1 } },
+    { "name": "exactly at the cap", "groups": [ { "contact": "c1", "day": "2026-10-10", "turns": 20 } ], "expect": { "turns": 20, "customers": 1 } },
+    { "name": "one over the cap", "groups": [ { "contact": "c1", "day": "2026-10-10", "turns": 21 } ], "expect": { "turns": 20, "customers": 1 } },
+    { "name": "three ordinary customers add up", "groups": [ { "contact": "a", "day": "2026-10-10", "turns": 3 }, { "contact": "b", "day": "2026-10-10", "turns": 5 }, { "contact": "c", "day": "2026-10-10", "turns": 7 } ], "expect": { "turns": 15, "customers": 3 } },
+    { "name": "the cap is per customer PER DAY, not per customer", "groups": [ { "contact": "c1", "day": "2026-10-10", "turns": 30 }, { "contact": "c1", "day": "2026-10-11", "turns": 5 }, { "contact": "c1", "day": "2026-10-12", "turns": 25 } ], "expect": { "turns": 45, "customers": 1 } },
+    { "name": "a row with no contact is not a customer", "groups": [ { "contact": "", "day": "2026-10-10", "turns": 9 }, { "contact": "c2", "day": "2026-10-10", "turns": 2 } ], "expect": { "turns": 2, "customers": 1 } },
+    { "name": "zero or negative turns count for nothing and do not make a customer", "groups": [ { "contact": "c1", "day": "2026-10-10", "turns": 0 }, { "contact": "c2", "day": "2026-10-10", "turns": -4 } ], "expect": { "turns": 0, "customers": 0 } },
+    { "name": "empty", "groups": [], "expect": { "turns": 0, "customers": 0 } }
+  ],
+  "streak_cases": [
+    { "name": "today and the two days before", "today": "2026-10-13", "days": [ "2026-10-11", "2026-10-12", "2026-10-13" ], "expect": 3 },
+    { "name": "no customer yet today does not break the streak", "today": "2026-10-13", "days": [ "2026-10-11", "2026-10-12" ], "expect": 2 },
+    { "name": "a gap ends it", "today": "2026-10-13", "days": [ "2026-10-09", "2026-10-12", "2026-10-13" ], "expect": 2 },
+    { "name": "yesterday also empty gives 0", "today": "2026-10-13", "days": [ "2026-10-10", "2026-10-11" ], "expect": 0 },
+    { "name": "across a month end", "today": "2026-11-02", "days": [ "2026-10-31", "2026-11-01", "2026-11-02" ], "expect": 3 },
+    { "name": "no days", "today": "2026-10-13", "days": [], "expect": 0 }
+  ]
+}

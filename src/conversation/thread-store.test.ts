@@ -77,3 +77,44 @@ describe("thread-store", () => {
     assert.equal(await threads.backfillThreadsFromMessages(), 0);
   });
 });
+
+// PHASE-0.91 R-CLIENT-TREE (doc 81 §1.2-1.4): kênh của thread + vai/kết quả lượt cuối
+describe("thread-store - kênh và lượt (R-CLIENT-TREE)", () => {
+  const read = async (threadId: string) =>
+    (await (await import("../db/index.js")).getDb().get<{ platform: string; channel_ref: string; role: string; last_turn_status: string | null }>(
+      "SELECT platform, channel_ref, role, last_turn_status FROM threads WHERE account_id = ? AND thread_id = ?",
+      ["acc-1", threadId],
+    ))!;
+
+  it("mặc định Zalo, kênh = số; thread web ghi wp + site, không đổi ở tin sau", async () => {
+    await threads.recordThreadActivity(activity("tree-zalo"));
+    assert.deepEqual({ ...(await read("tree-zalo")) }, { platform: "zalo", channel_ref: "acc-1", role: "customer", last_turn_status: null });
+    await threads.recordThreadActivity({ ...activity("web:gpt:9"), platform: "wp", channelRef: "ci_site" });
+    await threads.recordThreadActivity({ ...activity("web:gpt:9"), platform: "zalo", channelRef: "khac" });
+    const w = await read("web:gpt:9");
+    assert.equal(w.platform, "wp");
+    assert.equal(w.channel_ref, "ci_site");
+  });
+
+  it("dòng tạo trước với kênh rỗng được điền một lần", async () => {
+    const db = (await import("../db/index.js")).getDb();
+    await db.run("INSERT INTO threads (tenant_id, account_id, thread_id, thread_type, display_name, message_count, summary, channel_ref) VALUES (0, 'acc-1', 'web:twinchat:1', 0, '', 0, '', '')");
+    await threads.recordThreadActivity({ ...activity("web:twinchat:1"), platform: "wp", channelRef: "ci_site" });
+    const w = await read("web:twinchat:1");
+    assert.equal(w.platform, "wp");
+    assert.equal(w.channel_ref, "ci_site");
+  });
+
+  it("markThreadTurn ghi kết quả + vai; vai bỏ trống giữ vai cũ; vai lạ bị bỏ qua", async () => {
+    await threads.recordThreadActivity(activity("tree-turn"));
+    await threads.markThreadTurn("acc-1", "tree-turn", { status: "ok", role: "owner" });
+    assert.equal((await read("tree-turn")).role, "owner");
+    await threads.markThreadTurn("acc-1", "tree-turn", { status: "error" });
+    const r = await read("tree-turn");
+    assert.equal(r.role, "owner");
+    assert.equal(r.last_turn_status, "error");
+    await threads.markThreadTurn("acc-1", "tree-turn", { status: "blocked", role: "admin" });
+    assert.equal((await read("tree-turn")).role, "owner");
+    await threads.markThreadTurn("acc-1", "khong-co", { status: "ok" }); // không ném khi thread chưa có
+  });
+});

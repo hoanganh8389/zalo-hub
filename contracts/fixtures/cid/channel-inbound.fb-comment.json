@@ -1,0 +1,17 @@
+{
+  "contract": "channel-inbound@1.0.0",
+  "name": "channel-inbound.fb-comment",
+  "notes": "A Facebook page comment. platform `fb`, `channel_ref` = page_id, `platform_uid` = the commenter's id, `thread_key` = `<post_id>#<comment_id>` (the reply goes under THAT comment, F-T3). There is no 24 h window for comments: `window_24h_until` is null and `comment_parent` names the thread.",
+  "request": {
+    "contract": "channel-inbound@1.0.0",
+    "trace_id": "CHTRACE0000000000000002",
+    "tenant": { "key_id": 7 },
+    "contact": { "platform": "fb", "channel_ref": "1234567890", "platform_uid": "98765432", "display_name": "Trần B" },
+    "channel": { "platform": "fb", "channel_ref": "1234567890" },
+    "thread_key": "1234567890_555#555_777",
+    "message": { "id": "555_777", "text": "Giá hộp 500g bao nhiêu vậy shop?", "parts": [{ "type": "text", "text": "Giá hộp 500g bao nhiêu vậy shop?" }], "sent_at": "2026-10-04T09:05:00Z" },
+    "platform_meta": { "kind": "comment", "window_24h_until": null, "comment_parent": "1234567890_555#555_777" },
+    "history": []
+  },
+  "expect": { "role": "customer", "conversation_key": ["fb", "1234567890", "98765432", "1234567890_555#555_777"] }
+}

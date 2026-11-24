@@ -1,0 +1,56 @@
+{
+  "contract": "bizcity-platform-media-view/1.0",
+  "name": "platform-media.view",
+  "notes": "C85-8 `GET /api/platform-media` - cau hinh nha cung cap NEN TANG cho TTS/STT/nhac/video/Apify khi phuc vu TENANT (D85-10, R-PF-9). Noi bo cell: server (platform-media-routes.ts) -> dashboard (dashboard-api-client.ts PlatformMediaView), KHONG qua Hub. Day la trang thai DA cau hinh du ca 5 muc; xem bien the platform-media.view.no-config.json cho trang thai chua cau hinh gi.",
+  "request": {
+    "method": "GET",
+    "path": "/api/platform-media",
+    "headers": { "cookie": "<dashboard session cookie>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "tts": {
+        "provider": "openai-compatible",
+        "baseUrl": "https://tts.example-provider.test",
+        "model": "tts-1",
+        "voice": "alloy",
+        "format": "mp3",
+        "apiKeyMasked": "sk-tt...a1b2",
+        "hasApiKey": true,
+        "configured": true
+      },
+      "stt": {
+        "baseUrl": "https://stt.example-provider.test",
+        "model": "whisper-1",
+        "apiKeyMasked": "sk-st...c3d4",
+        "hasApiKey": true,
+        "configured": true
+      },
+      "music": {
+        "provider": "openrouter",
+        "model": "google/lyria-3-pro-preview",
+        "voice": "",
+        "format": "wav",
+        "apiKeyMasked": "sk-or...e5f6",
+        "hasApiKey": true,
+        "configured": true
+      },
+      "video": {
+        "model": "bytedance/seedance-2.0-mini",
+        "apiKeyMasked": "sk-or...g7h8",
+        "hasApiKey": true,
+        "configured": true
+      },
+      "apify": {
+        "tokenMasked": "apify...i9j0",
+        "hasToken": true,
+        "actorFacebook": "apify/facebook-posts-scraper",
+        "actorTiktok": "apify/tiktok-scraper",
+        "actorYoutube": "apify/youtube-scraper",
+        "actorShopee": "apify/shopee-scraper",
+        "configured": true
+      }
+    }
+  }
+}

@@ -84,13 +84,13 @@ export function QrLoginModal({
           )}
         </div>
 
-        {state.error && <p className="mb-3 text-[13px] text-red-600 dark:text-red-400">{state.error}</p>}
+        {state.error && <p className="mb-3 text-[13px] text-red-600">{state.error}</p>}
 
         <div className="flex justify-center gap-3">
           {failed && (
             <button
               onClick={() => setRetryKey((k) => k + 1)}
-              className="rounded-lg bg-zalo-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-zalo-600"
+              className="rounded-lg bg-brand-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-brand-600"
             >
               Thử lại
             </button>

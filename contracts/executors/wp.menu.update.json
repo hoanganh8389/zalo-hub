@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "connector": "self_wp",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "status": "coded",
+  "id": "wp.menu.update",
+  "label": "Sửa menu website (xem trước diff → xác nhận)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R2",
+  "confirm": "always",
+  "mode": "site_admin",
+  "side_effect": "publish",
+  "journal": {
+    "when": "never",
+    "reason": "thay đổi website - lịch sử ở WordPress + nhật ký MCP"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.menu.update"
+  },
+  "cell_tools": [
+    "update_site_menu"
+  ],
+  "note": "PHASE-0.118 S118-L8: ≤ 10 thao tác add/remove/move/rename hoặc revert; ≤ 40 mục, 2 cấp; liên kết chỉ trang đã đăng / đường dẫn nội bộ / http(s); cấu trúc cũ lưu TRƯỚC khi ghi. Có mã + unit, chưa ca thật. Cửa của cell: update_site_menu (hai bước)",
+  "intents": {
+    "examples": [
+      "thêm trang khuyến mãi vào menu website",
+      "đổi tên mục menu liên hệ"
+    ],
+    "keywords": [
+      "sửa menu",
+      "thêm vào menu",
+      "đổi tên menu"
+    ]
+  }
+}

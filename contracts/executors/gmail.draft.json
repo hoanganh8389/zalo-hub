@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "gmail.draft",
+  "connector": "gmail",
+  "label": "Soạn nháp thư Gmail",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "nháp thư - sổ máy Composio"
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "GMAIL_CREATE_EMAIL_DRAFT",
+    "op": "gmail.draft"
+  },
+  "status": "planned",
+  "note": "Chưa có trong catalog cell (Lane B LB-gmail); slug theo danh mục Composio",
+  "cell_tools": [
+    "connected_apps_draft"
+  ],
+  "intents": {
+    "examples": [
+      "soạn nháp email trả lời khách hỏi giá",
+      "viết email cảm ơn khách đã đặt hàng"
+    ],
+    "keywords": [
+      "soạn nháp email",
+      "nháp thư",
+      "soạn thư gmail",
+      "viết email"
+    ]
+  }
+}

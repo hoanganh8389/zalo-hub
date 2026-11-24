@@ -1,0 +1,29 @@
+{
+  "contract": "owner-capture@batch-145",
+  "name": "owner capture — ONE outbox event per inbound batch (doc 20 §1, S145-B6 ↔ S145-L7)",
+  "notes": "[2026-10-27 09:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 — before: one event per attachment (items[1]). Now: items[N] of the whole message-batcher batch. batch_ref = 'CB-' + first 6 hex of sha256(account_id|thread_id|first message_id) — stable on replay. Item keys unchanged (oc:<key>:<acct>:<msgId>:<i>). overflow = messages dropped by the batcher cap (TRAN_TIN_DON). A site that ignores batch_ref still loops items (backward compatible).",
+  "event": {
+    "kind": "file",
+    "origin": "owner_capture",
+    "batch_ref": "CB-7f3a91",
+    "batch_total": 3,
+    "overflow": 0,
+    "items": [
+      { "i": 0, "key": "oc:123:1711111111111:zm-1758790000001:0", "message_id": "zm-1758790000001", "kind": "image", "url": "https://example.invalid/a.jpg", "name": "IMG_2938.jpg" },
+      { "i": 1, "key": "oc:123:1711111111111:zm-1758790000002:0", "message_id": "zm-1758790000002", "kind": "file", "url": "https://example.invalid/b.docx", "name": "hop-dong-chau-au.docx" },
+      { "i": 2, "key": "oc:123:1711111111111:zm-1758790000003:0", "message_id": "zm-1758790000003", "kind": "file", "url": "https://example.invalid/c.mp4", "name": "video-tour.mp4" }
+    ]
+  },
+  "site_capture_result": {
+    "batch_ref": "CB-7f3a91",
+    "items": [
+      { "i": 0, "kind": "image", "name": "IMG_2938.jpg", "source_ref": "TL-7564", "duplicate": false, "state": "stored" },
+      { "i": 1, "kind": "file", "name": "hop-dong-chau-au.docx", "source_ref": "TL-7562", "duplicate": false, "state": "stored" }
+    ],
+    "failed": [
+      { "i": 2, "kind": "file", "name": "video-tour.mp4", "code": "too_large" }
+    ]
+  },
+  "receipt_text_must_contain": ["3 tài liệu", "TL-7564", "TL-7562", "video-tour.mp4"],
+  "receipt_text_must_not_contain": ["đã học", "đã đọc xong"]
+}

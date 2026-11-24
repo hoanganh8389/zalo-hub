@@ -1,0 +1,94 @@
+{
+  "contract": "automation-scenario@1.4.0",
+  "name": "scenario.list",
+  "notes": [
+    "[2026-10-05 10:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.91-AX-LOC — automation-scenario@1 §4 + §9 item 2. MCP tool automation.list_scenarios (read, confirm never, mode automation) of the site door bizcity-twin-ai core/mcp; the scenarios themselves live in the sibling plugin bizcity-automation (outside bizcity-twin-ai, CANON v1.138).",
+    "Filtered by the caller's role (owner|staff from the delegated ctx); never lists disabled, not_configured, HIL or read_only cards; ≤ 20 rows; never graph, prompt or internal links.",
+    "Producer: BizCity_Automation_Action_MCP_Service::list_scenarios() — checked by bizcity-twin-ai tests/unit/AutomationScenarioMcpTest.php.",
+    "[2026-10-06 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-CL-4 (automation-scenario@1.2.0) — rows also carry `audience` (owner_agent|guest, R-AUTOMATION-PERMISSION) and `effects[]` computed by the site from the graph (closed list effects_closed_list, never declared).",
+    "[2026-10-08 02:54 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94 G-4 (1.4.0): R1 rows have the pack 1.3 shape too — status (usable|not_configured; not_configured is LISTED, marked), item_rev, optional missing[] / target, inputs carry source / ask. Required keys keep their order; optional_in_row may appear."
+  ],
+  "request": {
+    "tool": "automation.list_scenarios",
+    "arguments": {
+      "q": "dang facebook"
+    }
+  },
+  "response": {
+    "success": true,
+    "complete": true,
+    "message": "",
+    "data": {
+      "scenarios": [
+        {
+          "slug": "fb_post",
+          "name": "Đăng bài lên Facebook",
+          "one_line": "Đăng một bài lên Fanpage đã chọn của cửa hàng.",
+          "keywords": [
+            "dang facebook",
+            "dang bai len page",
+            "dang fanpage",
+            "post facebook"
+          ],
+          "inputs": [
+            {
+              "name": "content",
+              "label": "Nội dung bài",
+              "type": "text",
+              "required": true
+            }
+          ],
+          "eta_seconds": 60,
+          "reply": "verbatim",
+          "audience": "owner_agent",
+          "effects": [
+            "publish_shop"
+          ],
+          "required_caps": [
+            "publish_posts"
+          ],
+          "workflow_id": 37
+        }
+      ],
+      "total": 1,
+      "as_of": "2026-10-05T15:55:00+00:00"
+    }
+  },
+  "required_in_row": [
+    "slug",
+    "name",
+    "one_line",
+    "keywords",
+    "inputs",
+    "eta_seconds",
+    "reply",
+    "audience",
+    "effects",
+    "required_caps",
+    "workflow_id",
+    "status",
+    "item_rev"
+  ],
+  "effects_closed_list": [
+    "read",
+    "generate",
+    "publish_shop",
+    "order",
+    "booking",
+    "crm_note",
+    "message_other"
+  ],
+  "forbidden_in_row": [
+    "graph",
+    "graph_json",
+    "prompt",
+    "trigger_config",
+    "standing_auth",
+    "user_hash",
+    "role"
+  ],
+  "optional_in_row": [
+    "missing",
+    "target"
+  ]
+}

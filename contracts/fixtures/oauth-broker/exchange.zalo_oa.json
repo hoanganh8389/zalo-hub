@@ -1,0 +1,8 @@
+{
+  "contract": "oauth-broker@1",
+  "provider": "zalo_oa",
+  "account": { "id": "777", "name": "Shop OA", "avatar": "" },
+  "access_token": "ACCESS_TOKEN_REDACTED",
+  "refresh_token": "REFRESH_TOKEN_REDACTED",
+  "expires_in": 90000
+}

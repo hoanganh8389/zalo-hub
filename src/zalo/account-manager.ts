@@ -16,6 +16,7 @@ import { loginWithStoredCredentials } from "./zalo-client.js";
 import { startListener } from "./zalo-listener.js";
 import { claimZaloUid } from "./zalo-uid-claim.js";
 import { appendMessage } from "../conversation/history-store.js";
+import { handleGroupEvent, type JoinEvent } from "../agent/group-secretary/group-join.js"; // [2026-10-20 10:12 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124
 import { describeForHistory } from "./zalo-message-parser.js";
 
 /**
@@ -72,8 +73,12 @@ export async function attachAccount(config: AccountConfig, api: API): Promise<vo
   // đá account cũ, thông báo cho chủ cũ, đặt chỗ uid ở DB TRƯỚC khi bật listener.
   await claimZaloUid(config, selfId, stopAccount);
 
-  const stopListener = startListener(config.id, api, (raw) =>
-    routeIncomingMessage(config.id, api, selfId, raw),
+  const stopListener = startListener(
+    config.id,
+    api,
+    (raw) => routeIncomingMessage(config.id, api, selfId, raw),
+    // [2026-10-20 10:12 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 — chủ thêm trợ lý vào nhóm ⇒ tự bật theo dõi + chào nhận nhiệm vụ thư ký
+    (ev) => void handleGroupEvent(config.id, api, selfId, ev as JoinEvent),
   );
   running.set(config.id, { config, api, selfId, stopListener });
   await setAccountStatus(config.id, "connected", selfId);

@@ -26,6 +26,9 @@ export const toolCapabilitySchema = z
     per_day: z.number().nonnegative().optional(),
     per_thread_day: z.number().nonnegative().optional(),
     unit: z.string().max(16).optional(),
+    // PHASE-0.89 S89-Q3: with `reason:"quota_reached"` - when the Hub reopens the tool (ISO-8601). Lenient on purpose: an
+    // unparsable value is dropped (never fails the whole snapshot - the refusal text then just omits the time).
+    resets_at: z.string().max(40).refine((s) => Number.isFinite(Date.parse(s))).optional().catch(undefined),
   })
   .passthrough();
 

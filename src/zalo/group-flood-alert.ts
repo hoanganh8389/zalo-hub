@@ -62,7 +62,8 @@ export async function guiCanhBaoDonDap(
   count: number,
   windowSeconds: number,
 ): Promise<void> {
-  const than = `Phát hiện ${target.name} (${target.userId}) đang gửi dồn dập (${count} tin trong ${windowSeconds} giây) trong nhóm - nghi bot lỗi/spam. Mình không có quyền cấm/kick thành viên nên nhờ xử lý giúp.`;
+  // [2026-10-22 05:27 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-FLOOD-TEXT — owner reworded the flood warning
+  const than = `Cảnh báo: ${target.name} (${target.userId}) đang gửi dồn dập (${count} tin trong ${windowSeconds} giây) trong nhóm, spam. Nếu có nghi vấn kích động, có thể kick ra khỏi nhóm giúp mình nhé.`;
   const { msg, mentions } = dungTinTagAdmin(admins, than);
   await guiVaGhi(ctx, msg, mentions);
 }
@@ -74,7 +75,8 @@ export async function guiCanhBaoSapKick(
   target: FloodTarget,
   vetoSeconds: number,
 ): Promise<void> {
-  const than = `Sắp tự động đưa ${target.name} (${target.userId}) ra khỏi nhóm sau ${vetoSeconds} giây vì nghi ngờ spam (nội dung lặp lại nhiều lần). Admin phản đối bằng cách nhắn gì đó trong nhóm để huỷ.`;
+  // [2026-10-22 05:27 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-FLOOD-TEXT — owner reworded the pre-kick notice
+  const than = `${target.name} (${target.userId}) có thể bị remove ra khỏi nhóm sau ${vetoSeconds} giây vì nghi ngờ spam (nội dung lặp lại nhiều lần).`;
   const { msg, mentions } = dungTinTagAdmin(admins, than);
   await guiVaGhi(ctx, msg, mentions);
 }
@@ -88,9 +90,9 @@ export type KetQuaKick =
 export async function guiKetQuaKick(ctx: SendCtx, target: FloodTarget, ket: KetQuaKick): Promise<void> {
   const msg =
     ket.kind === "executed"
-      ? `Đã đưa ${target.name} ra khỏi nhóm do nghi spam dồn dập.`
+      ? `Đã đưa ${target.name} ra khỏi nhóm do nghi spam, gửi tin dồn dập.` // [2026-10-22 05:27 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-FLOOD-TEXT — owner reworded the result notices
       : ket.kind === "vetoed"
         ? `Đã HUỶ kick ${target.name} vì ${ket.vetoByName} đã can thiệp.`
-        : `Không kick được ${target.name} (${ket.errorMessage}). Cần admin thật xử lý thủ công.`;
+        : `Không kick được ${target.name} (${ket.errorMessage}). Mời admin thật xử lý thủ công giúp.`;
   await guiVaGhi(ctx, msg, []);
 }

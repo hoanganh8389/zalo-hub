@@ -4,6 +4,7 @@ import { getTavilyApiKey, tachDsKeyTimKiem } from "../../config/runtime-tool-set
 import { outboxStats } from "../../hub-sink/outbox-store.js";
 import { CELL_VERSION } from "../../wp-surface/errors.js";
 import { countSnapshots } from "../entitlement/store.js";
+import { mcpHealthBlock } from "../mcp/mcp-health.js";
 import { isOpenRouter } from "../llm/tenant-model.js";
 import { platformConfigVersion } from "./config-store.js";
 
@@ -82,6 +83,8 @@ export async function providersHealth(deps: { fetch?: typeof fetch; now?: () => 
     platform_config_version: platformConfigVersion(),
     tenants_with_snapshot: await countSnapshots(),
     outbox_backlog: ob.pending,
+    // PHASE-0.88 L3-5 (@mcp bizcity-mcp-standard@1 cell-client): rolling 5-min MCP hop counter, cell-wide, no principal
+    mcp: mcpHealthBlock(),
   };
 }
 

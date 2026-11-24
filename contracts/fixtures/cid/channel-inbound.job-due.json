@@ -1,0 +1,39 @@
+{
+  "contract": "channel-inbound@1.1.0",
+  "name": "channel-inbound.job-due",
+  "notes": [
+    "[2026-10-06 11:24 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92 S92-LLM-5/6 (doc 70 §7, D92-8). A `job_due` letter of the site Scheduler (BizCity_Scheduler_Report_Back) on the INTERNAL channel `scheduler`: a scheduled workflow whose last step is bizcity-automation `action.ask_cell` does NOT call a model on the site — it wakes the cell with `job.instruction`.",
+    "The cell opens ONE internal owner turn (persona of the Guru of the number that holds the recipient's 1-1 thread): read/create tools only (web_search, web_fetch, deep analysis, knowledge/notebook search, create_image…); at most ONE `automation_run_scenario` call, and only to `job.publish_scenario` when present (standing — the owner set the schedule, no confirm question); never schedules new work (\"job không đẻ job\"); daily cap of job_due per tenant. The result text goes to the recipient (contact.platform_uid = their user hash, same rule as job_result) in their EXISTING 1-1 thread.",
+    "Recipient: whoever set the schedule (row owner) unless the step chose another account (D92-11). Same envelope rules as channel-inbound.job-result (no identity keys, idem replay ⇒ duplicate)."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.1.0",
+    "kind": "job_due",
+    "trace_id": "SCHTRACE000000000000002",
+    "idem": "due_1_run_8b2c10",
+    "thread_key": "sch:9200",
+    "tenant": { "key_id": 7 },
+    "channel": { "platform": "scheduler", "channel_ref": "ci_7f3a9c2e" },
+    "contact": { "platform": "scheduler", "channel_ref": "ci_7f3a9c2e", "platform_uid": "aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11" },
+    "job": {
+      "event_type": "automation_workflow",
+      "status": "due",
+      "run_id": "run_8b2c10",
+      "workflow_id": 52,
+      "event_id": 9200,
+      "instruction": "Viết một bài Facebook chia sẻ mẹo hữu ích cho khách (5–8 dòng, 2–3 emoji, kêu gọi bình luận) dựa trên: Cách bảo quản sofa da. Tạo một ảnh minh hoạ rồi đăng.",
+      "publish_scenario": "fb_post",
+      "origin_surface": "schedule"
+    }
+  },
+  "required_in_job_when_due": ["event_type", "status", "run_id", "event_id", "instruction", "origin_surface"],
+  "optional_in_job_when_due": ["publish_scenario", "workflow_id"],
+  "forbidden_in_request": ["role", "tenant_id", "person_id", "user_hash", "wp_user_id", "principal"],
+  "expect": {
+    "ack": { "ok": true, "kind": "job_due", "status": "accepted", "delivered": true },
+    "replay_ack": { "ok": true, "kind": "job_due", "status": "duplicate", "delivered": true },
+    "not_delivered_ack_example": { "ok": true, "kind": "job_due", "status": "accepted", "delivered": false, "skip_reason": "no_thread" },
+    "skip_reasons": ["no_zalo_chat", "account_stopped", "bot_disabled", "no_thread", "not_ready", "cap_reached", "due_cap_reached", "send_failed"],
+    "refusal_principal_unknown": { "status": 409, "code": "principal_unknown" }
+  }
+}

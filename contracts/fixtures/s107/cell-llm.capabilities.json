@@ -1,0 +1,25 @@
+{
+  "contract": "cell-llm@1",
+  "name": "cell-llm.capabilities",
+  "notes": "PHASE-0.107 vòng 6 (74). GET /wp/llm/v1/capabilities (Bearer cell secret, cell-wide, cheap, no provider call). The Hub reads it (cache 60 s) to decide per area whether a cell can execute: `auto` mode sends an area to the cell only when the cell advertises that area AND `*_ready` is true; an OLD cell has no such route (404) ⇒ the Hub keeps its own path, so deploy order Hub-before-cell is safe. `areas` grows by wave: wave 1 = chat, stream, embeddings; later waves add rerank, vision, ocr, transcribe, images, search, video. `*_ready` = the cell has a usable key/config for that area right now (e.g. llm_ready false when no LLM key is configured). `config` carries ONLY non-secret identifiers so the Hub can show 'cell config' without owning it: `config_source` is always 'cell' (Q107-44), `config_version` the cell's own version, `models_url` the cell models route. Never returns a key, a key suffix or a base URL.",
+  "request": {
+    "method": "GET",
+    "path": "/wp/llm/v1/capabilities",
+    "headers": { "Authorization": "Bearer <cell_secret>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "cell-llm@1",
+      "cell_id": "zh-test-1",
+      "areas": { "chat": true, "stream": true, "embeddings": true },
+      "ready": { "chat": true, "stream": true, "embeddings": true },
+      "limits": { "tenant_concurrency": 4, "embeddings_max_inputs": 256, "embeddings_max_chars": 300000 },
+      "config": { "config_source": "cell", "config_version": 7, "models_url": "/wp/llm/v1/models" }
+    }
+  },
+  "variants": {
+    "no_llm_key": { "ready": { "chat": false, "stream": false, "embeddings": false } },
+    "old_cell": { "status": 404, "note": "route does not exist ⇒ the Hub keeps its own path for every area" }
+  }
+}

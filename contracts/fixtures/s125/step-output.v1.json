@@ -1,0 +1,177 @@
+{
+  "contract": "step-output@1.0.0",
+  "notes": "PHASE-0.125 Q0 — fixture dùng chung cho cell (zod `src/jobs/quest-contracts.ts`) và site (soi gương). Hai small win của Q1 (D125-4): sw1 = research → Word → gửi (ca 22:06), sw2 = viết bài → ảnh → đăng FB → trả link. invalid[].patch: đường dẫn chấm → giá trị ({\"$delete\":true} = xoá); code `schema` = lược đồ từ chối, còn lại = mã lỗi hàm kiểm phải trả. Mỗi step-output = checkpoint của bước (lưu ở dòng bước); khởi động lại cell thì bước đã ok không chạy lại.",
+  "valid": [
+    {
+      "contract": "step-output@1.0.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "step_id": "tim_nghien_cuu",
+      "attempt": 1,
+      "status": "ok",
+      "artifact_ref": null,
+      "artifact": null,
+      "evidence_ref": [
+        "sources:67eb7fb523dd064b"
+      ],
+      "summary": "5 nguồn: ADA Standards of Care 2026 (dinh dưỡng), 2 tổng quan Cochrane 2025 về chỉ số đường huyết, Bộ Y tế 2024. Ý chính: ưu tiên ngũ cốc nguyên hạt, đạm nạc, chia 5–6 bữa; hạn chế đường tự do < 5% năng lượng.",
+      "out_key": "nghien_cuu",
+      "error_code": null,
+      "usage": {
+        "tokens_in": 4200,
+        "tokens_out": 610,
+        "ms": 38000
+      },
+      "at": "2026-10-19T23:11:02+07:00"
+    },
+    {
+      "contract": "step-output@1.0.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "step_id": "viet_word",
+      "attempt": 1,
+      "status": "ok",
+      "artifact_ref": "fv:fv_3a9c0d1e2f4b:v4",
+      "artifact": {
+        "kind": "file",
+        "title": "research-dinh-duong v4 sửa 20261019-2313.docx",
+        "version": 4
+      },
+      "evidence_ref": [
+        "journal:9123",
+        "fv:fv_3a9c0d1e2f4b:v4"
+      ],
+      "summary": "Bản v4: giữ 6 mục cũ, thêm mục 7 «Người bệnh tiểu đường» (thực đơn mẫu 1 ngày + 5 nguồn).",
+      "out_key": "file_word",
+      "error_code": null,
+      "usage": {
+        "tokens_in": 5100,
+        "tokens_out": 2400,
+        "ms": 61000
+      },
+      "at": "2026-10-19T23:13:20+07:00"
+    },
+    {
+      "contract": "step-output@1.0.0",
+      "job_id": "job_01JB125SW2FBPOST",
+      "step_id": "tao_anh",
+      "attempt": 2,
+      "status": "ok",
+      "artifact_ref": "media:cm_5c1d2e3f4a5b6c7d8e9f0a1b",
+      "artifact": {
+        "kind": "image",
+        "title": "anh-1760891200000.png",
+        "url": "https://tranghana.vn/wp-json/bizcity-twin/v1/outputs/cm_5c1d2e3f4a5b6c7d8e9f0a1b/go"
+      },
+      "evidence_ref": [
+        "journal:9129"
+      ],
+      "summary": "Ảnh vuông 1024×1024, 4 món, chữ «Thực đơn cho người tiểu đường» đã sửa chính tả.",
+      "out_key": "anh",
+      "error_code": null,
+      "usage": {
+        "tokens_in": 900,
+        "tokens_out": 120,
+        "ms": 72000
+      },
+      "at": "2026-10-19T23:26:40+07:00"
+    },
+    {
+      "contract": "step-output@1.0.0",
+      "job_id": "job_01JB125SW2FBPOST",
+      "step_id": "dang_fb",
+      "attempt": 1,
+      "status": "ok",
+      "artifact_ref": "fb_post:309638961896174_1234567890",
+      "artifact": {
+        "kind": "post",
+        "title": "Bài đăng Fanpage BizCoach",
+        "url": "https://www.facebook.com/309638961896174/posts/1234567890"
+      },
+      "evidence_ref": [
+        "apv:apv_01JB125SW2FB",
+        "fb_post:309638961896174_1234567890",
+        "journal:9131"
+      ],
+      "summary": "Đã đăng lúc 23:31 sau khi anh duyệt (mã duyệt qua Zalo).",
+      "out_key": "bai_dang",
+      "error_code": null,
+      "usage": {
+        "tokens_in": 700,
+        "tokens_out": 90,
+        "ms": 9000
+      },
+      "at": "2026-10-19T23:31:05+07:00"
+    },
+    {
+      "contract": "step-output@1.0.0",
+      "job_id": "job_01JB125SW2FBPOST",
+      "step_id": "dang_fb",
+      "attempt": 1,
+      "status": "blocked",
+      "artifact_ref": null,
+      "artifact": null,
+      "evidence_ref": [],
+      "summary": "",
+      "out_key": null,
+      "error_code": "fb_publish_off",
+      "usage": {
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "ms": 40
+      },
+      "at": "2026-10-19T23:29:00+07:00"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "báo ok mà không có kết quả",
+      "base": 0,
+      "patch": {
+        "evidence_ref": [],
+        "summary": ""
+      },
+      "code": "ok_without_result"
+    },
+    {
+      "why": "báo thất bại không có mã",
+      "base": 4,
+      "patch": {
+        "error_code": null
+      },
+      "code": "error_code_required"
+    },
+    {
+      "why": "tóm tắt chứa số điện thoại",
+      "base": 0,
+      "patch": {
+        "summary": "Gọi chị Lan 0912345678 để lấy tài liệu"
+      },
+      "code": "summary_has_phone"
+    },
+    {
+      "why": "số bản không khớp tham chiếu",
+      "base": 1,
+      "patch": {
+        "artifact.version": 3
+      },
+      "code": "version_ref_mismatch"
+    },
+    {
+      "why": "ảnh ghi số bản mà không có sổ phiên bản",
+      "base": 2,
+      "patch": {
+        "artifact.version": 2
+      },
+      "code": "version_needs_fv_ref"
+    },
+    {
+      "why": "bằng chứng là câu chữ, không phải tham chiếu",
+      "base": 1,
+      "patch": {
+        "evidence_ref": [
+          "journal 9123 đã lưu"
+        ]
+      },
+      "code": "schema"
+    }
+  ]
+}

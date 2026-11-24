@@ -26,6 +26,8 @@ import {
 } from "../shared/ui-bits";
 import { SelectMenu } from "../shared/select-menu";
 import { UsageBarChart, type UsageDay } from "./usage-bar-chart";
+import { OverviewClientsCard } from "./overview-clients-card";
+import { fmtUsd, fmtVnd } from "../ledger-api-client"; // [2026-10-13 03:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C1
 
 export function OverviewPage() {
   const [data, setData] = useState<OverviewData | null>(null);
@@ -82,11 +84,11 @@ export function OverviewPage() {
           "chưa cài đặt xong". Cảnh báo duy nhất trước đây là một dòng log lúc
           boot, thứ không ai mở dashboard để đọc. */}
       {!data.system.llm.daCauHinh && (
-        <div className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/40">
-          <div className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
+        <div className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+          <div className="text-[13px] font-semibold text-amber-900">
             Chưa cấu hình LLM - bot chưa trả lời được tin nhắn nào
           </div>
-          <div className="mt-1 text-[12px] leading-relaxed text-amber-800 dark:text-amber-300">
+          <div className="mt-1 text-[12px] leading-relaxed text-amber-800">
             Thiếu API key, tên model hoặc base URL.{" "}
             <Link to="/tuning/providers" className="font-medium underline underline-offset-2">
               Nhập ở trang Cấu hình
@@ -130,6 +132,30 @@ export function OverviewPage() {
           sub={<span className="text-[12px] text-ink-soft">{formatNumber(stats?.threads ?? 0)} sessions</span>}
         />
       </div>
+
+      {/* [2026-10-13 03:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C1 — hôm nay theo SỔ CÁI token (không tính lại từ agent_turns): thật + tính phí,
+          giá vốn, doanh thu. Chưa có hàng sổ nào hôm nay ⇒ "—" ở cột tính phí (ngày trước khi có sổ). */}
+      {data.ledgerToday && (
+        <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3" data-overview-ledger="1">
+          <StatCard
+            icon={IconCpu}
+            label="Token hôm nay (sổ cái)"
+            value={data.ledgerToday.rows > 0 ? formatNumber(data.ledgerToday.billed_tokens) : "—"}
+            sub={<span className="text-[12px] text-ink-soft">tính phí · {formatNumber(data.ledgerToday.real_tokens)} thật</span>}
+          />
+          <StatCard icon={IconDatabase} label="Giá vốn hôm nay" value={fmtUsd(data.ledgerToday.cost_usd)} sub={<span className="text-[12px] text-ink-soft">≈ {fmtVnd(data.ledgerToday.cost_vnd)}</span>} />
+          <StatCard
+            icon={IconBolt}
+            label="Doanh thu token hôm nay"
+            value={fmtUsd(data.ledgerToday.revenue_usd)}
+            sub={
+              <Link to="/ledger" className="text-[12px] text-brand-600 underline-offset-2 hover:underline">
+                lãi {fmtUsd(data.ledgerToday.gross_profit_usd)} · Sổ cái
+              </Link>
+            }
+          />
+        </div>
+      )}
 
       <SectionCard
         icon={IconHeart}
@@ -190,6 +216,11 @@ export function OverviewPage() {
         </div>
       </SectionCard>
 
+      {/* [2026-10-07 01:38 PM Johnny Chu - Chu Hoàng Anh] CELL-CLIENT-DOMAIN — theo dõi theo domain client */}
+      <div className="mt-5">
+        <OverviewClientsCard />
+      </div>
+
       {series.length > 0 && (
         <div className="mt-5">
           <SectionCard
@@ -212,7 +243,7 @@ export function OverviewPage() {
                       type="button"
                       onClick={() => setChiSo(key)}
                       className={`rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
-                        chiSo === key ? "bg-zalo-50 text-zalo-700" : "text-ink-soft hover:text-ink"
+                        chiSo === key ? "bg-brand-50 text-brand-700" : "text-ink-soft hover:text-ink"
                       }`}
                     >
                       {nhan}
@@ -224,9 +255,9 @@ export function OverviewPage() {
             }
           >
             <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <TongKet nhan="Tổng lượt" giaTri={formatNumber(tongLuot)} mau="bg-zalo-500" />
+              <TongKet nhan="Tổng lượt" giaTri={formatNumber(tongLuot)} mau="bg-brand-500" />
               <TongKet nhan="Tổng token" giaTri={formatNumber(tongToken)} mau="bg-emerald-500" />
-              <TongKet nhan="Trung bình/ngày" giaTri={formatNumber(trungBinhNgay)} mau="bg-violet-500" />
+              <TongKet nhan="Trung bình/ngày" giaTri={formatNumber(trungBinhNgay)} mau="bg-brand-500" />
             </div>
 
             <UsageBarChart data={series} metric={chiSo} />

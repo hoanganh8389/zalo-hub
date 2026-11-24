@@ -1,0 +1,32 @@
+{
+  "contract": "executor-registry@1",
+  "id": "twinsheet.create",
+  "connector": "site",
+  "label": "Tạo hoặc đổi tên Sổ mới (Twin Sheet)",
+  "group": "ledger",
+  "domain": "ledger",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "by_site",
+    "kind": "sheet.define"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "twinsheet.create"
+  },
+  "cell_tools": [],
+  "site_tools": [
+    "twinsheet_create",
+    "twinsheet_update"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.123 B13: tạo/đổi tên/lưu trữ sổ của chính người dùng qua twinsheet.create|update (tối đa 50 sổ) (đến cell qua site MCP tools/list, không có tool gốc trong cell); chưa ca thật"
+}

@@ -1,0 +1,11 @@
+{
+  "contract": "oauth-broker@1",
+  "provider": "google",
+  "account": { "id": "1067", "email": "huong@example.com" },
+  "granted": ["send", "calendar"],
+  "declined": [],
+  "access_token": "ACCESS_TOKEN_REDACTED",
+  "refresh_token": "REFRESH_TOKEN_REDACTED",
+  "expires_in": 3599,
+  "scope": "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar"
+}

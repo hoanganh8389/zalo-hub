@@ -12,6 +12,13 @@ services:
     image: zalo-hub:local
     container_name: zalo-hub
     restart: unless-stopped
+    # [2026-10-21 08:45 AM Johnny Chu - Chu Hoàng Anh] ca 2026-10-21: ổ VPS đầy (ENOSPC) ⇒ cell chết 38 lần. Log stdout của container (json-file) trước đây
+    # KHÔNG có trần; nay ≤ 3 × 50 MB. Áp dụng khi container được TẠO LẠI (lần swap image kế tiếp) — không cần lệnh riêng.
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     # The dashboard binds 127.0.0.1 inside the container; with host networking that is the VPS loopback,
     # so it is reachable only through SSH tunnel / Tailscale and never published to the internet.
     network_mode: host

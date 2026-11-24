@@ -41,6 +41,7 @@ export async function blockedByGuard(
   now: Date,
   turnId?: number,
 ): Promise<boolean> {
+  // [2026-10-12 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 D100-25 owner-only — target luôn là luồng của chủ (job.threadId); đã gỡ trần/guard riêng cho luồng khách (S100-B4).
   const fresh = await checkAccountAndThreadReady(job.accountId, job.threadId);
   if (!fresh.ok) {
     await concludeBlockedNotRun(job, runId, fresh.reason, scheduledFor, turnId);
@@ -120,6 +121,10 @@ export async function sendAndConclude(
       await recordProactiveSend(job.accountId, job.threadId, timeZone, reply.sentParts - 1, now);
     }
     await concludeDelivered(job, runId, reply, turnId);
+    // [2026-10-17 12:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 S120-B7 — job do nháp gửi thay đặt ⇒ báo riêng cho chủ "đã gửi" (không await: tin phụ)
+    if (job.createdBy.startsWith("outreach:")) {
+      void import("../outreach/outreach-dispatch.js").then((m) => m.notifyOwnerScheduledSent(job, target.api, now));
+    }
   } catch (err) {
     await concludePostSendBookkeepingFailed(job, runId, reply, err, turnId);
   }

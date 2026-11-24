@@ -1,0 +1,73 @@
+{
+  "contract": "group-broadcast@1",
+  "name": "group-broadcast.brain.control",
+  "notes": [
+    "PHASE-0.146 S146-B8 (doc 21 §5). `POST /wp/brain/broadcast/runs/:run_ref/control {op}`, op ∈ pause | resume | cancel | retry_failed. Thành công: `{ok, run}` (+ `run_ref` mới khi `retry_failed`). Lỗi: bốn trường R-ERROR-UX."
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/wp/brain/broadcast/runs/BR-0a0a0a0a0a/control?accountId=100001",
+    "body": {
+      "op": "pause"
+    }
+  },
+  "response": {
+    "ok": true,
+    "run": {
+      "run_ref": "BR-0a0a0a0a0a",
+      "broadcast_ref": "BC-2f81a0",
+      "rev": 3,
+      "origin": "schedule",
+      "state": "paused",
+      "stop_code": "",
+      "counts": {
+        "total": 2,
+        "ok": 1,
+        "failed": 0,
+        "skipped": 1,
+        "pending": 0
+      },
+      "scheduled_for": "2026-10-29T01:30:00.000Z",
+      "started_at": "2026-10-29T01:30:02.000Z",
+      "ended_at": "2026-10-29T01:31:10.000Z",
+      "eta_s": 0
+    }
+  },
+  "response_retry_failed": {
+    "ok": true,
+    "run": {
+      "run_ref": "BR-0a0a0a0a0a",
+      "broadcast_ref": "BC-2f81a0",
+      "rev": 3,
+      "origin": "schedule",
+      "state": "completed_partial",
+      "stop_code": "",
+      "counts": {
+        "total": 2,
+        "ok": 1,
+        "failed": 0,
+        "skipped": 1,
+        "pending": 0
+      },
+      "scheduled_for": "2026-10-29T01:30:00.000Z",
+      "started_at": "2026-10-29T01:30:02.000Z",
+      "ended_at": "2026-10-29T01:31:10.000Z",
+      "eta_s": 0
+    },
+    "run_ref": "BR-7c1d9e0b22"
+  },
+  "errors": {
+    "invalid_state": {
+      "status": 409,
+      "code": "broadcast_invalid_state"
+    },
+    "not_found": {
+      "status": 404,
+      "code": "broadcast_run_not_found"
+    },
+    "invalid_param": {
+      "status": 400,
+      "code": "invalid_param"
+    }
+  }
+}

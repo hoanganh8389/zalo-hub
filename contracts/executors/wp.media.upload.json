@@ -1,0 +1,29 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.media.upload",
+  "connector": "self_wp",
+  "label": "Đưa một ảnh vào thư viện media",
+  "group": "website",
+  "domain": "website",
+  "risk": "R1",
+  "confirm": "never",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "site",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "thư viện media website - lịch sử ở WordPress"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.media.upload"
+  },
+  "cell_tools": [],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L5: một ảnh JPEG/PNG/GIF/WebP ≤ 1,5 MB gửi kèm trong lời gọi (không nhận URL); loại file theo nội dung; cùng ảnh = cùng mã. Có mã + unit. CỬA CỦA CELL CHƯA CÓ: lấy ảnh từ kho file chat (PHASE-0.119) còn phải dựng"
+}

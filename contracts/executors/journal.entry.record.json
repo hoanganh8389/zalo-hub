@@ -1,0 +1,46 @@
+{
+  "contract": "executor-registry@1",
+  "id": "journal.entry.record",
+  "connector": "cell",
+  "label": "Ghi sổ (journal)",
+  "group": "ledger",
+  "domain": "ledger",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "fin.cash",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "book_record"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.117 S117-K2a (R-JOURNAL v1.4 R-JN-22): ghi MỘT dòng journal mỗi khoản qua site MCP journal.record (5 loại fin.cash · fin.debt · task.progress · task.todo · fin.plan); không Google, không duyệt (sổ riêng); biên nhận kèm mã; chưa ca thật",
+  "intents": {
+    "examples": [
+      "ghi sổ thu 3 triệu tiền tour",
+      "chi 500k tiền xăng hôm nay",
+      "ghi thu chi: bán được 2 đơn 1 triệu 2",
+      "vào sổ khoản chi văn phòng phẩm 300 nghìn"
+    ],
+    "keywords": [
+      "ghi sổ",
+      "thu chi",
+      "sổ thu chi",
+      "khoản thu",
+      "khoản chi",
+      "vào sổ"
+    ]
+  }
+}

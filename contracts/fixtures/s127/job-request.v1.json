@@ -1,0 +1,118 @@
+{
+  "contract": "job-request@1.0.0",
+  "notes": "PHASE-0.127 S127-B10/B23 (2026-10-21) — one record per owner / staff turn in agent_turns.meta.request: kind + decision + slots + session; counts and kinds only (text_chars, never the words). `xml` = the <yeu_cau> block the planner gets (words as DATA).",
+  "valid": [
+    {
+      "contract": "job-request@1.0.0",
+      "at": "2026-10-21T14:52:00.000Z",
+      "kind": "multi",
+      "role": "owner",
+      "text_chars": 46,
+      "intent": {
+        "source": "slots",
+        "conf": 1,
+        "groups": [
+          "ledger",
+          "document"
+        ]
+      },
+      "slots": {
+        "deliverable": {
+          "value": "Excel",
+          "source": "asked"
+        }
+      },
+      "slots_missing": [],
+      "asked": true,
+      "session": {
+        "signal": "idle",
+        "compact": true
+      },
+      "decision": "open_quest"
+    },
+    {
+      "contract": "job-request@1.0.0",
+      "at": "2026-10-21T14:52:00.000Z",
+      "kind": "multi",
+      "role": "owner",
+      "text_chars": 46,
+      "intent": {
+        "source": "model",
+        "conf": 0.82,
+        "groups": [
+          "ledger",
+          "document"
+        ]
+      },
+      "slots": {},
+      "slots_missing": [
+        "deliverable"
+      ],
+      "asked": true,
+      "session": {
+        "signal": null,
+        "compact": false
+      },
+      "decision": "ask_slots"
+    },
+    {
+      "contract": "job-request@1.0.0",
+      "at": "2026-10-21T14:52:00.000Z",
+      "kind": "chat",
+      "role": "owner",
+      "text_chars": 13,
+      "intent": {
+        "source": "model",
+        "conf": 0.9,
+        "groups": []
+      },
+      "slots": {},
+      "slots_missing": [],
+      "asked": false,
+      "session": {
+        "signal": null,
+        "compact": false
+      },
+      "decision": "chat"
+    },
+    {
+      "contract": "job-request@1.0.0",
+      "at": "2026-10-21T14:52:00.000Z",
+      "kind": "answer",
+      "role": "owner",
+      "text_chars": 1,
+      "intent": {
+        "source": "none",
+        "conf": null,
+        "groups": []
+      },
+      "slots": {},
+      "slots_missing": [],
+      "asked": false,
+      "session": {
+        "signal": null,
+        "compact": false
+      },
+      "decision": "answer_gate"
+    }
+  ],
+  "xml_example": "<yeu_cau kind=\"multi\">\n<loi_goc>làm file báo cáo doanh thu tháng 9 rồi gửi anh\n(Chủ chọn định dạng file: Excel)</loi_goc>\n<o_da_biet>\n<o ten=\"deliverable\" nguon=\"asked\">Excel</o>\n</o_da_biet>\n<ngu_canh_phien>\n<phien_truoc tu=\"2026-10-20T15:10\" den=\"2026-10-21T14:52\" so_tin=\"31\">\n<muc_tieu>Chủ cần tổng hợp nghiên cứu dinh dưỡng gan; giữ 5 nguồn, bỏ nguồn 2019</muc_tieu>\n<da_lam>\n<viec ma=\"job_mvgwa9k5e700ec87d0a1\" ket_cuc=\"completed_partial\">Tổng hợp nghiên cứu dinh dưỡng gan thành Word</viec>\n</da_lam>\n<tep>tong-hop-dinh-duong-gan - v2 sửa 20261020-2338.docx</tep>\n<con_mo>Bảng liều lượng theo cân nặng: giữ tổng quát?</con_mo>\n</phien_truoc>\n</ngu_canh_phien>\n</yeu_cau>",
+  "invalid": [
+    {
+      "why": "kind không thuộc danh sách",
+      "base": 0,
+      "patch": {
+        "kind": "maybe"
+      },
+      "code": "kind"
+    },
+    {
+      "why": "lưu nguyên văn câu",
+      "base": 0,
+      "patch": {
+        "text": "làm file…"
+      },
+      "code": "no_words"
+    }
+  ]
+}

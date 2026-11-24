@@ -105,6 +105,14 @@ export async function closeDatabase(): Promise<void> {
   tenants.resetTenantRegistry();
 }
 
+/**
+ * [2026-10-13 03:24 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B14 — CSDL đã mở chưa (không mở thêm). Đường ghi NỀN (hàng sổ tool MCP bắn từ
+ * recordMcpCall) dùng để không tự mở SQLite ở nơi chưa ai mở - tiến trình chính luôn mở lúc boot.
+ */
+export function isDbOpen(): boolean {
+  return port !== undefined && port !== null;
+}
+
 /** Driver đang chạy - cho /wp/health, diagnostics, bench */
 export function storeDriver(): "sqlite" | "mysql" {
   return env.STORE_DRIVER;

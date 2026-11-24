@@ -1,0 +1,8 @@
+{
+  "contract": "phase-0.116/s116",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "user-workspace.v1.json": "9e4e8708e1daff4cfc767b965047142093be53e2f0afe443f8c2eef35f151445"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "contract": "executor-registry@1",
+  "id": "media.video.create",
+  "connector": "zalo_personal",
+  "label": "Tạo video",
+  "group": "media",
+  "domain": "media",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.video.output"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_video"
+  ],
+  "meter": {
+    "label": "video"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tạo video quảng cáo 15 giây",
+      "làm video ngắn giới thiệu quán"
+    ],
+    "keywords": [
+      "tạo video",
+      "làm video",
+      "video ngắn",
+      "video quảng cáo"
+    ]
+  }
+}

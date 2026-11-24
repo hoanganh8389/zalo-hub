@@ -1,0 +1,28 @@
+{
+  "contract": "token-order@1",
+  "name": "token-order.v1",
+  "notes": "PHASE-0.107 S107-H30 (0.107/70 §8). A client site asks the Hub for a pay link to top up ITS OWN domain's wallet. The domain is NEVER sent by the caller: it is the domain of the Bearer key (one active key per domain), so a site can only create an order for itself. Price and USD come from the pack PRODUCT on the Hub, never from the request. The order has no customer (the payer needs no bizcity.vn account); it carries the key, its owner and the domain, and the Hub credits THAT key's wallet when the order is paid. Route: POST /wp-json/bizcity/v1/account/token-packs/order with a JSON body {product_id, email} and Bearer = the site's own API key. Nothing else is read from the request. Refusal codes: no_key 401 · key_inactive 403 · staging_domain 422 · bad_email 422 · bad_product 422 · rate_limited 429 (10 per key per hour) · wallet_not_ready 503 · not_shop 503 · order_failed 500; every refusal has a Vietnamese `message` the site shows as is.",
+  "request": {
+    "method": "POST",
+    "path": "/wp-json/bizcity/v1/account/token-packs/order",
+    "body": { "product_id": 9103, "email": "admin@supperai.vn" },
+    "headers": { "Authorization": "Bearer <site_api_key>" }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contract": "token-order@1",
+      "ok": true,
+      "order_id": 8812,
+      "pay_url": "https://bizcity.vn/checkout/order-pay/8812/?pay_for_order=true&key=wc_order_AbCdEf123",
+      "domain": "supperai.vn",
+      "pack": { "label": "Gói 500K", "vnd": 500000, "usd": 20, "token_estimate": 26000000 }
+    }
+  },
+  "variants": {
+    "no_key": { "status": 401, "body": { "ok": false, "code": "no_key", "message": "Chưa kết nối khoá BizCity cho domain này." } },
+    "staging_domain": { "status": 422, "body": { "ok": false, "code": "staging_domain", "message": "Domain thử nghiệm (staging/dev) không mua được token. Hãy dùng khoá của domain thật." } },
+    "bad_product": { "status": 422, "body": { "ok": false, "code": "bad_product", "message": "Gói này không còn bán. Vui lòng chọn gói khác." } },
+    "rate_limited": { "status": 429, "body": { "ok": false, "code": "rate_limited", "message": "Bạn tạo quá nhiều đơn trong một giờ. Vui lòng thử lại sau." } }
+  }
+}

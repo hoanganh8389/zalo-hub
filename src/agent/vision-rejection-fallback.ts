@@ -18,6 +18,23 @@ export function isImageRejectionError(err: unknown): boolean {
   return status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 429;
 }
 
+/**
+ * [2026-10-18 07:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — ca thật 18/10 19:03: OpenRouter trả 4xx cho lượt có ảnh, log cắt 200 ký tự nên KHÔNG biết lý do; cell lại
+ * ghi nhớ model "không đọc ảnh" ⇒ mọi lượt ảnh sau đó (cả số khác) chạy mù. Hai việc: (1) lấy mã + thân lỗi THẬT của provider để log; (2) 4xx nói rõ lý do KHÔNG
+ * phải ảnh (ngữ cảnh / token quá dài, hết credit, chặn nội dung) thì vẫn thử lại không pixel nhưng KHÔNG đánh dấu model mù ảnh.
+ */
+export function providerReason(err: unknown): { status: number | null; body: string } {
+  if (!APICallError.isInstance(err)) return { status: null, body: err instanceof Error ? err.message.slice(0, 600) : String(err).slice(0, 600) };
+  const body = typeof err.responseBody === "string" && err.responseBody ? err.responseBody : err.message;
+  return { status: err.statusCode ?? null, body: (body ?? "").replace(/\s+/g, " ").slice(0, 600) };
+}
+
+const NOT_IMAGE = /context(?:[ _]length| window)|maximum context|too many tokens|token limit|prompt is too long|max_tokens|insufficient|credits?|quota|balance|payment|moderation|content policy|safety|flagged/i;
+
+export function looksNotAboutImage(err: unknown): boolean {
+  return NOT_IMAGE.test(providerReason(err).body);
+}
+
 /** Lượt này có part ảnh nào không - điều kiện để reactive fallback dám retry */
 export function hasImageParts(messages: ModelMessage[]): boolean {
   return messages.some(

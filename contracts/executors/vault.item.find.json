@@ -1,0 +1,46 @@
+{
+  "contract": "executor-registry@1",
+  "id": "vault.item.find",
+  "connector": "site",
+  "label": "Kho tri thức: xem thư mục, tìm ghi chú, trạng thái đọc / học của tệp",
+  "group": "notebook",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "vault.list"
+  },
+  "cell_tools": [],
+  "site_tools": [
+    "vault_list",
+    "vault_search",
+    "vault_get",
+    "vault_status"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.140 HOTFIX-VAULT-ROUTE: các tool Kho tri thức (0.134 / 0.136 / 0.137) chưa có executor ⇒ bộ chọn tool không bao giờ đưa ra. Câu 'có gì' theo thời gian vẫn là journal_find (R-JN-28).",
+  "intents": {
+    "examples": [
+      "kho sản phẩm có gì",
+      "gọi vault khách hàng cho anh",
+      "kiểm tra tình trạng kho tri thức",
+      "file nào đang học trong kho tri thức",
+      "trong thư mục pháp lý có những gì"
+    ],
+    "keywords": [
+      "kho tri thức",
+      "thư mục",
+      "vault",
+      "đang học",
+      "tình trạng kho"
+    ]
+  }
+}

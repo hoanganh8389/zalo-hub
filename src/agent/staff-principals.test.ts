@@ -48,6 +48,9 @@ before(async () => {
   prompt = await import("./owner-agent-prompt.js");
   persona = await import("./persona-prompt.js");
   tc = await import("./turn-complete.js");
+  // [2026-10-22 09:45 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 Q126-19 — request_deep_analysis is hidden by default now (DEEP_ANALYSIS_MPR off: the cell answers deep
+  // questions itself). It stays THE example of an owner-only tool here, so this suite turns the way back on: the owner-only gate is what it proves, not the default.
+  await (await import("../config/runtime-tuning-settings.js")).setTuning("DEEP_ANALYSIS_MPR", true);
 });
 
 after(async () => {

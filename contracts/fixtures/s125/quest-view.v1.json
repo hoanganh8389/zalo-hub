@@ -1,0 +1,512 @@
+{
+  "contract": "quest-view@1.0.0",
+  "notes": "PHASE-0.125 Q0 — fixture dùng chung cho cell (zod `src/jobs/quest-contracts.ts`) và site (soi gương). Hai small win của Q1 (D125-4): sw1 = research → Word → gửi (ca 22:06), sw2 = viết bài → ảnh → đăng FB → trả link. invalid[].patch: đường dẫn chấm → giá trị ({\"$delete\":true} = xoá); code `schema` = lược đồ từ chối, còn lại = mã lỗi hàm kiểm phải trả. Ảnh chụp SUY RA từ dòng job/bước (không bảng thứ hai); state ∈ pending/running/reviewing/done/blocked/failed do mã suy (progressState), không từ lời trợ lý.",
+  "valid": [
+    {
+      "contract": "quest-view@1.0.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "seq": 5,
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "status": "running",
+      "progress": {
+        "done": 1,
+        "total": 2,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 1,
+          "done": 1,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "n": 1,
+          "label": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 38000,
+          "tokens": 4810
+        },
+        {
+          "step_id": "viet_word",
+          "n": 2,
+          "label": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "group": "document",
+          "executor": "document.write.create",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "reviewing",
+          "reason": "review",
+          "attempts": 1,
+          "artifact": {
+            "kind": "file",
+            "title": "research-dinh-duong v4 sửa 20261019-2313.docx",
+            "ref": "fv:fv_3a9c0d1e2f4b:v4",
+            "version": 4,
+            "url": null
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": false
+          },
+          "review": null,
+          "ms": 61000,
+          "tokens": 7500
+        }
+      ],
+      "assemble": {
+        "state": "pending",
+        "review": null,
+        "artifact_ref": null
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 12310,
+        "llm_calls": 3
+      },
+      "updated_at": "2026-10-19T23:13:21+07:00"
+    },
+    {
+      "contract": "quest-view@1.0.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "seq": 8,
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "status": "completed_verified",
+      "progress": {
+        "done": 2,
+        "total": 2,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 0,
+          "done": 2,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "n": 1,
+          "label": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 38000,
+          "tokens": 4810
+        },
+        {
+          "step_id": "viet_word",
+          "n": 2,
+          "label": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "group": "document",
+          "executor": "document.write.create",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": {
+            "kind": "file",
+            "title": "research-dinh-duong v4 sửa 20261019-2313.docx",
+            "ref": "fv:fv_3a9c0d1e2f4b:v4",
+            "version": 4,
+            "url": null
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": {
+            "round": 1,
+            "verdict": "pass"
+          },
+          "ms": 61000,
+          "tokens": 7500
+        }
+      ],
+      "assemble": {
+        "state": "done",
+        "review": {
+          "round": 1,
+          "verdict": "pass"
+        },
+        "artifact_ref": "fv:fv_3a9c0d1e2f4b:v4"
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 15020,
+        "llm_calls": 5
+      },
+      "updated_at": "2026-10-19T23:14:10+07:00"
+    },
+    {
+      "contract": "quest-view@1.0.0",
+      "job_id": "job_01JB125SW2FBPOST",
+      "seq": 9,
+      "goal": "Viết bài về thực đơn cho người tiểu đường, tạo ảnh, đăng Fanpage, trả link",
+      "status": "waiting_approval",
+      "progress": {
+        "done": 2,
+        "total": 3,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 0,
+          "done": 2,
+          "blocked": 1,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "viet_bai",
+          "n": 1,
+          "label": "Viết bài đăng Fanpage (≤ 1.200 chữ) giới thiệu thực đơn 1 ngày cho người tiểu đường, giọng của shop",
+          "group": "document",
+          "executor": null,
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": {
+            "kind": "text",
+            "title": "Bài viết thực đơn tiểu đường",
+            "ref": "asset:bai_viet",
+            "version": null,
+            "url": null
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": {
+            "round": 1,
+            "verdict": "pass"
+          },
+          "ms": 24000,
+          "tokens": 3100
+        },
+        {
+          "step_id": "tao_anh",
+          "n": 2,
+          "label": "Tạo 1 ảnh vuông minh hoạ thực đơn trong bài, chữ trên ảnh đúng chính tả",
+          "group": "media",
+          "executor": "media.image.create",
+          "depends_on": [
+            "viet_bai"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "done",
+          "reason": "",
+          "attempts": 2,
+          "artifact": {
+            "kind": "image",
+            "title": "anh-1760891200000.png",
+            "ref": "media:cm_5c1d2e3f4a5b6c7d8e9f0a1b",
+            "version": null,
+            "url": "https://tranghana.vn/wp-json/bizcity-twin/v1/outputs/cm_5c1d2e3f4a5b6c7d8e9f0a1b/go"
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": {
+            "round": 2,
+            "verdict": "pass"
+          },
+          "ms": 140000,
+          "tokens": 2200
+        },
+        {
+          "step_id": "dang_fb",
+          "n": 3,
+          "label": "Đăng bài kèm ảnh lên Fanpage BizCoach (chờ anh duyệt trước khi đăng)",
+          "group": "social",
+          "executor": "fb.post.create_photo",
+          "depends_on": [
+            "viet_bai",
+            "tao_anh"
+          ],
+          "step_status": "waiting_approval",
+          "needs_review": false,
+          "state": "blocked",
+          "reason": "approval",
+          "attempts": 0,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": false,
+            "acceptance": false
+          },
+          "review": null,
+          "ms": 0,
+          "tokens": 0
+        }
+      ],
+      "assemble": {
+        "state": "pending",
+        "review": null,
+        "artifact_ref": null
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 9800,
+        "llm_calls": 6
+      },
+      "updated_at": "2026-10-19T23:27:05+07:00"
+    },
+    {
+      "contract": "quest-view@1.0.0",
+      "job_id": "job_01JB125SW2FBPOST",
+      "seq": 13,
+      "goal": "Viết bài về thực đơn cho người tiểu đường, tạo ảnh, đăng Fanpage, trả link",
+      "status": "completed_verified",
+      "progress": {
+        "done": 3,
+        "total": 3,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 0,
+          "done": 3,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "viet_bai",
+          "n": 1,
+          "label": "Viết bài đăng Fanpage (≤ 1.200 chữ) giới thiệu thực đơn 1 ngày cho người tiểu đường, giọng của shop",
+          "group": "document",
+          "executor": null,
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": {
+            "kind": "text",
+            "title": "Bài viết thực đơn tiểu đường",
+            "ref": "asset:bai_viet",
+            "version": null,
+            "url": null
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": {
+            "round": 1,
+            "verdict": "pass"
+          },
+          "ms": 24000,
+          "tokens": 3100
+        },
+        {
+          "step_id": "tao_anh",
+          "n": 2,
+          "label": "Tạo 1 ảnh vuông minh hoạ thực đơn trong bài, chữ trên ảnh đúng chính tả",
+          "group": "media",
+          "executor": "media.image.create",
+          "depends_on": [
+            "viet_bai"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": true,
+          "state": "done",
+          "reason": "",
+          "attempts": 2,
+          "artifact": {
+            "kind": "image",
+            "title": "anh-1760891200000.png",
+            "ref": "media:cm_5c1d2e3f4a5b6c7d8e9f0a1b",
+            "version": null,
+            "url": "https://tranghana.vn/wp-json/bizcity-twin/v1/outputs/cm_5c1d2e3f4a5b6c7d8e9f0a1b/go"
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": {
+            "round": 2,
+            "verdict": "pass"
+          },
+          "ms": 140000,
+          "tokens": 2200
+        },
+        {
+          "step_id": "dang_fb",
+          "n": 3,
+          "label": "Đăng bài kèm ảnh lên Fanpage BizCoach (chờ anh duyệt trước khi đăng)",
+          "group": "social",
+          "executor": "fb.post.create_photo",
+          "depends_on": [
+            "viet_bai",
+            "tao_anh"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": {
+            "kind": "post",
+            "title": "Bài đăng Fanpage BizCoach",
+            "ref": "fb_post:309638961896174_1234567890",
+            "version": null,
+            "url": "https://www.facebook.com/309638961896174/posts/1234567890"
+          },
+          "checks": {
+            "artifact": true,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 9000,
+          "tokens": 790
+        }
+      ],
+      "assemble": {
+        "state": "done",
+        "review": {
+          "round": 1,
+          "verdict": "pass"
+        },
+        "artifact_ref": "fb_post:309638961896174_1234567890"
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 11200,
+        "llm_calls": 8
+      },
+      "updated_at": "2026-10-19T23:31:21+07:00"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "xong mà chưa đủ bằng chứng/nghiệm thu",
+      "base": 0,
+      "patch": {
+        "nodes.1.state": "done",
+        "nodes.1.reason": "",
+        "progress.done": 2,
+        "progress.by_state.done": 2,
+        "progress.by_state.reviewing": 0
+      },
+      "code": "viet_word:done_without_evidence"
+    },
+    {
+      "why": "trạng thái do trợ lý tự báo, không suy từ dòng bước",
+      "base": 2,
+      "patch": {
+        "nodes.2.state": "running",
+        "nodes.2.reason": "",
+        "progress.by_state.blocked": 0,
+        "progress.by_state.running": 1
+      },
+      "code": "dang_fb:state_not_derived"
+    },
+    {
+      "why": "đếm theo trạng thái lệch",
+      "base": 1,
+      "patch": {
+        "progress.by_state.done": 1
+      },
+      "code": "by_state_done_mismatch"
+    },
+    {
+      "why": "chạy khi bước trước chưa xong",
+      "base": 2,
+      "patch": {
+        "nodes.1.step_status": "running",
+        "nodes.1.state": "running",
+        "nodes.2.step_status": "running",
+        "nodes.2.state": "running",
+        "nodes.2.reason": "",
+        "progress.done": 1,
+        "progress.by_state.done": 1,
+        "progress.by_state.running": 2,
+        "progress.by_state.blocked": 0
+      },
+      "code": "dang_fb:ran_before_dependency"
+    },
+    {
+      "why": "báo hoàn tất khi ghép chưa soát",
+      "base": 1,
+      "patch": {
+        "assemble.review": null
+      },
+      "code": "verified_but_not_all_done"
+    },
+    {
+      "why": "vé panel nằm trong ảnh chụp",
+      "base": 0,
+      "patch": {
+        "link.ticket": "abc"
+      },
+      "code": "schema"
+    }
+  ]
+}

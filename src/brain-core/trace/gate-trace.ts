@@ -1,5 +1,6 @@
 import { saveTurnTrace } from "../../agent/agent-trace-store.js";
 import { traceLuotHong } from "../../agent/failed-turn-trace.js";
+import { markThreadTurn } from "../../conversation/thread-store.js";
 import { finishAgentTurn, openAgentTurn } from "../../conversation/usage-store.js";
 import { brainLogger } from "../log.js";
 import { saveTurnMeta } from "./turn-meta.js";
@@ -19,6 +20,7 @@ export async function recordGatedTurn(accountId: string, threadId: string, reaso
     const turnId = await openAgentTurn(accountId, threadId);
     await saveTurnTrace(turnId, [traceLuotHong({ loai: "tu-choi-quyen", lyDo: reason })]);
     await finishAgentTurn(turnId, { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: 0 });
+    await markThreadTurn(accountId, threadId, { status: "blocked" });
     const done = recvAtMs !== undefined ? Math.max(0, Date.now() - recvAtMs) : 0;
     await saveTurnMeta(turnId, { reply_kind: "silent", denied: reason, spans: { t_recv: 0, t_done: done } });
     return turnId;

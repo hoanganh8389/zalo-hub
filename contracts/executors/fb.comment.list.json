@@ -1,0 +1,38 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.comment.list",
+  "connector": "fb_composio",
+  "label": "Bình luận của một bài / bình luận",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_GET_COMMENTS",
+    "op": "facebook.comments"
+  },
+  "status": "coded",
+  "note": "Chưa kiểm Composio có nhận fields lồng comments{…} (T114-8)",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "xem bình luận fanpage hôm nay",
+      "bài đăng hôm qua có ai bình luận không"
+    ],
+    "keywords": [
+      "bình luận fanpage",
+      "xem bình luận",
+      "bình luận bài viết",
+      "comment fanpage"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "shape": { "code": "string", "message": "string", "data": { "status": "int", "hint": "string", "help_code": "S93-*" } },
+  "codes": {
+    "key_required": 401,
+    "shared_not_configured": 503,
+    "shared_review_pending": 409,
+    "plan_not_allowed": 402,
+    "return_origin_mismatch": 403,
+    "scope_locked": 400,
+    "exchange_invalid": 404,
+    "not_supported": 400,
+    "invalid_param": 400,
+    "refresh_failed": 502
+  },
+  "popup_codes": ["state_invalid", "user_cancelled", "provider_error"]
+}

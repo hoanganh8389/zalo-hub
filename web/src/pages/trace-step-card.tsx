@@ -54,14 +54,14 @@ export function TraceStepCard({ step }: { step: TraceStep }) {
   return (
     <div className="rounded-xl border border-line bg-surface p-3.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded bg-zalo-50 px-1.5 py-0.5 text-[11px] font-medium text-zalo-700">
+        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700">
           Step {step.stepNumber}
         </span>
         {/* Chỉ hiện khi CÓ chạy lại: lượt bình thường mà dán "lần 1" lên mọi
             step chỉ làm nhiễu. Thấy nhãn này tức là step đánh số lại từ đầu,
             không phải model đang lặp. */}
         {step.attempt > 1 && (
-          <span className="rounded bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
             chạy lại lần {step.attempt}
           </span>
         )}
@@ -77,12 +77,12 @@ export function TraceStepCard({ step }: { step: TraceStep }) {
       </div>
 
       {step.warnings.length > 0 && (
-        <div className="mt-2 rounded-lg border border-amber-100 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 px-3 py-2">
-          <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-amber-800 dark:text-amber-200">
+        <div className="mt-2 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2">
+          <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-amber-800">
             Cảnh báo từ nhà cung cấp
           </div>
           {step.warnings.map((w, i) => (
-            <div key={i} className="text-[12px] text-amber-900 dark:text-amber-200">
+            <div key={i} className="text-[12px] text-amber-900">
               {w}
             </div>
           ))}
@@ -93,19 +93,19 @@ export function TraceStepCard({ step }: { step: TraceStep }) {
           rồi mới xuống chi tiết. Trước khi có khối này, step tool lỗi hiện
           "Gọi tool" rồi cụt - nhìn y hệt lượt đang chạy dở. */}
       {step.toolErrors.length > 0 && (
-        <div className="mt-2 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/40 px-3 py-2">
-          <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-red-800 dark:text-red-200">
+        <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+          <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-red-800">
             Tool chạy lỗi
           </div>
           {step.toolErrors.map((e, i) => (
-            <div key={i} className="text-[12px] leading-[1.6] text-red-900 dark:text-red-200">
+            <div key={i} className="text-[12px] leading-[1.6] text-red-900">
               <span className="font-medium">{e.name}</span>: {e.error}
             </div>
           ))}
         </div>
       )}
 
-      <KhoiChu nhan="Model suy nghĩ" noiDung={step.reasoning} mau="bg-violet-50 dark:bg-violet-950/40 text-violet-900 dark:text-violet-200" />
+      <KhoiChu nhan="Model suy nghĩ" noiDung={step.reasoning} mau="bg-brand-50 text-brand-700" />
       <KhoiChu nhan="Model nói" noiDung={step.text} />
 
       {step.toolCalls.map((c, i) => (
@@ -113,7 +113,7 @@ export function TraceStepCard({ step }: { step: TraceStep }) {
           key={`c${i}`}
           nhan={`Gọi tool: ${c.name}`}
           noiDung={c.input}
-          mau="bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200"
+          mau="bg-neutral-100 text-neutral-900"
         />
       ))}
       {/* Nhánh HỎNG tô đỏ như khối "Tool chạy lỗi" ở trên. Dùng cờ `hong` do
@@ -125,7 +125,7 @@ export function TraceStepCard({ step }: { step: TraceStep }) {
           key={`r${i}`}
           nhan={`Tool trả về: ${r.name}${r.hong ? " (hỏng)" : ""}`}
           noiDung={r.output}
-          mau={r.hong ? "bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200" : undefined}
+          mau={r.hong ? "bg-red-50 text-red-900" : undefined}
         />
       ))}
     </div>

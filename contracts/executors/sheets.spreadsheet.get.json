@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "connector": "sheets",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "status": "coded",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "id": "sheets.spreadsheet.get",
+  "label": "Xem bảng tính (tên, các tab)",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLESHEETS_GET_SPREADSHEET_INFO",
+    "op": "sheets.info"
+  },
+  "note": "PHASE-0.117 S117-X2: có mã + test (Composio giả), slug / đối số CHƯA kiểm trên tài khoản thật",
+  "intents": {
+    "examples": [
+      "sheet sổ thu chi có những tab nào",
+      "mở google sheet doanh số xem tên các tab"
+    ],
+    "keywords": [
+      "xem google sheet",
+      "các tab trong sheet",
+      "mở bảng tính google"
+    ]
+  }
+}

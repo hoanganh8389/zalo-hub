@@ -83,7 +83,7 @@ export function MucMenu({
       onClick={onClick}
       className={`flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         nguyHiem
-          ? "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+          ? "text-red-600 hover:bg-red-50"
           : "text-ink hover:bg-tile"
       }`}
     >

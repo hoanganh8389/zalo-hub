@@ -20,6 +20,9 @@ export type ClientResult<T> = { ok: true; status: number; body: T } | { ok: true
 
 type Deps = { fetch?: typeof fetch };
 
+// [2026-10-28 06:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G — the Hub route is guru:<n> (WordPress matches the raw path): keep the colon of a validated ref, never %3A
+const refPath = (ref: string): string => encodeURIComponent(ref).replace(/%3A/gi, ":");
+
 function base(): string {
   return env.HUB_BASE_URL.replace(/\/+$/, "");
 }
@@ -59,7 +62,7 @@ function isPage(b: unknown): b is ChunkPage {
 /** `GET <HUB>/zalo-hub/guru/{ref}/knowledge?key_id&account_id` (ETag/304) */
 export function listNotebooks(keyId: number, accountId: string, ref: string, etag = "", deps: Deps = {}): Promise<ClientResult<NotebookList>> {
   const q = new URLSearchParams({ key_id: String(keyId), account_id: accountId });
-  return call(`${base()}/zalo-hub/guru/${encodeURIComponent(ref)}/knowledge?${q}`, { method: "GET", headers: headers(etag ? { "if-none-match": etag } : {}) }, deps, isList);
+  return call(`${base()}/zalo-hub/guru/${refPath(ref)}/knowledge?${q}`, { method: "GET", headers: headers(etag ? { "if-none-match": etag } : {}) }, deps, isList);
 }
 
 /** `GET …/knowledge/{notebook_id}?key_id&account_id&since&cursor&limit` (limit ≤ 200) */
@@ -74,7 +77,7 @@ export async function fetchChunks(
   limit = 200,
 ): Promise<ClientResult<ChunkPage>> {
   const q = new URLSearchParams({ key_id: String(keyId), account_id: accountId, since, cursor, limit: String(Math.min(200, Math.max(1, limit))) });
-  const r = await call(`${base()}/zalo-hub/guru/${encodeURIComponent(ref)}/knowledge/${notebookId}?${q}`, { method: "GET", headers: headers() }, deps, isPage);
+  const r = await call(`${base()}/zalo-hub/guru/${refPath(ref)}/knowledge/${notebookId}?${q}`, { method: "GET", headers: headers() }, deps, isPage);
   if (r.ok && r.status === 200) {
     const b = r.body;
     return {

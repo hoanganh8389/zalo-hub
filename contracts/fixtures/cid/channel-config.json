@@ -1,0 +1,43 @@
+{
+  "contract": "channel-config@1.0.0",
+  "name": "channel-config",
+  "notes": "PHASE-0.109 S109-B13 (doc 60/62). The Hub (cell secret + X-BizCity-Key-Id) tells the cell which Meta pages answer for a tenant: `PUT /wp/channel/config`. A secret (`app_secret`, `verify_token`, `page_token`) is stored ENCRYPTED on the cell and is NEVER returned: reads give booleans (`has_*`). `route_id`: `shared` = BizCity's app (secret from the cell's env, a PUT may not carry one); an own app gets a cell-made `r_<24 chars>` (omit route_id, the response returns it + `callback_path` = what the owner pastes into Meta as `https://bizcity.vn` + callback_path). `tools_off`: null/absent = nobody chose -> preset \"Chăm khách\"; an array (even []) = the page owner's choice; the heavy group (create_*, send_file) stays off on Messenger whatever the list says. A page already bound to another tenant is 409 `channel_taken`. `page_token`: absent = keep, null = clear.",
+  "put": {
+    "route_own": {
+      "request": { "contract": "channel-config@1.0.0", "route": { "source": "own", "app_secret": "fixture-app-secret-123", "verify_token": "fixture-verify-token-1" } },
+      "response": { "ok": true, "contract": "channel-config@1.0.0", "route_id": "r_Aa1Bb2Cc3Dd4Ee5Ff6Gg7Hh8", "callback_path": "/fb-hook/r_Aa1Bb2Cc3Dd4Ee5Ff6Gg7Hh8", "connections": [] }
+    },
+    "page": {
+      "request": {
+        "contract": "channel-config@1.0.0",
+        "connections": [
+          { "platform": "messenger", "channel_ref": "109638961896174", "route_id": "shared", "enabled": true, "guru_id": 12, "tools_off": null, "page_token": "EAAB-fixture-page-token-111" }
+        ],
+        "remove": []
+      },
+      "response": {
+        "ok": true,
+        "contract": "channel-config@1.0.0",
+        "connections": [
+          { "platform": "messenger", "channel_ref": "109638961896174", "route_id": "shared", "enabled": true, "guru_id": 12, "tools_off": [], "tools_configured": false, "has_page_token": true, "last_in_at": null }
+        ]
+      }
+    }
+  },
+  "get": {
+    "response": {
+      "ok": true,
+      "contract": "channel-config@1.0.0",
+      "routes": [{ "route_id": "r_Aa1Bb2Cc3Dd4Ee5Ff6Gg7Hh8", "source": "own", "has_app_secret": true, "has_verify_token": true, "has_relay": false, "callback_path": "/fb-hook/r_Aa1Bb2Cc3Dd4Ee5Ff6Gg7Hh8" }],
+      "connections": [
+        { "platform": "messenger", "channel_ref": "109638961896174", "route_id": "shared", "enabled": true, "guru_id": 12, "tools_off": [], "tools_configured": false, "has_page_token": true, "last_in_at": null }
+      ]
+    }
+  },
+  "never_returned": ["app_secret", "verify_token", "page_token"],
+  "refusals": [
+    { "case": "page of another tenant", "status": 409, "code": "channel_taken" },
+    { "case": "shared route with a secret in the body", "status": 400, "code": "invalid_param" },
+    { "case": "channel_ref not numeric", "status": 400, "code": "invalid_param" }
+  ]
+}

@@ -116,3 +116,52 @@ export function ruleProviderDegraded(input: { tool: string; configured: boolean;
     helpCode: "zh-usage-015",
   };
 }
+
+
+// [2026-10-11 06:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B26 — 3 luật cảnh báo nghiên cứu sâu theo tenant (doc 95 O6). Cầu dao toàn máy chủ và
+// việc kẹt là chuyện của ops cell (thẻ Tools → Harness + dọn tự động), không đẩy vào cảnh báo của tenant. help_code zh-harness-00x là mã mới.
+
+/** `zh_harness_tenant_paused` - cầu dao tầng tenant đang ngắt (S101-B19) */
+export function ruleHarnessTenantPaused(input: { pausedUntil: string | null }): AlertDraft | null {
+  if (!input.pausedUntil) return null;
+  return {
+    code: "zh_harness_tenant_paused",
+    severity: "warning",
+    scope: { tool: "harness_job" },
+    message: "Nghiên cứu sâu đang tạm dừng vì nhiều việc lỗi liên tiếp trong 1 giờ qua.",
+    hint: "Thử lại sau ít phút với câu hỏi gọn hơn; nếu lặp lại, báo người vận hành xem lý do lỗi.",
+    helpCode: "zh-harness-001",
+  };
+}
+
+/** `zh_harness_cost_cap` - tenant đã dùng hết ngân sách nghiên cứu sâu trong ngày (S101-B18) */
+export function ruleHarnessCostCap(input: { costTodayUsd: number; limitUsd: number }): AlertDraft | null {
+  if (!(input.limitUsd > 0) || input.costTodayUsd < input.limitUsd) return null;
+  return {
+    code: "zh_harness_cost_cap",
+    severity: "warning",
+    scope: { tool: "harness_job" },
+    message: "Đã dùng hết ngân sách nghiên cứu sâu hôm nay.",
+    hint: "Chờ sang ngày mới, hoặc nâng gói để có ngân sách cao hơn.",
+    helpCode: "zh-harness-002",
+  };
+}
+
+/**
+ * `zh_harness_partial_rate` - ≥ 50 % của tối đa 10 việc gần nhất chỉ xong một phần (cần ≥ 4 việc để khỏi báo nhầm). Dấu hiệu prompt/schema kết quả
+ * lệch như lần chạy thật 2026-10-11 (ba việc liền `partial/schema_invalid`).
+ */
+export function ruleHarnessPartialRate(input: { recentStatuses: readonly string[] }): AlertDraft | null {
+  const last = input.recentStatuses.slice(0, 10);
+  if (last.length < 4) return null;
+  const partial = last.filter((s) => s === "partial").length;
+  if (partial * 2 < last.length) return null;
+  return {
+    code: "zh_harness_partial_rate",
+    severity: "warning",
+    scope: { tool: "harness_job" },
+    message: `Nhiều việc nghiên cứu sâu gần đây chỉ xong một phần (${partial}/${last.length}).`,
+    hint: "Báo người vận hành: mã lỗi từng việc hiện ở thẻ Harness của dashboard cell.",
+    helpCode: "zh-harness-003",
+  };
+}

@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.reaction.add",
+  "connector": "zalo_personal",
+  "label": "Thả cảm xúc vào tin",
+  "group": "zalo_chat",
+  "domain": "zalo",
+  "risk": "R2",
+  "scope": "thread",
+  "confirm": "never",
+  "standing": "in_thread_reply",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "add_reaction"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "thả tim tin nhắn của khách",
+      "thả like tin vừa rồi"
+    ],
+    "keywords": [
+      "thả tim",
+      "thả cảm xúc",
+      "thả like"
+    ]
+  }
+}

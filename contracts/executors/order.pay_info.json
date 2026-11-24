@@ -1,0 +1,25 @@
+{
+  "contract": "executor-registry@1",
+  "id": "order.pay_info",
+  "connector": "site",
+  "label": "Thông tin thanh toán đơn (QR, số tài khoản)",
+  "group": "commerce",
+  "domain": "commerce",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "order.pay_info"
+  },
+  "status": "verified",
+  "evidence": "PHASE-0.115: đơn #6624 trên Messenger — khách nhận tin thanh toán (chữ + QR + số tài khoản)",
+  "note": "Cell: send_order_payment; payment-request@1. Chỉ đọc nhưng chỉ chạy sau khi có đơn",
+  "cell_tools": []
+}

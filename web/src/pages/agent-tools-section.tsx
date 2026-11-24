@@ -78,7 +78,7 @@ export function AgentToolsSection({
   if (loi) {
     return (
       <AgentFormSection title="Công cụ">
-        <div className="py-5 first:pt-0 text-[13px] text-red-600 dark:text-red-400">
+        <div className="py-5 first:pt-0 text-[13px] text-red-600">
           Chưa tải được danh sách công cụ: {loi}. Tải lại trang để thử lại - phần công cụ đang lưu của
           agent KHÔNG bị đụng tới.
         </div>
@@ -153,7 +153,7 @@ function DongTool({
               chuyện có chạy được hay không do `available()` quyết mỗi lượt.
               Nhưng phải nói ra, kẻo bật xong tưởng bot làm được ngay. */}
           {!tool.available && (
-            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
               chưa cấu hình
             </span>
           )}

@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { schedulePackSync } from "../../brain-core/packs/sync.js";
+import { bizcityNoteClientSync } from "../../brain-core/packs/client-sync-log.js";
 import { invalidateSiteTools } from "../../brain-core/mcp/site-tools.js";
 import { isPackKind, markPacksStale, type PackKind } from "../../brain-core/packs/store.js";
 import { fail } from "../errors.js";
@@ -31,6 +32,8 @@ export const packsInvalidateRoutes = new Hono<WpEnv>().post("/packs/invalidate",
   // PHASE-0.88 L1-1: cùng tin báo đổi ⇒ danh sách tool MCP của số này (mọi principal) hỏi lại ở lượt sau
   invalidateSiteTools(keyId, acc.id);
   schedulePackSync(keyId, acc.id, 200);
+  // [2026-10-07 11:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-B4 — site báo đổi ⇒ một dòng nhật ký đồng bộ (trang Client & MCP, chip "Cần xem" tới khi kéo ok)
+  bizcityNoteClientSync(keyId, acc.id, { kind: "invalidate", ok: true, detail: { kinds, ignored, reason: parsed.data.reason, marked } });
   logWp(c, "packs.invalidate", { kinds: kinds.length, ignored: ignored.length, reason: parsed.data.reason, marked });
   return c.json({ ok: true, account_id: acc.id, kinds, ignored, marked, sync: "scheduled" }, 202);
 });

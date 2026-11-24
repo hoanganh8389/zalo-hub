@@ -1,0 +1,52 @@
+{
+  "contract": "step-output@2.0.0",
+  "notes": "PHASE-0.128 W2 S128-B12 (D128-6) — a worker SUBMITS, never 'ok' (accepted = Gate verdict pass); evidence typed; missing[] instead of guessing; gate warnings carried; handoff_xml = handoffTag (PC-9). Built from step-output@1.1 by toStepOutputV2.",
+  "valid": [
+    {
+      "contract": "step-output@2.0.0",
+      "job_id": "job_mvj6kyr82529e1fa0658",
+      "step_id": "ghi_so",
+      "attempt": 1,
+      "status": "submitted",
+      "schema_id": "ledger.write.v1",
+      "data": {
+        "row": "22/10 · thu · 2.000.000",
+        "journal_id": 9812,
+        "missing": [
+          "ghi chú"
+        ]
+      },
+      "evidence": [
+        {
+          "type": "journal_row",
+          "ref": "journal:9812"
+        }
+      ],
+      "artifact": null,
+      "missing": [
+        {
+          "field": "noi_dung",
+          "why": "bước báo thiếu"
+        }
+      ],
+      "warnings": [],
+      "handoff_xml": "<ket_qua_buoc id=\"ghi_so\" buoc=\"3\">\ntóm tắt: Đã ghi 1 dòng thu 2 triệu\ndata: {\"row\":\"22/10 · thu · 2.000.000\",\"journal_id\":9812,\"missing\":[\"ghi chú\"]}\n</ket_qua_buoc>",
+      "usage": {
+        "tokens_in": 900,
+        "tokens_out": 120,
+        "ms": 4200
+      },
+      "at": "2026-10-22T06:48:00.000Z"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "'ok' is not a worker status",
+      "base": 0,
+      "patch": {
+        "status": "ok"
+      },
+      "code": "invalid_enum_value"
+    }
+  ]
+}

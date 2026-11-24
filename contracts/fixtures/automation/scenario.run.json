@@ -1,0 +1,96 @@
+{
+  "contract": "automation-scenario@1.0.0",
+  "name": "scenario.run",
+  "notes": [
+    "[2026-10-05 10:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.91-AX-LOC — automation-scenario@1 §4 + §9 item 2. MCP tool automation.run_scenario (write, confirm always) of the site door bizcity-twin-ai core/mcp; runner = sibling plugin bizcity-automation.",
+    "Call by slug only (the cell's global handle is scenario_ref = <key_id>:<slug>, D91-28; the MCP call carries the bare slug, tenant comes from the delegated ctx). The `_cell` block, user_id and role come from the delegated ctx, never from arguments: any `_*`, wp_user_id, source, user_hash, role, principal key in `input` is dropped.",
+    "Preview names the plan: «name» (slug, workflow #id) — D91-27. Commit opens ONE Lịch row automation_run (report_back true, notify false, D91-34), enqueues with _scheduler_event and schedules the async loopback; it never runs the workflow inside the MCP request.",
+    "standing authorisation (D91-31): when the scenario card has confirm 'never' + standing_auth, the preview answer carries auto_confirm and the gate commits at once (audit confirm: standing).",
+    "The result comes back later as kind job_result — shape frozen in ../cid/channel-inbound.job-result.json (not duplicated here).",
+    "Producer: BizCity_Automation_Action_MCP_Service::preview_scenario() / run_scenario() — checked by bizcity-twin-ai tests/unit/AutomationScenarioMcpTest.php."
+  ],
+  "request": {
+    "tool": "automation.run_scenario",
+    "arguments": {
+      "scenario": "fb_post",
+      "input": {
+        "content": "Mẹo chọn sofa cho phòng khách nhỏ"
+      }
+    }
+  },
+  "preview_response": {
+    "success": true,
+    "complete": true,
+    "message": "",
+    "data": {
+      "as_of": "2026-10-05T15:55:00+00:00",
+      "status": "needs_confirmation",
+      "preview": {
+        "summary": "Làm theo kế hoạch đã chuẩn bị: «Đăng bài lên Facebook» (fb_post, workflow #37) với content = Mẹo chọn sofa cho phòng khách nhỏ. Khoảng 60 giây, kết quả sẽ gửi lại cho bạn.",
+        "scenario": "fb_post",
+        "name": "Đăng bài lên Facebook",
+        "workflow_id": 37,
+        "eta_seconds": 60,
+        "inputs": [
+          {
+            "name": "content",
+            "label": "Nội dung",
+            "size": "33 ký tự",
+            "excerpt": "Mẹo chọn sofa cho phòng khách nhỏ"
+          }
+        ]
+      },
+      "confirm_token": "act_EXAMPLE_TOKEN",
+      "expires_at": "2026-10-05T16:05:00+00:00"
+    }
+  },
+  "commit_request": {
+    "tool": "automation.run_scenario",
+    "arguments": {
+      "scenario": "fb_post",
+      "input": {
+        "content": "Mẹo chọn sofa cho phòng khách nhỏ"
+      },
+      "confirm_token": "act_EXAMPLE_TOKEN"
+    }
+  },
+  "commit_response": {
+    "success": true,
+    "complete": true,
+    "message": "",
+    "data": {
+      "status": "queued",
+      "run_id": "run_7f3a9c",
+      "scenario": "fb_post",
+      "workflow_id": 37,
+      "eta_seconds": 60,
+      "report_back": true,
+      "event_id": 9123,
+      "received": [
+        {
+          "name": "content",
+          "label": "Nội dung",
+          "size": "33 ký tự",
+          "excerpt": "Mẹo chọn sofa cho phòng khách nhỏ"
+        }
+      ],
+      "received_text": "Website đã nhận đủ để chạy «Đăng bài lên Facebook» (fb_post, workflow #37): Nội dung: 33 ký tự. Mã xử lý run_7f3a9c, dự kiến 60 giây; xong sẽ gửi log từng bước.",
+      "as_of": "2026-10-05T15:55:05+00:00"
+    }
+  },
+  "required_in_commit": [
+    "status",
+    "run_id",
+    "scenario",
+    "workflow_id",
+    "eta_seconds",
+    "report_back",
+    "event_id"
+  ],
+  "duplicate_within_120s": {
+    "status": "queued",
+    "duplicate": true,
+    "note": "same user + slug + input within 2 minutes answers the first run_id; nothing is queued twice"
+  },
+  "_r_af_13": "R-AF-13 (PHASE-0.95 doc 10 §2.2): preview.inputs[] and received[] = {name, label, size, excerpt<=120}; additive, older cells ignore them."
+}

@@ -1,0 +1,16 @@
+{
+  "contract": "vault-tag@1",
+  "name": "GET bizcity-vault/v1/tags + MCP vault.tags.list — tag dictionary aggregated from Journal meta.keywords (ADR-145-2, S145-L6 ↔ S145-U3)",
+  "notes": "[2026-10-27 09:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 — counts are per SOURCE and only over rows the viewer may read (brain-access). Canonical label = first well-formed (NFC) spelling seen; key = fold(casefold). Aliases from blog option bizcity_vault_tag_aliases (map fold(alias) ⇒ canonical). src: human when any row has the tag locked/edited by a person, else auto. No WordPress taxonomy.",
+  "response": {
+    "items": [
+      { "tag": "Châu Âu", "key": "chau au", "aliases": ["chau au", "EU"], "docs": 6, "images": 0, "last_used_at": "2026-10-27T19:40:00+07:00", "src": "auto" },
+      { "tag": "cây xanh", "key": "cay xanh", "aliases": [], "docs": 4, "images": 4, "last_used_at": "2026-10-27T19:41:00+07:00", "src": "auto" }
+    ],
+    "total": 2
+  },
+  "rename_request": { "method": "POST", "path": "/bizcity-vault/v1/tags/rename", "body": { "from": "cay xanh", "to": "cây xanh" } },
+  "merge_request": { "method": "POST", "path": "/bizcity-vault/v1/tags/merge", "body": { "from": ["cay xanh", "cây  xanh"], "into": "cây xanh" } },
+  "alias_request": { "method": "POST", "path": "/bizcity-vault/v1/tags/alias", "body": { "tag": "Châu Âu", "alias": "EU" } },
+  "write_response": { "ok": true, "affected": 3 }
+}

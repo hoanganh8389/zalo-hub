@@ -1,0 +1,22 @@
+{
+  "contract": "harness-mcp-registry@1.0.0",
+  "name": "mcp.tools-list.slice",
+  "notes": "[2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-W3 — lát cắt tools/list của proxy /harness/mcp (doc 70 §0, doc 60 §5): chạy thật = tool read_only của site cho principal lượt gốc ∩ tools_allowed, bỏ CELL_SYSTEM_MCP_TOOLS và alias cũ; thử khô = tên fixture của ca. Tool ghi KHÔNG bao giờ xuất hiện (giai đoạn 1).",
+  "request": { "method": "POST", "path": "/harness/mcp", "headers": { "authorization": "Bearer <HARNESS_MCP_TOKEN>" }, "body": { "jsonrpc": "2.0", "id": 1, "method": "tools/list" } },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "tools": [
+        { "name": "sales.summary", "description": "Tổng hợp doanh số theo kỳ", "inputSchema": { "type": "object", "properties": { "period": { "type": "string" } } }, "annotations": { "readOnlyHint": true } },
+        { "name": "commerce.list_orders", "description": "Danh sách đơn hàng", "inputSchema": { "type": "object" }, "annotations": { "readOnlyHint": true } }
+      ]
+    }
+  },
+  "response_dry": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": { "tools": [ { "name": "sales.summary", "description": "(thử khô) sales.summary", "inputSchema": { "type": "object", "properties": {} }, "annotations": { "readOnlyHint": true } } ] }
+  },
+  "response_no_job": { "jsonrpc": "2.0", "id": 1, "error": { "code": -32000, "message": "Không có việc nghiên cứu sâu nào đang chạy.", "data": { "code": "job_not_active", "retryable": false } } }
+}

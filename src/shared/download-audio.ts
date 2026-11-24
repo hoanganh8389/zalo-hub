@@ -11,7 +11,8 @@ export type DownloadedAudio = { data: Buffer; mediaType: string; fileName: strin
  * Tải file âm thanh (tin nhắn thoại) về buffer - mirror `download-image.ts`.
  * Voice note Zalo thường nhỏ (vài trăm KB tới vài MB), 15MB đủ dư biên. Lỗi gì
  * cũng trả null - audio hỏng không được chặn cả lượt xử lý (`transcribeBatchVoice`
- * tự quyết định thông báo gì), chỉ log debug để không mất dấu hoàn toàn.
+ * tự quyết định thông báo gì), log warn kèm host + lý do để nhìn terminal là biết
+ * tin thoại nào hỏng ở bước tải (URL đầy đủ có token CDN nên không ghi).
  */
 export async function downloadAudio(url: string): Promise<DownloadedAudio | null> {
   try {
@@ -21,7 +22,13 @@ export async function downloadAudio(url: string): Promise<DownloadedAudio | null
     const mediaType = file.mediaType.startsWith("audio/") ? file.mediaType : "audio/mp4";
     return { data: file.data, mediaType, fileName: file.fileName || "voice.m4a" };
   } catch (err) {
-    log.debug({ err }, "Không tải được audio");
+    let host = "";
+    try {
+      host = new URL(url).host;
+    } catch {
+      host = "(URL không hợp lệ)";
+    }
+    log.warn({ host, error: err instanceof Error ? err.message : String(err) }, "Không tải được audio tin nhắn thoại");
     return null;
   }
 }

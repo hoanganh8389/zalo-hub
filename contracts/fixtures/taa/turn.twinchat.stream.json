@@ -1,0 +1,15 @@
+{
+  "contract": "twin-stream@1.0.0",
+  "name": "turn.twinchat.stream",
+  "notes": "PHASE-0.89 S89-S1/S2 (doc 43 §3). The SSE of a web turn keeps every text frame of twin-agent-turn@1.x (final_started, final_token per COMPLETE paragraph, final_done, error, end - older clients keep working) and adds ONE envelope for live events: `twin_event {trace_id, seq, event, event_type, at_ms, data}` PLUS the keys of the existing Twin Event Stream frame (`event_uuid`, `event_source: cell`, `created_epoch_ms`, `payload{stage, duration_ms?, ...data}`) so TwinChat's twin_event ingest and TwinEventTimeline render it with no new client code. `seq` is one monotonic counter over the twin_event frames of the turn; `event_type` mirrors `event` for clients that dispatch on it; `at_ms` = ms since the turn started. `data` carries names, counts and hashes only (R-CID-11) - never a raw uid, person id, tool argument or answer text. A client MUST ignore an unknown `event`. `final_keepalive {trace_id}` is sent when nothing was emitted for 15 s (a long tool) and never after `end`. The legacy `tool_done` frames (sent after the turn) stay for old clients; new clients read the live `tool_done` event.",
+  "events": {
+    "turn_started": { "data_keys": ["surface", "role", "blocks"], "optional": ["contact"] },
+    "context_ready": { "data_keys": ["guru_source", "knowledge_hits", "memory_facts", "memory_cross_channel", "history_turns"] },
+    "tool_started": { "data_keys": ["tool"] },
+    "tool_done": { "data_keys": ["tool", "ok", "ms"] }
+  },
+  "frame_keys": ["trace_id", "seq", "event", "event_type", "at_ms", "data", "event_uuid", "event_source", "created_epoch_ms", "payload"],
+  "keepalive": { "after_quiet_ms": 15000, "frame": { "type": "final_keepalive", "keys": ["trace_id"] } },
+  "expect_order": ["final_started", "twin_event:turn_started", "twin_event:context_ready", "twin_event:tool_started*", "twin_event:tool_done*", "final_token*", "final_done", "end"],
+  "not_yet": ["route_decided (S89-R*)", "cite", "memory_write", "deep_job_queued"]
+}

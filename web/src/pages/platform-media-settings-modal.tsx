@@ -21,6 +21,8 @@ const TABS: { key: PlatformMediaSection; label: string }[] = [
   { key: "stt", label: "Phiên âm" },
   { key: "music", label: "Nhạc" },
   { key: "video", label: "Video" },
+  { key: "piapi", label: "PiAPI" }, // S107-C11
+  { key: "astrology", label: "Chiêm tinh" }, // [2026-10-13 09:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — FreeAstrology (FAA2 + FAA)
   { key: "apify", label: "Cào dữ liệu" },
 ];
 
@@ -33,6 +35,8 @@ type FormState = {
   apiKey: string;
   appId: string;
   token: string;
+  faa2ApiKey: string; // [2026-10-13 09:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+  faaApiKey: string;
   actorFacebook: string;
   actorTiktok: string;
   actorYoutube: string;
@@ -49,6 +53,8 @@ function emptyForm(): FormState {
     apiKey: "",
     appId: "",
     token: "",
+    faa2ApiKey: "", // [2026-10-13 09:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+    faaApiKey: "",
     actorFacebook: "",
     actorTiktok: "",
     actorYoutube: "",
@@ -67,12 +73,15 @@ export function PlatformMediaSettingsModal({
   view,
   onClose,
   onSaved,
+  initialTab = "tts",
 }: {
   view: PlatformMediaView;
   onClose: () => void;
   onSaved: (next: PlatformMediaView) => void;
+  /** Tab mở sẵn - trang Agents (D85-10 Z8-1) dẫn thẳng tới "Giọng nói" qua /tools?settings=create_voice */
+  initialTab?: PlatformMediaSection;
 }) {
-  const [tab, setTab] = useState<PlatformMediaSection>("tts");
+  const [tab, setTab] = useState<PlatformMediaSection>(initialTab);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ tone: "green" | "red"; text: string } | null>(null);
@@ -100,7 +109,10 @@ export function PlatformMediaSettingsModal({
               ? ["provider", "model", "voice", "format", "apiKey"]
               : tab === "video"
                 ? ["model", "apiKey"]
-                : ["token", "actorFacebook", "actorTiktok", "actorYoutube", "actorShopee"];
+                : tab === "astrology" ? ["faa2ApiKey", "faaApiKey"] // [2026-10-13 09:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13
+                : tab === "piapi"
+                  ? ["apiKey"]
+                  : ["token", "actorFacebook", "actorTiktok", "actorYoutube", "actorShopee"];
       const res = await api.updatePlatformMedia(tab, toUpdate(form, keys));
       onSaved(res);
       setForm(emptyForm());
@@ -126,6 +138,34 @@ export function PlatformMediaSettingsModal({
       setForm(emptyForm());
     } catch (err) {
       setStatus({ tone: "red", text: err instanceof ApiError ? err.message : "Xóa thất bại" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // S107-C11 — kiểm khoá PiAPI đã lưu bằng 1 lời gọi miễn phí (không tạo tác vụ)
+  async function testPiapi() {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const r = await api.testPlatformMedia("piapi");
+      setStatus(r.ok ? { tone: "green", text: "Khoá PiAPI được nhận." } : { tone: "red", text: r.error ?? "Khoá PiAPI bị từ chối" });
+    } catch (err) {
+      setStatus({ tone: "red", text: err instanceof ApiError ? err.message : "Kiểm thất bại" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // [2026-10-13 09:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — kiểm khoá FreeAstrology: chỉ kiểm sẵn sàng (không gọi nhà cung cấp, không tốn quota)
+  async function testAstrology() {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const r = await api.testPlatformMedia("astrology");
+      setStatus(r.ok ? { tone: "green", text: "Khoá đã lưu (chỉ kiểm sẵn sàng, chưa gọi nhà cung cấp)." } : { tone: "red", text: r.error ?? "Chưa có khoá" });
+    } catch (err) {
+      setStatus({ tone: "red", text: err instanceof ApiError ? err.message : "Kiểm thất bại" });
     } finally {
       setBusy(false);
     }
@@ -168,7 +208,7 @@ export function PlatformMediaSettingsModal({
                 type="button"
                 onClick={() => switchTab(t.key)}
                 className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                  tab === t.key ? "bg-zalo-500 text-white" : "bg-tile text-ink-soft hover:text-ink"
+                  tab === t.key ? "bg-brand-500 text-white" : "bg-tile text-ink-soft hover:text-ink"
                 }`}
               >
                 {t.label}
@@ -243,6 +283,38 @@ export function PlatformMediaSettingsModal({
             </>
           )}
 
+          {tab === "piapi" && (
+            <>
+              <ModalField id="pm-piapi-key" label="API key PiAPI" hint="Cổng cell dùng cho video / PiAPI (cell-llm@1). Lưu mã hoá; bỏ trống = giữ khoá cũ.">
+                <SecretInput id="pm-piapi-key" value={form.apiKey} onChange={set("apiKey")} placeholder={view.piapi.hasApiKey ? `Hiện tại ${view.piapi.apiKeyMasked} - bỏ trống để giữ` : "Dán API key PiAPI vào đây"} />
+              </ModalField>
+              <div className="flex items-center gap-2">
+                <button type="button" disabled={busy || !view.piapi.hasApiKey} onClick={testPiapi} className={modalButton.cancel}>
+                  Kiểm khoá (miễn phí)
+                </button>
+                {!view.piapi.hasApiKey && <span className="text-[12px] text-ink-soft">Lưu khoá trước rồi kiểm.</span>}
+              </div>
+            </>
+          )}
+
+          {/* [2026-10-13 09:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — FreeAstrology: hai khoá (FAA2 json.freeastrologyapi.com · FAA api.freeastroapi.com), header x-api-key */}
+          {tab === "astrology" && (
+            <>
+              <ModalField id="pm-astro-faa2" label="Khoá FAA2 (json.freeastrologyapi.com)" hint="Lưu mã hoá; bỏ trống = giữ khoá cũ. Cell chưa có vùng astrology: Hub vẫn chạy chiêm tinh.">
+                <SecretInput id="pm-astro-faa2" value={form.faa2ApiKey} onChange={set("faa2ApiKey")} placeholder={view.astrology.hasFaa2ApiKey ? `Hiện tại ${view.astrology.faa2ApiKeyMasked} - bỏ trống để giữ` : "Dán khoá FAA2 vào đây"} />
+              </ModalField>
+              <ModalField id="pm-astro-faa" label="Khoá FAA (api.freeastroapi.com)">
+                <SecretInput id="pm-astro-faa" value={form.faaApiKey} onChange={set("faaApiKey")} placeholder={view.astrology.hasFaaApiKey ? `Hiện tại ${view.astrology.faaApiKeyMasked} - bỏ trống để giữ` : "Dán khoá FAA vào đây"} />
+              </ModalField>
+              <div className="flex items-center gap-2">
+                <button type="button" disabled={busy || !view.astrology.hasApiKey} onClick={testAstrology} className={modalButton.cancel}>
+                  Kiểm khoá đã lưu
+                </button>
+                <span className="text-[12px] text-ink-soft">Chỉ kiểm khoá đã được lưu, chưa gọi nhà cung cấp.</span>
+              </div>
+            </>
+          )}
+
           {tab === "apify" && (
             <>
               <ModalField id="pm-apify-token" label="API token">
@@ -269,8 +341,8 @@ export function PlatformMediaSettingsModal({
           <div
             className={`rounded-xl border px-4 py-2.5 text-[13px] ${
               status.tone === "green"
-                ? "border-emerald-100 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
-                : "border-red-100 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300"
+                ? "border-emerald-100 bg-emerald-50 text-emerald-700"
+                : "border-red-100 bg-red-50 text-red-700"
             }`}
           >
             {status.text}

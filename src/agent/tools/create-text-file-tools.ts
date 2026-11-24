@@ -6,6 +6,9 @@ import { bocTrangHtml, locHtmlAnToan } from "../../documents/html-sanitizer.js";
 import { renderCsv } from "../../documents/render-csv.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
 import { deliverFile, guard, type DeliverCtx } from "./deliver-generated-file.js";
+import { tableMarkdown, textMarkdown } from "../../documents/readable-markdown.js"; // [2026-10-25] PHASE-0.134 D134-14
+import { htmlToPlainText } from "../../documents/html-to-text.js";
+import { coreToolsetOn, mergedToolOff, TEXT_FILE_FORMATS, type TextFileFormat } from "./core-toolset.js"; // [2026-11-13 06:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 2
 
 /**
  * Bốn tool file văn bản thuần: .md, .html, .csv, .txt - dựng xong GỬI LUÔN,
@@ -54,12 +57,55 @@ export function createMarkdownFileTool(ctx: Ctx) {
           safeFileName(fileName, "md"),
           Buffer.from(noiDung, "utf-8"),
           caption,
+          textMarkdown(noiDung),
         );
       }),
   });
 }
 
+// [2026-11-13 06:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 2 — CORE_TOOLSET=on: MỘT tool file chữ, định dạng chọn bằng `format` (txt mặc định · md · html · csv); mỗi định dạng
+// vẫn chạy đúng tool cũ (lọc HTML, chặn CSV injection, giới hạn) và vẫn tắt được riêng như cũ (tắt create_html_file ⇒ format html bị từ chối)
+type GopInput = { format?: TextFileFormat; fileName: string; noiDung?: string; tieuDe?: string; headers?: string[]; rows?: string[][]; caption?: string };
+type ExecOpts = { toolCallId: string; messages: unknown[]; abortSignal?: AbortSignal };
+type Chay = { execute: (i: unknown, o: ExecOpts) => Promise<unknown> };
+const TEN_DINH_DANG: Record<keyof typeof TEXT_FILE_FORMATS, string> = { md: "Markdown", html: "HTML", csv: "CSV" };
+
 export function createPlainTextFileTool(ctx: Ctx) {
+  if (!coreToolsetOn()) return createPlainTextFileToolOnly(ctx);
+  const txt = createPlainTextFileToolOnly(ctx) as unknown as Chay;
+  const build = { md: createMarkdownFileTool, html: createHtmlFileTool, csv: createCsvFileTool } as const;
+  return tool({
+    description:
+      "Tạo file chữ rồi gửi luôn cho người dùng. format: txt (mặc định, văn bản thuần) · md (Markdown: ghi chú, tài liệu kỹ thuật, checklist, bảng dài chép lại) · " +
+      "html (trang xem trên trình duyệt; HTML + CSS tĩnh, script bị loại bỏ) · csv (bảng dữ liệu để nạp Excel/Google Sheets: điền headers + rows, không điền noiDung). " +
+      "Cần file Excel có công thức / định dạng đẹp thì dùng tool Excel.",
+    inputSchema: z.object({
+      format: z.enum(["txt", "md", "html", "csv"]).optional().describe("Định dạng file, mặc định txt"),
+      fileName: tenFile('Tên file, vd "ghi-chu.md", "bao-cao.html", "danh-sach.csv"'),
+      noiDung: z.string().optional().describe("Toàn bộ nội dung (txt / md / html). Bỏ trống với csv"),
+      tieuDe: z.string().optional().describe("Chỉ với html: tiêu đề trang"),
+      headers: z.array(z.string()).max(50).optional().describe("Chỉ với csv: tên các cột"),
+      rows: z.array(z.array(z.string())).optional().describe("Chỉ với csv: các dòng dữ liệu, mỗi dòng đủ số ô bằng số cột"),
+      caption: caption(),
+    }),
+    execute: async (input: GopInput, opts: ExecOpts) => {
+      const f = input.format ?? "txt";
+      if (f === "csv") {
+        if (!input.headers?.length || !input.rows?.length) return ketQuaLoi("File CSV cần headers (tên cột) và rows (các dòng dữ liệu).");
+      } else if (!input.noiDung?.trim()) {
+        return ketQuaLoi("Thiếu noiDung của file.");
+      }
+      if (f === "txt") return txt.execute({ fileName: input.fileName, noiDung: input.noiDung, caption: input.caption }, opts);
+      if (mergedToolOff(ctx, TEXT_FILE_FORMATS[f])) return ketQuaLoi(`Tạo file ${TEN_DINH_DANG[f]} đang tắt ở trợ lý này. Hỏi người dùng có muốn nhận file .txt thay không.`);
+      const t = build[f](ctx) as unknown as Chay;
+      if (f === "csv") return t.execute({ fileName: input.fileName, headers: input.headers, rows: input.rows, caption: input.caption }, opts);
+      if (f === "html") return t.execute({ fileName: input.fileName, noiDung: input.noiDung, tieuDe: input.tieuDe, caption: input.caption }, opts);
+      return t.execute({ fileName: input.fileName, noiDung: input.noiDung, caption: input.caption }, opts);
+    },
+  });
+}
+
+function createPlainTextFileToolOnly(ctx: Ctx) {
   return tool({
     description:
       "Tạo file văn bản thuần (.txt) rồi gửi luôn cho người dùng. Dùng khi người dùng xin file .txt, " +
@@ -81,6 +127,7 @@ export function createPlainTextFileTool(ctx: Ctx) {
           safeFileName(fileName, "txt"),
           Buffer.from(noiDung, "utf-8"),
           caption,
+          textMarkdown(noiDung),
         );
       }),
   });
@@ -116,6 +163,7 @@ export function createHtmlFileTool(ctx: Ctx) {
           safeFileName(fileName, "html"),
           Buffer.from(trang, "utf-8"),
           caption,
+          textMarkdown((tieuDe ? `# ${tieuDe}\n\n` : "") + htmlToPlainText(html)),
         );
         // Nói ra thay vì lọc im lặng: model biết mà không hứa với người dùng
         // những thứ tương tác mà file gửi đi không hề có.
@@ -154,7 +202,7 @@ export function createCsvFileTool(ctx: Ctx) {
         const rate = checkDocumentRateLimit(KEY_TRAN(ctx));
         if (!rate.ok) return ketQuaLoi(rate.reason);
 
-        return deliverFile(ctx, safeFileName(fileName, "csv"), renderCsv({ headers, rows }), caption);
+        return deliverFile(ctx, safeFileName(fileName, "csv"), renderCsv({ headers, rows }), caption, tableMarkdown(headers, rows));
       }),
   });
 }

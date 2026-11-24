@@ -1,0 +1,99 @@
+{
+  "contract": "projection-pack@1.2.0",
+  "name": "catalog_map.scope",
+  "status": "frozen — PHASE-0.95 S95-F2b (cell) + S95-F14 (site, allowed_product_cat_ids)",
+  "notes": [
+    "[2026-10-09 03:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-D95-20 — empty = every group; otherwise the chosen ids plus all descendants (by parent); output keeps the input order."
+  ],
+  "groups": [
+    {
+      "id": 30,
+      "name": "Sữa",
+      "parent": 0
+    },
+    {
+      "id": 31,
+      "name": "Sữa bột trẻ em",
+      "parent": 30
+    },
+    {
+      "id": 32,
+      "name": "Sữa tươi",
+      "parent": 30
+    },
+    {
+      "id": 33,
+      "name": "Sữa hạt",
+      "parent": 30
+    },
+    {
+      "id": 40,
+      "name": "Mẹ & bé",
+      "parent": 0
+    },
+    {
+      "id": 41,
+      "name": "Bỉm",
+      "parent": 40
+    },
+    {
+      "id": 42,
+      "name": "Bỉm dán",
+      "parent": 41
+    }
+  ],
+  "cases": [
+    {
+      "name": "rỗng = tất cả",
+      "product_cat_ids": [],
+      "expect": {
+        "kept": [
+          30,
+          31,
+          32,
+          33,
+          40,
+          41,
+          42
+        ]
+      }
+    },
+    {
+      "name": "chọn nhánh cha ⇒ cả con",
+      "product_cat_ids": [
+        30
+      ],
+      "expect": {
+        "kept": [
+          30,
+          31,
+          32,
+          33
+        ]
+      }
+    },
+    {
+      "name": "chọn nhánh giữa ⇒ con cháu",
+      "product_cat_ids": [
+        41
+      ],
+      "expect": {
+        "kept": [
+          41,
+          42
+        ]
+      }
+    },
+    {
+      "name": "chọn lá",
+      "product_cat_ids": [
+        33
+      ],
+      "expect": {
+        "kept": [
+          33
+        ]
+      }
+    }
+  ]
+}

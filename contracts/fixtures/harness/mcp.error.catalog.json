@@ -1,0 +1,33 @@
+{
+  "contract": "harness-mcp-registry@1.0.0",
+  "name": "mcp.error.catalog",
+  "notes": "Danh mục mã đóng (doc 70 §1 E2) + hai cờ máy; ánh xạ từ lỗi Hub/site (src/wp-surface/routes/harness-mcp.ts mapHubError). Mã mới = sửa hợp đồng + fixture này.",
+  "shape": { "code": "string", "message": "≤ 120, không SQL/đường dẫn/token/SĐT", "hint": "bắt đầu bằng động từ", "help_code": "harness_<code>", "retryable": "bool", "retry_after_s": "int?" },
+  "codes": {
+    "permission_denied": { "retryable": false },
+    "scope_missing": { "retryable": false },
+    "mode_denied": { "retryable": false },
+    "confirm_required": { "retryable": false },
+    "rate_limited": { "retryable": true, "retry_after_s": 30 },
+    "invalid_param": { "retryable": false },
+    "not_found": { "retryable": false },
+    "feature_unavailable": { "retryable": false },
+    "upstream_timeout": { "retryable": true, "retry_after_s": 5 },
+    "upstream_error": { "retryable": true, "retry_after_s": 5 },
+    "budget_exhausted": { "retryable": false },
+    "job_not_active": { "retryable": false },
+    "tool_not_allowed": { "retryable": false }
+  },
+  "map_from_hub": [
+    { "hub": { "kind": "timeout" }, "code": "upstream_timeout" },
+    { "hub": { "kind": "network" }, "code": "upstream_error" },
+    { "hub": { "kind": "site", "code": "MCP_PERMISSION_DENIED" }, "code": "permission_denied" },
+    { "hub": { "kind": "site", "code": "MCP_SCOPE_DENIED" }, "code": "permission_denied" },
+    { "hub": { "kind": "site", "code": "MCP_CONFIRM_REQUIRED" }, "code": "confirm_required" },
+    { "hub": { "kind": "site", "code": "RATE_LIMITED" }, "code": "rate_limited" },
+    { "hub": { "kind": "site", "code": "TOOL_NOT_FOUND" }, "code": "not_found" },
+    { "hub": { "kind": "site", "code": "INVALID_PARAM" }, "code": "invalid_param" },
+    { "hub": { "kind": "site", "code": "feature_unavailable" }, "code": "feature_unavailable" }
+  ],
+  "rule_e3": "retryable:false ⇒ harness không gọi lại cùng tool; proxy đếm, lần thứ 2 ⇒ budget_exhausted và cell cắt việc (status capped)"
+}

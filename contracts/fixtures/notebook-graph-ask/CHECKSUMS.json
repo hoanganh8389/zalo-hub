@@ -1,0 +1,10 @@
+{
+  "contract": "phase-0.143/notebook-graph-ask",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "empty.json": "21f22da49f6226682e32de945116e7a0bd125c7a4a9ed7857e369e9e9d191b9f",
+    "graph.json": "e11cad970932c2ad94a15a8e53266fcf702504a0842fe88b56a25d4c09125fc7",
+    "vector_fallback.json": "e5eae8a802cc71a73a02c3f2337c246956d100d33f70eb3cc448ba2729f6772b"
+  }
+}

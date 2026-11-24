@@ -1,0 +1,109 @@
+{
+  "contract": "twin-agent-turn@1.4.0",
+  "name": "turn.twinchat.contact",
+  "notes": "PHASE-0.90 S90-W2 (R-CONTACT-ID). Adds to 1.3: `contact` = contact-identity@1 ContactIn of the web person - platform `wp` (logged-in user) or `web_guest`, channel_ref = the site's client_instance_id (the CHANNEL that received the message), platform_uid = the WP user id. `account_id` becomes OPTIONAL: a site with no Zalo number omits it and the cell answers on the tenant's web home account; the Hub finds the cell by the registered `(wp, channel_ref)` channel of the calling key (one channel, one key). Never carries tenant_id or person_id (R-CID-3): the cell derives both; the owner is proven by the web-home block the site pushed (PUT /wp/web-home, owner-agent-block@1.4), not by this envelope. The cell keeps the conversation (window of the tenant) and the person's memory; `history` is only used while the cell has less. final_done adds `contact_out` (hashes only). PHASE-0.89 S89-B1: optional `vertical` (registry id of brain-vertical@1) on the same envelope: the cell resolves the recipe (tools, search domains, instruction, disclaimer) and refuses an unknown id (vertical_unknown) or a role the recipe excludes (vertical_forbidden) before any model call; list: GET /wp/twin-agent/verticals.",
+  "request": {
+    "method": "POST",
+    "path": "/wp/twin-agent/turn",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "7",
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    "body": {
+      "contract": "twin-agent-turn@1.4.0",
+      "axis": "twin-agent-axis@1",
+      "trace_id": "01JTAATWINCHAT000000000014",
+      "surface": "twinchat",
+      "tenant": {
+        "key_id": 7,
+        "blog_id": 1
+      },
+      "contact": {
+        "platform": "wp",
+        "channel_ref": "inst_7f3a",
+        "platform_uid": "12"
+      },
+      "principal": {
+        "kind": "wp_user",
+        "ref": "5f1c3a0b9e2d4c7a",
+        "wp_user_id": 12,
+        "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00"
+      },
+      "role": "owner",
+      "role_evidence": "wp_principal",
+      "modes": [
+        "notebook",
+        "sales"
+      ],
+      "session": {
+        "session_id": "tc_4413",
+        "thread_key": "twinchat:12:27"
+      },
+      "parts": [
+        {
+          "type": "text",
+          "text": "hôm qua tôi dặn gì về khách Minh?"
+        }
+      ],
+      "history": [],
+      "sent_at": "2026-10-03T09:00:00Z"
+    }
+  },
+  "web_home_push": {
+    "method": "PUT",
+    "path": "/wp/web-home",
+    "body": {
+      "channel_ref": "inst_7f3a",
+      "owner_agent": {
+        "enabled": true,
+        "principal": {
+          "user_hash": "5f1c3a0b9e2d4c7a8b6e1f0d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a00",
+          "modes": [
+            "notebook",
+            "sales"
+          ],
+          "person_id": "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+          "bindings": [
+            {
+              "platform": "wp",
+              "channel_ref": "inst_7f3a",
+              "platform_uid": "12"
+            }
+          ]
+        }
+      }
+    },
+    "response_keys": [
+      "ok",
+      "enabled",
+      "linked",
+      "ignored"
+    ]
+  },
+  "expect_frames": [
+    "final_started",
+    "final_token*",
+    "tool_done*",
+    "final_done",
+    "end"
+  ],
+  "final_done_keys": [
+    "trace_id",
+    "answer_md",
+    "finish_reason",
+    "tokens",
+    "model",
+    "packs_read",
+    "contact_out"
+  ],
+  "error_frame_keys": [
+    "trace_id",
+    "code",
+    "message",
+    "hint",
+    "help_code",
+    "retryable"
+  ]
+}

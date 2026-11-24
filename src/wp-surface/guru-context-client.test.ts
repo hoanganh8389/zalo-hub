@@ -61,7 +61,7 @@ describe("guru-context-client", () => {
     assert.doesNotMatch(r.section, /tư vấn viên/, "section không chứa instruction");
     const [profileCall, contextCall] = calls;
     assert.equal(profileCall!.method, "GET");
-    assert.equal(profileCall!.url, "http://hub.test/wp-json/bizcity/v1/zalo-hub/guru/guru%3A17?key_id=7&account_id=100001");
+    assert.equal(profileCall!.url, "http://hub.test/wp-json/bizcity/v1/zalo-hub/guru/guru:17?key_id=7&account_id=100001"); // [2026-10-28 06:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 golden G — the colon stays raw (Hub route guru:<n>)
     assert.equal(profileCall!.headers.authorization, "Bearer s");
     assert.equal(profileCall!.headers["x-bizcity-cell-id"], "zh-test-1");
     assert.equal(contextCall!.method, "POST");
@@ -135,5 +135,14 @@ describe("guru-context-client", () => {
     const r = await g.guruForTurn({ agent, accountId: "100001", threadId: "u-55", query: "x", isolated: true }, { fetch: fakeFetch });
     assert.ok(r.persona);
     assert.equal(calls.some((c) => c.url.endsWith("/context")), false);
+  });
+
+  // [2026-10-12 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 D100-25 owner-only — site cũ còn gửi khoá khách: bỏ qua an toàn, không làm hỏng bundle
+  it("profile cũ còn journal.guest_capture / guest_capture_threads / guest_journal_kinds ⇒ bỏ qua, lượt vẫn ra persona + không có trường khách", async () => {
+    reply = (url) => new Response(JSON.stringify(url.endsWith("/context") ? CONTEXT : { ...PROFILE, journal: { guest_capture: true }, guest_capture_threads: ["u-55"], guest_journal_kinds: ["nutri.meal"] }), { status: 200 });
+    const r = await g.guruForTurn({ agent, accountId: "100001", threadId: "u-55", query: "x" }, { fetch: fakeFetch });
+    assert.ok(r.persona);
+    assert.equal("guestCaptureThreads" in r, false);
+    assert.equal("guestJournalKinds" in r, false);
   });
 });

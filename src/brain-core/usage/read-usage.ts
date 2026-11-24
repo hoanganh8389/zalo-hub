@@ -96,3 +96,30 @@ export function sumUsage(steps: readonly { providerMetadata?: unknown }[]): Usag
   if (out.cost_usd !== null) out.cost_usd = Math.round(out.cost_usd * 1e6) / 1e6;
   return out;
 }
+
+/**
+ * [2026-10-13 06:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B30 (G1) — usage của một lượt HỎNG: cộng các bước đã xong (`stepSink` của agent-loop).
+ * Ưu tiên số thô của provider (`providerMetadata`, có cả `cost`); thiếu (không có extractor) thì lấy token chuẩn của AI SDK (`step.usage`) - không có cost ⇒ để
+ * `recordLlmUsage` định giá theo bảng giá. Không có bước nào / toàn số 0 ⇒ null (không có gì đã đốt để ghi).
+ */
+export function partialUsageOfSteps(steps: readonly { providerMetadata?: unknown; usage?: unknown }[] | null | undefined): Partial<UsageReading> | null {
+  if (!steps || steps.length === 0) return null;
+  const meta = sumUsage(steps);
+  if (meta.prompt_tokens + meta.completion_tokens > 0) {
+    return { cost_usd: meta.cost_usd, prompt_tokens: meta.prompt_tokens, completion_tokens: meta.completion_tokens, cached_tokens: meta.cached_tokens, reasoning_tokens: meta.reasoning_tokens };
+  }
+  let p = 0;
+  let c = 0;
+  let cached = 0;
+  let reasoning = 0;
+  for (const s of steps) {
+    const u = (s.usage ?? null) as { inputTokens?: unknown; outputTokens?: unknown; inputTokenDetails?: { cacheReadTokens?: unknown }; outputTokenDetails?: { reasoningTokens?: unknown } } | null;
+    if (!u) continue;
+    p += num(u.inputTokens);
+    c += num(u.outputTokens);
+    cached += num(u.inputTokenDetails?.cacheReadTokens);
+    reasoning += num(u.outputTokenDetails?.reasoningTokens);
+  }
+  if (p + c === 0) return null;
+  return { cost_usd: meta.cost_usd, prompt_tokens: p, completion_tokens: c, cached_tokens: cached, reasoning_tokens: reasoning };
+}

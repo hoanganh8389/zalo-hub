@@ -1,0 +1,20 @@
+{
+  "contract": "real-payload@1",
+  "platform": "zalo_personal",
+  "message_type": "share.file",
+  "observed_at": "2026-10-18T14:06:00+07:00",
+  "source": "owner receipt screenshot (phase 0.121, first real case)",
+  "partial": true,
+  "notes": "Only the fields the receipt revealed. propertyExt.ext held JSON instead of an extension; the old parser glued it onto the name and a valid .docx was refused. UID, thread id and URL are masked.",
+  "payload": {
+    "threadId": "<masked-thread>",
+    "type": 0,
+    "data": {
+      "msgType": "share.file",
+      "uidFrom": "<masked-uid>",
+      "content": { "title": "Dinh_vi_Tro_ly_so_AI_Zalo.docx", "href": "https://example.invalid/masked-file" },
+      "propertyExt": { "ext": "{\"shouldParseLinkOrContact\":0}" }
+    }
+  },
+  "expect": { "documentFileName": "Dinh_vi_Tro_ly_so_AI_Zalo.docx", "extension": "docx" }
+}

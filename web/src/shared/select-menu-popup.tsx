@@ -177,14 +177,14 @@ function DongOption({
         opt.disabled
           ? "cursor-not-allowed text-ink-soft/50"
           : daChon
-            ? "cursor-pointer bg-zalo-50 text-zalo-700 dark:bg-zalo-950/50 dark:text-zalo-300"
+            ? "cursor-pointer bg-brand-50 text-brand-700"
             : `cursor-pointer text-ink ${dangTro ? "bg-tile/70" : "hover:bg-tile/60"}`
       }`}
     >
       {opt.dotClass && <span className={`h-2 w-2 shrink-0 rounded-full ${opt.dotClass}`} />}
       <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
       {opt.hint && <span className="shrink-0 text-[11px] text-ink-soft">{opt.hint}</span>}
-      {daChon && <IconCheck size={14} className="shrink-0 text-zalo-600 dark:text-zalo-300" />}
+      {daChon && <IconCheck size={14} className="shrink-0 text-brand-600" />}
     </div>
   );
 }

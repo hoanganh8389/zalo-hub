@@ -50,9 +50,34 @@ const fileTarget = {
     frequency: "daily",
     dateFormat: "yyyy-MM-dd",
     mkdir: true,
+    // [2026-10-21 08:45 AM Johnny Chu - Chu Hoàng Anh] ca 2026-10-21: ổ đĩa VPS đầy ⇒ cell chết 38 lần. File log ghi mức trace không trần dung lượng;
+    // nay mỗi file tối đa LOG_FILE_MAX_SIZE rồi xoay (bot.<ngày>.<n>.log); vẫn giữ LOG_FILE_KEEP_DAYS FILE gần nhất ⇒ trần cứng = MAX_SIZE × KEEP_DAYS (mặc định 50m × 7).
+    size: env.LOG_FILE_MAX_SIZE,
     limit: { count: env.LOG_FILE_KEEP_DAYS },
   },
 };
+
+/**
+ * [2026-10-21 08:45 AM Johnny Chu - Chu Hoàng Anh] ca 2026-10-21 08:35: `Error: ENOSPC: no space left on device, write` — "Unhandled 'error' event on ThreadStream"
+ * làm cả process thoát (exit 1, 38 lần khởi động lại). Log KHÔNG được giết cell: lỗi ghi log được nuốt, báo MỘT lần ra stderr mỗi loại lỗi.
+ */
+const reported = new Set<string>();
+function logTransport(): ReturnType<typeof pino.transport> {
+  const targets: pino.TransportTargetOptions[] = env.LOG_FILE_ENABLED ? [consoleTarget, fileTarget] : [consoleTarget];
+  const t = pino.transport({ targets });
+  t.on("error", (err: unknown) => {
+    const code = (err as { code?: unknown } | null)?.code;
+    const key = typeof code === "string" ? code : "unknown";
+    if (reported.has(key)) return;
+    reported.add(key);
+    try {
+      process.stderr.write(`[logger] ghi log lỗi (${key}) — bỏ qua, cell vẫn chạy: ${err instanceof Error ? err.message : String(err)}\n`);
+    } catch {
+      /* stderr cũng hỏng: không còn gì để làm */
+    }
+  });
+  return t;
+}
 
 export const logger = pino({
   // Mức GỐC phải thấp bằng target thấp nhất, không thì dòng debug bị chặn ngay
@@ -76,9 +101,6 @@ export const logger = pino({
   // theo `requestBodyValues` của APICallError = system prompt + hội thoại + ảnh
   // base64 ra thẳng file log. Xem safe-error-serializer.ts để biết chi tiết.
   serializers: { err: serializeErrorSafely },
-  transport: {
-    targets: env.LOG_FILE_ENABLED ? [consoleTarget, fileTarget] : [consoleTarget],
-  },
-});
+}, logTransport());
 
 export const createLogger = (scope: string) => logger.child({ scope });

@@ -87,11 +87,13 @@ export function TuningFieldControl({
         <button
           id={id}
           type="button"
-          disabled={dangLuu}
+          // [2026-10-24 03:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-C1 — a read-only key renders disabled with its reason, never hidden
+          disabled={dangLuu || def.readOnly}
+          title={def.readOnly ? "Chỉ đọc ở bản này" : undefined}
           aria-label={def.label}
           aria-pressed={Boolean(value)}
-          onClick={() => onCommit(!value)}
-          className="disabled:cursor-wait disabled:opacity-50"
+          onClick={() => !def.readOnly && onCommit(!value)}
+          className={def.readOnly ? "disabled:cursor-not-allowed disabled:opacity-50" : "disabled:cursor-wait disabled:opacity-50"}
         >
           <ToggleKnob on={Boolean(value)} />
         </button>

@@ -37,6 +37,8 @@ export type TuningDef = {
   group: string;
   label: string;
   hint: string;
+  /** [2026-10-24 02:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-B8 — shown, never written from the dashboard (TURN_CONTEXT_DIAG_REDACT v1) */
+  readOnly?: boolean;
 } & (
   | { kind: "number"; min: number; max: number; unit?: string }
   | { kind: "boolean" }
@@ -64,6 +66,30 @@ export const TUNING_GROUPS: TuningGroup[] = [
     title: "Nhà cung cấp LLM",
     navHint: "API key, model, base URL",
     hint: "Nguồn cấu hình LLM chính cho mọi agent - áp dụng ngay, không cần khởi động lại bot.",
+  },
+  {
+    // [2026-10-13 07:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C10 — Q107-44: the cell is the ONLY place the per-purpose models are configured. No parameters: the body is the purposes form
+    // (one component, saved with an explicit Save because primary / fallback / reasoning belong together; config_version bumps per save).
+    id: "llm-purposes",
+    title: "Mô hình theo mục đích",
+    navHint: "Model chính, dự phòng, suy nghĩ",
+    hint: "Cell là nơi cấu hình model duy nhất: mỗi mục đích (chat, nhanh, tìm kiếm, ảnh, embedding...) có model chính, danh sách dự phòng, mức suy nghĩ và trần token. Mục đích chưa đặt dùng model của chat.",
+  },
+  {
+    // [2026-10-13 09:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C13 — owner could not find the Tavily / PiAPI / FreeAstrology keys: they live under Công cụ. This group is ONE read-only overview
+    // (status, last 4, gateway areas) whose "Sửa" buttons open the SAME existing modals - no second editor, one stored value per key. No parameters.
+    id: "tool-keys",
+    title: "Khoá công cụ",
+    navHint: "Tavily, PiAPI, ảnh, giọng, chiêm tinh",
+    hint: "Mọi khoá công cụ ở một chỗ: trạng thái, 4 ký tự cuối, vùng cổng cell cần khoá đó. Nút Sửa mở đúng form đang dùng ở trang Công cụ.",
+  },
+  {
+    // [2026-10-13 03:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-C5 — owner could not find where the token bonus % is set: it is a Cấu hình entry too.
+    // Like `providers` it has NO parameters: the content is the SAME ledger policy section as the "Sổ cái token" page (one component, one place per setting).
+    id: "token-billing",
+    title: "Giá trị tăng token",
+    navHint: "% tăng, theo từng khách, mốc mới",
+    hint: "Phần trăm cộng thêm vào token tính phí. Mỗi lần chỉnh là một mốc mới có hiệu lực từ lúc lưu; các dòng sổ cái đã ghi không đổi.",
   },
   {
     id: "general",
@@ -120,6 +146,13 @@ export const TUNING_GROUPS: TuningGroup[] = [
     hint: "Cách bot chia tin và giãn nhịp gửi cho tự nhiên.",
   },
   {
+    // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B7 — R-BCB-12 (f): cấu hình harness MỘT chỗ ở dashboard cell (không trang nào ở WordPress)
+    id: "harness",
+    title: "Nghiên cứu sâu (harness)",
+    navHint: "Trần + cầu dao nghiên cứu sâu", // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B14 (X5)
+    hint: "Bật/tắt, người thi hành (native trong cell hoặc OpenClaw) và trần của việc nghiên cứu sâu. Chỉ OpenClaw cần địa chỉ + token container trong .env (ops); trạng thái, hàng chờ và nút bật lại cầu dao ở trang Tools → Harness.",
+  },
+  {
     id: "logs",
     title: "Trace và dọn dẹp",
     navHint: "Nhật ký & lưu trữ",
@@ -142,6 +175,13 @@ export const TUNING_GROUPS: TuningGroup[] = [
     title: "Cell zalo-hub (Router Hub)",
     navHint: "Tenant, on-behalf, tài liệu",
     hint: "Tham số của cell khi chạy sau Router Hub: tạm dừng bot khi nhân viên gõ tay, lùi khi on-behalf bị từ chối, hàng công bằng theo tenant, semaphore dựng tài liệu.",
+  },
+  {
+    // [2026-10-21 11:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B18b — agent-config@1 limits / memory (src/config/agent-config.ts reads the same tuning_<KEY> rows, number > cell > env)
+    id: "quest",
+    title: "Việc nền nhiều bước",
+    navHint: "Song song, hạn giờ, chờ chủ, phiên mới",
+    hint: "Giới hạn của việc nền (Orchestrator–Workers): bao nhiêu bước tìm/đọc chạy cùng lúc, hạn giờ của một việc, chờ chủ trả lời bao lâu, nghỉ bao lâu thì mở phiên mới. Đặt riêng cho từng số ở trang Account; để trống = mặc định của cell.",
   },
 ];
 
@@ -188,6 +228,13 @@ const TUNING_BY_KEY = {
     label: "Mức suy nghĩ mặc định",
     hint: "Không bật thì bot lướt qua dữ liệu dài mà không nghĩ từng bước - đã gặp thật: dữ liệu đã có sẵn trong ngữ cảnh mà bot vẫn bảo chưa lấy được. Từng agent đặt riêng được, để trống là theo mức này.",
     options: ["off", "low", "medium", "high", "xhigh"],
+  },
+  TURN_ROUTER_MODE: {
+    kind: "enum",
+    group: "turn",
+    label: "Bộ định tuyến lượt",
+    hint: "Một lời gọi model nhỏ trước mỗi lượt để biết lượt cần tra gì. \"Tắt\": không tốn thêm. \"Chạy bóng\": chạy và ghi lại để đo độ chính xác, không đổi cách trả lời. \"Bật\": câu chào hỏi/cảm ơn không tra sổ ghi chú và không mở công cụ nặng; có lỗi hay không chắc thì trả lời như khi tắt.",
+    options: ["off", "shadow", "on"],
   },
   TOOL_LOOP_SAME_ARGS_BLOCK: {
     kind: "number",
@@ -248,6 +295,30 @@ const TUNING_BY_KEY = {
     max: 200,
     unit: "tin",
   },
+  // [2026-10-25 Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-Mb (web-76) — read-at-save of files (entry-meta@1)
+  ENTRY_META_DAILY_MAX: {
+    kind: "number",
+    group: "context",
+    label: "Số tệp đọc lúc lưu mỗi ngày",
+    hint: "Mỗi số Zalo, mỗi loại (ảnh / tài liệu): trợ lý đọc nội dung tệp ngay lúc lưu (mô tả, chữ trong ảnh, từ khoá) tối đa bấy nhiêu tệp mỗi ngày. Quá mức thì tệp vẫn lưu, đọc sau khi chủ bấm \"Đọc lại\". 0 = tắt đọc lúc lưu.",
+    min: 0,
+    max: 5000,
+    unit: "tệp",
+  },
+  ENTRY_META_BACKFILL: {
+    kind: "number",
+    group: "context",
+    label: "Đọc bù tệp cũ mỗi lượt quét",
+    // [2026-10-25 04:36 PM Johnny Chu - Chu Hoàng Anh] chủ chốt 20 tệp / 5 phút, mặc định bật
+    hint: "Mỗi 5 phút trợ lý tự đọc lại bấy nhiêu tệp cũ chưa từng được đọc (tóm tắt, từ khoá, chữ tìm được) để tìm lại được trong sổ cái. Mặc định 20 (chủ chốt 25/10). 0 = tắt. Mỗi tệp một lần gọi model; trần ngày vẫn theo ENTRY_META_DAILY_MAX.",
+    min: 0,
+    max: 20,
+    unit: "tệp",
+  },
+  // [2026-10-27 09:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B6 — capture theo lô
+  OWNER_CAPTURE_BATCH: { kind: "boolean", group: "context", label: "Gom tệp gửi cùng lúc thành một lô", hint: "Chủ gửi nhiều ảnh / tệp liền nhau ⇒ cell gửi website MỘT yêu cầu lưu cho cả lô (một biên nhận, một mã lô CB-…), ảnh cũng được tính. Tắt ⇒ mỗi tệp một yêu cầu như trước." },
+  // [2026-10-27 09:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B14 (D145-15) — hỏi nhanh trên Zalo, chỉ tenant pilot
+  CASE_FEEDBACK_ASK: { kind: "boolean", group: "context", label: "Hỏi nhanh \"làm được chưa\" sau một việc", hint: "Chỉ bật cho số / tenant đang thử nghiệm (pilot). Sau một việc có kết quả rõ (huỷ lịch xong, gửi xong tệp) trợ lý hỏi thêm một dòng: 1 · Đủ và đúng / 2 · Thiếu / 3 · Có cái sai, kèm link trang Hướng dẫn; tối đa 1 lần / việc / ngày, không hỏi sau lỗi. Câu trả lời lưu thành phiếu chấm ca (chỉ mã, không chữ). Mặc định tắt." },
   LLM_CONTEXT_WINDOW: {
     kind: "number",
     group: "context",
@@ -284,6 +355,25 @@ const TUNING_BY_KEY = {
     max: 1000,
     unit: "mục",
   },
+  // [2026-10-08 12:03 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-2 — thang tóm tắt client › kênh › nhóm › chat › người (doc 20)
+  MEMORY_LADDER_MAX_CHARS: {
+    kind: "number",
+    group: "context",
+    label: "Ngân sách trí nhớ theo tầng",
+    hint: "Mỗi lượt bot nạp tóm tắt của client › kênh › nhóm › cuộc chat › người (từ trên xuống) tới bấy nhiêu ký tự; vượt thì bỏ bớt từ tầng thấp lên. Khoảng 4 ký tự = 1 token.",
+    min: 500,
+    max: 20_000,
+    unit: "ký tự",
+  },
+  MEMORY_FACTS_IN_PROMPT: {
+    kind: "number",
+    group: "context",
+    label: "Số điều ghi nhớ nạp mỗi lượt",
+    hint: "Trong các điều bot đã lưu về người/nhóm, chỉ bấy nhiêu điều mới nhất được đưa vào mỗi lượt (phần còn lại ở website qua MCP). 0 = không nạp fact nguyên văn.",
+    min: 0,
+    max: 200,
+    unit: "mục",
+  },
   HISTORY_MAX_MESSAGES_PER_THREAD: {
     kind: "number",
     group: "context",
@@ -302,6 +392,19 @@ const TUNING_BY_KEY = {
     max: 30,
     unit: "ngày",
   },
+  // [2026-10-24 02:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-B8 (TC-9/TC-12, doc 20 §5) — Turn Context: một ống kính có cấu trúc mỗi lượt chat (tin gần đây · việc đang mở · tài liệu được nhắc), đặt riêng được cho từng số
+  TURN_CONTEXT_ENABLED: { kind: "boolean", group: "context", label: "Bật Turn Context", hint: "Mỗi lượt chat của chủ / nhân viên, cell dựng một khối ngữ cảnh có cấu trúc từ nguồn thật: tin gần đây của đúng số + cuộc trò chuyện, việc đang mở trong sổ máy, mã tài liệu (TL-…) đã gửi. Tắt ⇒ cell chạy như trước (chỉ dòng tài liệu vừa gửi)." },
+  TURN_CONTEXT_MAX_RECENT: { kind: "number", group: "context", label: "Số tin trong Turn Context", hint: "Bấy nhiêu tin gần nhất của đúng số + cuộc trò chuyện được đưa vào khối (có vai, thời điểm, mã tệp đính kèm). Không thay \"Số tin nhắn nạp lại\" của model.", min: 1, max: 50, unit: "tin" },
+  TURN_CONTEXT_PRESERVE_LATEST: { kind: "number", group: "context", label: "Luôn giữ tin mới nhất", hint: "Khi khối vượt ngân sách, cell bỏ tin cũ trước nhưng luôn giữ bấy nhiêu tin mới nhất và tin đang trả lời. Phải ≤ số tin trong Turn Context.", min: 1, max: 20, unit: "tin" },
+  TURN_CONTEXT_TOKEN_BUDGET: { kind: "number", group: "context", label: "Ngân sách Turn Context", hint: "Trần ước lượng của cả khối (4 ký tự ≈ 1 token). Vượt thì bỏ tin cũ trước, khối vẫn luôn đọc được và đánh dấu đã cắt.", min: 500, max: 16000, unit: "token" },
+  TURN_CONTEXT_JOB_LIMIT: { kind: "number", group: "context", label: "Số việc đang mở tối đa", hint: "Bấy nhiêu việc đang chạy / chờ chủ (đọc thẳng sổ máy Job Ledger, không đoán từ tin nhắn) đi vào khối; nhiều hơn thì ghi \"còn nữa\".", min: 1, max: 50, unit: "việc" },
+  // [2026-10-24 04:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-B14 (R-ONE-ASK cùng C3: thẻ xác nhận "start" 15 phút; thẻ hết hạn mở lại được)
+  TURN_CONTEXT_REVIVE_H: { kind: "number", group: "context", label: "Mở lại thẻ xác nhận đã hết hạn trong", hint: "Việc dừng vì chủ không xác nhận trong 15 phút vẫn hiện trong Turn Context bấy nhiêu giờ; chủ nói \"chạy lại\" thì cell hỏi xác nhận lại.", min: 1, max: 72, unit: "giờ" },
+  TURN_CONTEXT_INCLUDE_JOBS: { kind: "boolean", group: "context", label: "Đưa việc đang mở vào Turn Context", hint: "Tắt ⇒ khối không kèm việc đang mở (cell sẽ nói chưa kiểm việc nếu được hỏi)." },
+  // [2026-10-24 05:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.132 S132-S3/S5 (doc 35, 55; D132-21…23 chủ "ok, code nhé")
+  TURN_CONTEXT_SNAPSHOT_H: { kind: "number", group: "context", label: "Giữ bản chụp XML cho hỗ trợ", hint: "0 = tắt. Bật thì mỗi lượt giữ một bản XML đã che (≤ 8 KB) để tra lỗi khi khách phàn nàn; cell không bao giờ đọc lại bản này.", min: 0, max: 168, unit: "giờ" },
+  TURN_CONTEXT_DIAG_RETENTION_H: { kind: "number", group: "context", label: "Giữ chẩn đoán Turn Context", hint: "Bản chẩn đoán đã che (số đếm, mã, có cắt không, đường đi đã chọn — không chữ của người dùng) được giữ bấy nhiêu giờ trong trace lượt. 0 = không giữ.", min: 0, max: 168, unit: "giờ" },
+  TURN_CONTEXT_DIAG_REDACT: { kind: "boolean", group: "context", label: "Che chẩn đoán Turn Context", hint: "Luôn bật ở v1: chẩn đoán và bản xem lại chỉ có mã, số đếm, trạng thái — không nội dung tin, không tên tệp, không số điện thoại.", readOnly: true },
 
   // --- Tra cứu web ---
   WEB_SEARCH_MAX_RESULTS: {
@@ -601,8 +704,9 @@ const TUNING_BY_KEY = {
   MEDIA_RETENTION_DAYS: {
     kind: "number",
     group: "logs",
-    label: "Giữ ảnh đã tải",
-    hint: "Ảnh người dùng gửi được lưu lại để bot xem lại ở lượt sau, quá hạn thì xóa cho nhẹ đĩa.",
+    label: "Giữ ảnh và file đã tải",
+    // [2026-10-17 12:12 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.119: file Word/Excel/PDF… người dùng gửi cũng được giữ bản gốc ở đây (cùng hạn) để đọc lại ở lượt sau
+    hint: "Ảnh và file (Word, Excel, PDF…) người dùng gửi được lưu lại để bot xem/đọc lại ở lượt sau, quá hạn thì xóa cho nhẹ đĩa.",
     min: 1,
     max: 365,
     unit: "ngày",
@@ -642,6 +746,15 @@ const TUNING_BY_KEY = {
     max: 200,
     unit: "job",
   },
+  SCHEDULER_DONE_RETENTION_DAYS: {
+    kind: "number",
+    group: "schedule",
+    label: "Giữ lịch 'một lần' đã xong",
+    hint: "Lịch chạy một lần đã xong quá số ngày này thì tự xoá (kèm lịch sử chạy) để trang Lịch hẹn gọn. Lịch lặp không bao giờ bị xoá. Bản ghi trên Lịch website vẫn giữ trạng thái đã xong.",
+    min: 1,
+    max: 365,
+    unit: "ngày",
+  },
   SCHEDULER_MAX_PROACTIVE_PER_DAY: {
     kind: "number",
     group: "schedule",
@@ -650,6 +763,122 @@ const TUNING_BY_KEY = {
     min: 1,
     max: 100,
     unit: "tin",
+  },
+  // [2026-10-17 10:42 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 D120-5 — cell gửi thay chủ
+  OUTREACH_MAX_PER_DAY: {
+    kind: "number",
+    group: "schedule",
+    label: "Trần tin gửi thay chủ mỗi ngày",
+    hint: "Tin cell gửi thay chủ sang người/nhóm khác (sau khi chủ duyệt), đếm theo SỐ, theo ngày múi giờ của bot. Cộng thêm trần mỗi cuộc trò chuyện ở trên.",
+    min: 1,
+    max: 200,
+    unit: "tin",
+  },
+  OUTREACH_DRAFT_TTL_MINUTES: {
+    kind: "number",
+    group: "schedule",
+    label: "Nháp gửi thay hết hạn sau",
+    hint: "Nháp chủ chưa duyệt quá mốc này thì không gửi nữa, phải soạn lại.",
+    min: 5,
+    max: 1440,
+    unit: "phút",
+  },
+  OUTREACH_DIRECTORY_SYNC_ENABLED: {
+    kind: "boolean",
+    group: "schedule",
+    label: "Giữ danh bạ Zalo để gửi thay",
+    hint: "Cell đồng bộ tên bạn bè + nhóm của số để tìm đúng người nhận; nếu Zalo trả số điện thoại của bạn bè thì cell lưu ẨN (chỉ để so khớp, không hiện ở đâu cả, không ảnh). Tắt ⇒ xoá danh bạ đã lưu, chỉ tìm trong các cuộc trò chuyện đã có.",
+  },
+  // [2026-10-17 04:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 vòng 4 (doc 66)
+  OUTREACH_PHONE_LOOKUPS_PER_DAY: {
+    kind: "number",
+    group: "schedule",
+    label: "Tra người lạ trên Zalo theo số điện thoại mỗi ngày",
+    hint: "Khi chủ đưa số điện thoại mà danh bạ không có, cell hỏi Zalo xem số đó là ai (chỉ để TÌM, không gửi gì). Mỗi lượt là một request tới Zalo nên có trần riêng. 0 = tắt, chỉ tìm trong danh bạ và hội thoại đã có.",
+    min: 0,
+    max: 100,
+    unit: "lượt",
+  },
+  // [2026-10-28 02:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 D146-00/D146-04/D146-05 — thông báo nhóm hàng loạt (Inbox CRM chọn nhiều ⇒ Dialog).
+  // Chủ chốt "bỏ chặn, chủ số tự chịu" nên 4 mục này là MẶC ĐỊNH CHỈNH ĐƯỢC, không phải lệnh cấm.
+  GROUP_BROADCAST: {
+    kind: "boolean",
+    group: "schedule",
+    label: "Bật gửi thông báo nhóm hàng loạt",
+    hint: "Cho phép chiến dịch 'Thông báo nhóm' của CRM chạy trên số này. Mặc định tắt theo tenant; chủ số tự chịu rủi ro Zalo hạn chế/khoá nick khi gửi dày (PHASE-0.146 D146-00).",
+  },
+  BROADCAST_MAX_PER_DAY: {
+    kind: "number",
+    group: "schedule",
+    label: "Trần lượt gửi thông báo hàng loạt mỗi ngày",
+    hint: "Tổng số lượt gửi của mọi chiến dịch 'Thông báo nhóm' trên MỘT số, đếm riêng (không ăn trần gửi thay chủ ở trên), theo ngày múi giờ của bot. Chạm trần thì phần còn lại chờ sang hôm sau, báo thật số còn lại.",
+    min: 1,
+    max: 2000,
+    unit: "lượt",
+  },
+  BROADCAST_GAP_MIN_MS: {
+    kind: "number",
+    group: "schedule",
+    label: "Giãn cách gửi thông báo hàng loạt - tối thiểu",
+    hint: "Khoảng cách NGẪU NHIÊN tối thiểu giữa hai lần gửi thông báo hàng loạt CÙNG một số (giảm dấu hiệu máy so với cách đều đặn).",
+    min: 1000,
+    max: 300_000,
+    unit: "ms",
+  },
+  BROADCAST_GAP_MAX_MS: {
+    kind: "number",
+    group: "schedule",
+    label: "Giãn cách gửi thông báo hàng loạt - tối đa",
+    hint: "Đầu kia của khoảng ngẫu nhiên ở trên.",
+    min: 1000,
+    max: 300_000,
+    unit: "ms",
+  },
+  // [2026-10-06 09:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-BC-4 — trần kịch bản tự động do KHÁCH gọi, mỗi số mỗi ngày
+  AUTOMATION_GUEST_RUNS_PER_DAY: {
+    kind: "number",
+    group: "schedule",
+    label: "Trần kịch bản khách gọi mỗi ngày",
+    hint: "Số lần khách (không phải chủ/nhân sự) được chạy kịch bản tự động mỗi số Zalo mỗi ngày, theo ngày múi giờ của bot. Chỉ đếm lần website nhận thành công; vượt trần thì bot báo khách thử lại ngày mai, không gọi website.",
+    min: 1,
+    max: 10000,
+    unit: "lần",
+  },
+  // [2026-10-09 03:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-B4 — trần thẻ sản phẩm (send_product_card) mỗi khách mỗi ngày (doc 25 §5)
+  PRODUCT_CARDS_PER_DAY: {
+    kind: "number",
+    group: "schedule",
+    label: "Trần thẻ sản phẩm mỗi khách mỗi ngày",
+    hint: "Số thẻ sản phẩm (ảnh + tên, giá, link) bot được gửi cho MỘT người mỗi ngày, theo ngày múi giờ của bot. Hết trần thì bot giới thiệu món bằng lời.",
+    min: 1,
+    max: 100,
+    unit: "thẻ",
+  },
+  // [2026-10-09 03:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.95-S95-G5/G8b — vòng tiến hoá có chủ duyệt (doc 70 §4, R-BCB-10)
+  CONSULT_TRACE_RETENTION_DAYS: {
+    kind: "number",
+    group: "schedule",
+    label: "Giữ vết tư vấn (ngày)",
+    hint: "Vết tư vấn (chỉ mã món, điểm, tên khoá nhu cầu - không tên, không SĐT) nuôi trang Tư vấn và báo cáo khoảng trống. Quá số ngày này thì tự xoá.",
+    min: 7,
+    max: 90,
+    unit: "ngày",
+  },
+  CONSULT_PROPOSALS_ENABLED: {
+    kind: "boolean",
+    group: "schedule",
+    label: "Gửi đề xuất cải thiện tư vấn cho chủ duyệt",
+    hint: "Mỗi ngày cell gom các khoảng trống lặp từ 3 lần trở lên (khách tìm không khớp, câu khách phải tự nói, món hay bị từ chối), soạn tối đa 5 bản nháp và gửi về site để chủ duyệt. Cell không bao giờ tự sửa site. Tắt nếu không muốn nhận đề xuất.",
+  },
+  // [2026-10-06 11:27 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-LLM-6 — trần lượt job_due mỗi tenant mỗi ngày
+  JOB_DUE_PER_DAY: {
+    kind: "number",
+    group: "schedule",
+    label: "Trần việc theo lịch nhờ AI mỗi ngày",
+    hint: "Số lần Lịch website đánh thức bot làm việc theo lịch (bước «Nhờ AI» của tự động hoá) mỗi tenant mỗi ngày, theo ngày múi giờ của bot. Vượt trần thì bot không làm, Lịch ghi lý do due_cap_reached.",
+    min: 1,
+    max: 10000,
+    unit: "lần",
   },
   SCHEDULER_SEND_GAP_MS: {
     kind: "number",
@@ -798,6 +1027,67 @@ const TUNING_BY_KEY = {
     max: 600_000,
     unit: "ms",
   },
+
+  // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B7 — trần harness (doc 20 §5); mã đọc qua getTuning nên đổi ở đây có hiệu lực ngay, không cần khởi động lại
+  // [2026-10-22 09:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.126 Q126-19 (owner: "đóng cả 4, để qua cell hết") — the way back to the site MPR for deep analysis (default off: the cell answers)
+  DEEP_ANALYSIS_MPR: {
+    kind: "boolean",
+    group: "harness",
+    label: "Phân tích sâu qua website (MPR)",
+    hint: "Tắt (mặc định): trợ lý tự phân tích sâu ngay trong lượt bằng sổ ghi chú + web. Bật: dùng lại bộ phân tích đa nguồn chạy trên website (cần site còn MPR).",
+  },
+  HARNESS_ENABLED: {
+    kind: "boolean",
+    group: "harness",
+    label: "Bật nghiên cứu sâu",
+    hint: "Bật là chạy được ngay với người thi hành native. Chọn openclaw thì cần container + HARNESS_BASE_URL. Tắt ⇒ việc bậc 3 ghi skipped, không ai chờ.",
+  },
+  // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B14 (D101-17) — chọn người thi hành, hiệu lực từ việc kế tiếp (không khởi động lại)
+  HARNESS_RUNNER: { kind: "enum", group: "harness", label: "Người thi hành", hint: "native = chạy trong cell bằng model của tenant qua Hub (giai đoạn 1, không cần container). openclaw = container OpenClaw trên loopback (giai đoạn 2, cần HARNESS_BASE_URL + token trong .env).", options: ["native", "openclaw"] },
+  HARNESS_JOBS_PER_DAY: { kind: "number", group: "harness", label: "Số việc mỗi số mỗi ngày", hint: "Đếm cả thử khô lẫn thật đã tạo việc; không đếm việc bị từ chối.", min: 1, max: 100, unit: "việc" },
+  HARNESS_JOB_TIMEOUT_S: { kind: "number", group: "harness", label: "Trần thời gian một việc", hint: "Cell cắt kết nối khi quá mốc này; OpenClaw cũng có timeoutSeconds riêng.", min: 60, max: 900, unit: "giây" },
+  // [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B14 — chữ gợi ý theo cả hai người thi hành.
+  HARNESS_CONCURRENCY: { kind: "number", group: "harness", label: "Việc chạy đồng thời trên máy chủ", hint: "Nên để 1: mỗi việc giữ một khe lượt của tenant suốt các bước LLM (native) hoặc dùng chung CPU/RAM với cell (openclaw).", min: 1, max: 4, unit: "việc" },
+  HARNESS_QUEUE_MAX: { kind: "number", group: "harness", label: "Hàng chờ tối đa", hint: "Việc mới khi hàng chờ đầy bị từ chối rõ ràng (không xếp vô tận).", min: 0, max: 10, unit: "việc" },
+  // [2026-10-11 05:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B17 — hàng chờ công bằng theo tenant
+  HARNESS_CONCURRENCY_PER_TENANT: { kind: "number", group: "harness", label: "Việc chạy đồng thời mỗi tenant", hint: "Một doanh nghiệp không chạy quá số việc này cùng lúc, dù có nhiều số. Khi có chỗ, tenant chờ lâu nhất được chạy trước.", min: 1, max: 4, unit: "việc" },
+  HARNESS_QUEUE_MAX_PER_TENANT: { kind: "number", group: "harness", label: "Hàng chờ tối đa mỗi tenant", hint: "Quá mức này việc mới của doanh nghiệp đó bị từ chối rõ ràng, để chỗ chờ cho doanh nghiệp khác.", min: 0, max: 5, unit: "việc" },
+  HARNESS_COST_PER_JOB_USD: { kind: "number", group: "harness", label: "Trần chi phí mỗi việc", hint: "Việc vượt mức bị ghi sự kiện cầu dao để ops xem lại prompt/model.", min: 0.01, max: 10, unit: "USD" },
+  HARNESS_COST_PER_DAY_USD: { kind: "number", group: "harness", label: "Trần chi phí mỗi số mỗi ngày", hint: "Chạm mức ⇒ số đó không giao thêm việc tới hết ngày (theo giờ BOT_TIMEZONE).", min: 0.01, max: 100, unit: "USD" },
+  // [2026-10-11 04:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B18 (R-BCB-12 (d) v1.6.4) — trần theo tenant: cell là nguồn sự thật, gói Hub chỉ hạ xuống.
+  HARNESS_JOBS_PER_DAY_TENANT: { kind: "number", group: "harness", label: "Số việc mỗi tenant mỗi ngày", hint: "Cộng dồn mọi số của một doanh nghiệp. Đây là trần gốc: gói kinh doanh từ Hub chỉ được hạ thấp hơn, không nâng quá mức này.", min: 1, max: 1000, unit: "việc" },
+  HARNESS_COST_PER_DAY_USD_TENANT: { kind: "number", group: "harness", label: "Trần chi phí mỗi tenant mỗi ngày", hint: "Cộng dồn mọi số của một doanh nghiệp (ngày theo giờ BOT_TIMEZONE). Trần gốc: gói Hub chỉ hạ thấp hơn.", min: 0.01, max: 1000, unit: "USD" },
+  // [2026-10-11 05:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.101-S101-B19 — cầu dao hai tầng: tenant trước, máy chủ chỉ khi lỗi lan ≥ 2 tenant hoặc lỗi hạ tầng
+  HARNESS_VPS_FAILS_PER_HOUR: { kind: "number", group: "harness", label: "Cầu dao máy chủ: việc lỗi mỗi giờ", hint: "Chạm mức VÀ lỗi đến từ ≥ 2 doanh nghiệp (hoặc lỗi hạ tầng) ⇒ tắt harness tới khi bấm \"Bật lại\" ở Tools → Harness. Lỗi của một doanh nghiệp chỉ dừng doanh nghiệp đó.", min: 1, max: 50, unit: "việc" },
+  // [2026-10-12 12:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P26 (Q99-8) — mẫu kết quả tool MCP cho trang Client & MCP › "Lần gọi gần nhất"
+  MCP_CALL_SAMPLES: {
+    kind: "boolean",
+    group: "logs",
+    label: "Giữ mẫu kết quả tool MCP để xem lại",
+    hint: "Trang Client & MCP hiện 20 lần gọi tool gần nhất của mỗi số kèm một mẫu kết quả ngắn (đã che số điện thoại, email). Mẫu chỉ nằm trong bộ nhớ, mất khi khởi động lại, không bao giờ giữ cho lượt khách. Tắt thì vẫn thấy tham số và số mục, chỉ không có mẫu.",
+  },
+  HARNESS_TENANT_FAILS_PER_HOUR: { kind: "number", group: "harness", label: "Cầu dao doanh nghiệp: việc lỗi mỗi giờ", hint: "Một doanh nghiệp chạm mức ⇒ tạm dừng nghiên cứu sâu của riêng doanh nghiệp đó 1 giờ, doanh nghiệp khác vẫn chạy.", min: 1, max: 50, unit: "việc" },
+  // [2026-10-21 11:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B18b — agent-config@1 (ranges = AGENT_LIMITS in agent-config.ts)
+  QUEST_PARALLEL: { kind: "number", group: "quest", label: "Bước chạy song song", hint: "Số bước tìm / đọc độc lập (không tạo sản phẩm, không cần soát) của một việc nền được chạy cùng lúc. 1 = lần lượt từng bước. Trần cứng 5.", min: 1, max: 5, unit: "bước" },
+  QUEST_DEADLINE_S: { kind: "number", group: "quest", label: "Hạn giờ của một việc", hint: "Quá hạn này bước đang chờ chạy sẽ dừng (thời gian chờ chủ trả lời không tính). Áp cho việc MỚI.", min: 300, max: 1800, unit: "giây" },
+  // [2026-10-22 04:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 doc 64 G-2
+  QUEST_TOKEN_BUDGET: { kind: "number", group: "quest", label: "Ngân sách token của một việc", hint: "Tổng token mọi bước + người soát của MỘT việc nền. Chạm mức ⇒ dừng ở ranh giới bước kế tiếp, giao phần đã xong và nói rõ giới hạn (ca 2026-10-22 11:56: 440 000 token cho một dòng sổ).", min: 50000, max: 5000000, unit: "token" },
+  // [2026-10-22 04:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 doc 65 — G-6 "nghĩ rộng" (PC-11) · G-7 G2 chặn thật (GE-7)
+  QUEST_THINK_WIDE: { kind: "enum", group: "quest", label: "Nghĩ rộng (tìm nhiều góc song song)", hint: "Bước TÌM / ĐỌC cần nhiều nguồn được tách thành 2–3 góc chạy cùng lúc rồi một bước gộp có kiểm (đếm nguồn, DOI thật). Chỉ có tác dụng khi 'Bước chạy song song' > 1. Bước ghi / gửi / tiền không bao giờ tách. research = chỉ tìm / đọc · all = thêm bản nháp viết (chưa mở).", options: ["off", "research", "all"] },
+  // [2026-11-23 06:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K3 — doc 22 K3: the per-turn budget of the owner's always-skills (owner decision 23/11: no limit on how many skills exist)
+  STANDING_BUDGET_BYTES: { kind: "number", group: "context", label: "Ngân sách lời dặn mỗi lượt", hint: "0 = không giới hạn (mặc định): mọi kỹ năng \"Luôn áp dụng\" khớp kênh + vai được nạp đủ. Đặt một số byte nếu muốn chặn: kỹ năng vượt ngân sách chỉ được nêu tên. Lời dặn dài ⇒ mỗi lượt tốn token hơn.", min: 0, max: 1048576, unit: "byte" }, // [2026-11-23 10:53 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-K12
+  QUEST_THINK_FANOUT: { kind: "number", group: "quest", label: "Số góc khi nghĩ rộng", hint: "Mỗi bước tìm được tách thành bấy nhiêu góc độc lập (mỗi góc một lượt model, cùng công cụ). 2 là đủ cho hầu hết; 3 khi skill đòi ≥ 12 nguồn.", min: 2, max: 3, unit: "góc" },
+  QUEST_THINK_MIN_SOURCES: { kind: "number", group: "quest", label: "Ngưỡng nguồn để nghĩ rộng", hint: "Bước tìm nói cần từ bấy nhiêu nguồn trở lên (hoặc skill đòi) mới tách góc; ít hơn thì một lượt như thường.", min: 4, max: 20, unit: "nguồn" },
+  QUEST_G2_ENFORCE: { kind: "boolean", group: "quest", label: "Cổng G2 chặn thật", hint: "Bật ⇒ bước dùng công cụ ngoài lát được giao bị DỪNG (blocked_permission). Tắt ⇒ chỉ ghi cảnh báo vào dấu vết. Chỉ bật sau khi ca thật T128-1 cho thấy tên công cụ trong dấu vết khớp registry (0 lệch trên ≥ 20 bước)." },
+  QUEST_OWNER_WAIT_MIN: { kind: "number", group: "quest", label: "Chờ chủ trả lời", hint: "Khi người soát cần chủ quyết, trợ lý chờ bấy nhiêu phút rồi tự chọn đề xuất số 1 (R-ASK-SUGGEST).", min: 5, max: 60, unit: "phút" },
+  // [2026-10-21 11:54 PM Johnny Chu - Chu Hoàng Anh] S127-B26 — staff may open background jobs (no R2 / R3 step in their plans)
+  // [2026-10-24 09:12 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.130 W6-1/W6-2 — when an open job counts as stalled, and when a stalled job is closed (owner 2026-10-24: 20 min)
+  QUEST_LIVE_MIN: { kind: "number", group: "quest", label: "Việc không động bao lâu thì coi là treo", hint: "Việc nền mở mà không chạy bước nào (không giữ lượt, không cập nhật) quá bấy nhiêu phút ⇒ không còn là \"việc đang làm\": tin của chủ không thành ghi chú cho nó, việc mới không phải hỏi \"tiếp tục hay làm mới\". Bước dài vẫn sống nhờ lượt giữ. Phải ≤ thời hạn đóng việc treo.", min: 5, max: 240, unit: "phút" },
+  QUEST_STALE_CLOSE_MIN: { kind: "number", group: "quest", label: "Đóng việc treo sau", hint: "Việc treo (chờ duyệt mà không có câu hỏi, lỗi chưa chạy lại, thiếu quyền, hoặc không động) quá bấy nhiêu phút ⇒ tin kế tiếp của chủ đóng nó ở trạng thái làm được một phần; phần đã xong vẫn ở Quest Map. Ca 2026-10-23: một việc treo 40 phút nuốt hai câu trả lời của chủ.", min: 5, max: 4320, unit: "phút" },
+  // [2026-10-25 12:44 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.130 W6-2 sweep (QUEST_SWEEP_STALE_H, web-76 handover)
+  QUEST_SWEEP_STALE_H: { kind: "number", group: "quest", label: "Quét việc treo mỗi ngày sau", hint: "Mỗi ngày cell đóng (làm được một phần) mọi việc nền treo — không chạy, không có câu hỏi chờ chủ, hoặc thiếu quyền — mà đã không động quá bấy nhiêu giờ, kể cả ở chat khác. Việc đang chạy không bị đụng. Phần đã xong vẫn ở Quest Map.", min: 1, max: 720, unit: "giờ" },
+  QUEST_STAFF: { kind: "boolean", group: "quest", label: "Nhân viên được giao việc nền", hint: "Bật ⇒ nhân viên của số nhờ việc nhiều bước cũng được chạy nền như chủ, nhưng kế hoạch không có bước gửi ra ngoài / tiền, và câu hỏi của việc hỏi đúng người giao. Mặc định tắt." },
+  SESSION_IDLE_HOURS: { kind: "number", group: "quest", label: "Nghỉ bao lâu thì phiên mới", hint: "Chủ / nhân viên quay lại sau khoảng nghỉ này ⇒ phiên cũ được nén thành ghi nhớ, mở phiên mới và báo một dòng.", min: 1, max: 48, unit: "giờ" },
 } as const satisfies Record<string, TuningDef>;
 
 export const TUNING_DEFS: Record<string, TuningDef> = TUNING_BY_KEY;

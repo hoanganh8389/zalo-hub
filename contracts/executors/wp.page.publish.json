@@ -1,0 +1,45 @@
+{
+  "contract": "executor-registry@1",
+  "id": "wp.page.publish",
+  "connector": "self_wp",
+  "label": "Đăng trang landing (xem trước → xác nhận)",
+  "group": "website",
+  "domain": "website",
+  "risk": "R2",
+  "confirm": "always",
+  "mode": "content",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "publish",
+  "journal": {
+    "when": "by_site",
+    "kind": "mkt.page.output"
+  },
+  "binding": {
+    "transport": "site_mcp",
+    "op": "wp.page.publish"
+  },
+  "cell_tools": [
+    "publish_landing_page"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.118 S118-L7: chỉ đăng trang do trợ lý dựng, còn là nháp; cần publish_pages + edit_post; token gắn page_id. Có mã + unit, chưa ca thật. Idempotent nên chưa khai reconcile Nhãn điểm \"trang\" (3 điểm, Q118-6).",
+  "scope": "site",
+  "meter": {
+    "label": "trang"
+  },
+  "intents": {
+    "examples": [
+      "đăng landing page vừa dựng",
+      "xuất bản trang giới thiệu lên web"
+    ],
+    "keywords": [
+      "đăng landing",
+      "đăng trang",
+      "xuất bản trang"
+    ]
+  }
+}

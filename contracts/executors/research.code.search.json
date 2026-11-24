@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "research.code.search",
+  "connector": "cell",
+  "label": "Tìm mã nguồn và hỏi đáp kỹ thuật (GitHub, StackExchange)",
+  "group": "research",
+  "domain": "research",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "search_github",
+    "search_stackexchange"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tìm trên github thư viện đọc file excel",
+      "tìm mã nguồn ví dụ gửi email bằng node"
+    ],
+    "keywords": [
+      "tìm trên github",
+      "mã nguồn",
+      "stackexchange",
+      "thư viện code"
+    ]
+  }
+}

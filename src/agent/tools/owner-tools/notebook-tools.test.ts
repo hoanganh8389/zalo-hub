@@ -46,7 +46,8 @@ describe("notebook_search · owner scope (BC-5)", () => {
   it("chỉ trả đoạn của notebook ĐÚNG số + đúng chủ, kèm as_of, ghi packs_read", async () => {
     const ax = axis();
     const out = String(await search.createNotebookSearchTool({ axis: ax }).execute!({ query: "bảng giá" }, { toolCallId: "1", messages: [] } as never));
-    assert.match(out, /as_of 2026-10-01T09:10:00Z/);
+    assert.match(out, /ghi chú mới nhất trong sổ lúc 2026-10-01T09:10:00Z/); // PHASE-0.99 Q99-11: as_of = giờ của dữ liệu, nói kèm giờ đồng bộ
+    assert.match(out, /KHÔNG phải giờ đồng bộ; bản sao đồng bộ lần cuối/);
     assert.match(out, /120\.000đ/);
     assert.match(out, /Zalo Shop Hoa 01\/10/);
     assert.ok(!out.includes("999.000"), "không đọc chéo số khác");
@@ -88,5 +89,26 @@ describe("notebook_search - nói thật khi bản sao có thể cũ (PHASE-0.87 
     await store.markPacksStale(KEY, "200001", ["owner_knowledge"]);
     const out = String(await search.createNotebookSearchTool({ axis: axis() }).execute!({ query: "xe máy" }, { toolCallId: "4", messages: [] } as never));
     assert.match(out, /đang được đồng bộ/);
+  });
+});
+
+describe("notebook_search - Ask Brain focus khi website không trả lời (PHASE-0.89 S89-B5)", () => {
+  before(async () => {
+    await store.replacePack(KEY, "200001", {
+      kind: "owner_knowledge", userHash: HASH_A, version: "v-a2", asOf: "2026-10-03T09:10:00Z",
+      items: [chunk("88:1", "Bảng giá tháng 10: hộp 500g 120.000đ."), chunk("77:1", "Bảng giá sỉ riêng cho đại lý: 90.000đ.", 77)],
+    });
+  });
+
+  it("bản sao của cell: chỉ đoạn của sổ đang chọn", async () => {
+    const out = String(await search.createNotebookSearchTool({ axis: axis({ focusNotebookId: 77 }) }).execute!({ query: "bảng giá" }, { toolCallId: "5", messages: [] } as never));
+    assert.match(out, /90\.000đ/);
+    assert.ok(!out.includes("120.000"), "không lấy sổ khác");
+  });
+
+  it("sổ đang chọn không có trong bản sao ⇒ nói thật, không lấy sổ khác thay vào", async () => {
+    const out = String(await search.createNotebookSearchTool({ axis: axis({ focusNotebookId: 55 }) }).execute!({ query: "bảng giá" }, { toolCallId: "6", messages: [] } as never));
+    assert.match(out, /Sổ đang chọn \(#55\)/);
+    assert.ok(!out.includes("120.000") && !out.includes("90.000"));
   });
 });

@@ -124,6 +124,40 @@ describe("site-tools cache + invalidation", () => {
     assert.equal(seen.length, 2);
   });
 
+  // [2026-10-09 08:30 PM Johnny Chu - Chu Hoàng Anh] ca tranghana.vn 20:04: tools/list 504 site_timeout ⇒ mất công cụ kịch bản cả lượt
+  it("site CHẬM (504 timeout) sau một lần liệt kê tốt ⇒ giữ danh sách cũ; site TỪ CHỐI (policy) ⇒ vẫn rỗng", async () => {
+    const okDeps = { fetch: respond(200, LIST) };
+    await site.listSiteTools(scope, okDeps, 0);
+    const slow = { fetch: respond(504, { ok: false, code: "site_timeout" }) };
+    const a = await site.listSiteTools(scope, slow, 61_000);
+    assert.equal(a.ok, true);
+    assert.deepEqual(a.tools.map((t) => t.name), ["sales.summary", "order.create"]);
+    site.invalidateSiteTools(7, "100001");
+    const b = await site.listSiteTools(scope, slow, 200_000);
+    assert.equal(b.ok, true, "vẫn dùng bản tốt gần nhất sau khi cache bị xoá");
+    const refused = { fetch: respond(403, { ok: false, code: "scope_denied" }) };
+    site.invalidateSiteTools(7, "100001");
+    const c = await site.listSiteTools(scope, refused, 300_000);
+    assert.deepEqual([c.ok, c.tools.length], [false, 0]);
+  });
+
+  // [2026-10-10 12:35 AM Johnny Chu - Chu Hoàng Anh] cell khởi động lại (deploy) giữa hai lượt: bộ nhớ trống, bản trong volume dữ liệu còn
+  it("cell khởi động lại + site chậm ⇒ dùng danh sách tốt đã lưu trên đĩa", async () => {
+    await site.listSiteTools(scope, { fetch: respond(200, LIST) }, 0);
+    site.forgetSiteToolsMemoryForTest();
+    const r = await site.listSiteTools(scope, { fetch: respond(504, { ok: false, code: "site_timeout" }) }, 61_000);
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.tools.map((t) => t.name), ["sales.summary", "order.create"]);
+    site.forgetSiteToolsMemoryForTest();
+    const refused = await site.listSiteTools(scope, { fetch: respond(403, { ok: false, code: "scope_denied" }) }, 62_000);
+    assert.deepEqual([refused.ok, refused.tools.length], [false, 0], "site từ chối ⇒ không dùng bản đĩa");
+  });
+
+  it("chưa từng liệt kê tốt + site chậm ⇒ rỗng như cũ (không có gì để giữ)", async () => {
+    const r = await site.listSiteTools(scope, { fetch: respond(504, { ok: false, code: "site_timeout" }) }, 0);
+    assert.deepEqual([r.ok, r.tools.length], [false, 0]);
+  });
+
   it("invalidateSiteTools(key, account) chỉ xoá số đó; (key) xoá mọi số của key", async () => {
     const seen: Seen[] = [];
     const deps = { fetch: respond(200, LIST, seen) };

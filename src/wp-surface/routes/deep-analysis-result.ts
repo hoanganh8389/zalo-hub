@@ -4,6 +4,8 @@ import { Hono } from "hono";
 import { ThreadType } from "zca-js";
 import { z } from "zod";
 import { appendMessage } from "../../conversation/history-store.js";
+import { finishDeepJob } from "../../agent/deep-job-store.js"; // [2026-10-12 12:25 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P27
+import { isWebHomeAccountId } from "../../conversation/web-home-store.js";
 import { deliverProactively } from "../../scheduler/proactive-send-queue.js";
 import { dinhDangNeuBat } from "../../zalo/prepare-outgoing-text.js";
 import { sendScheduledReplyInParts } from "../../zalo/send-reply-in-parts.js";
@@ -57,7 +59,46 @@ export const deepAnalysisResultRoutes = new Hono<WpEnv>().post("/deep-analysis/r
   const acc = await accountOfTenant(c, b.account_id);
   if (!acc) return notFoundAccount(c);
   const keyId = c.get("tenant").keyId;
+  // [2026-10-12 12:25 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P27 — close the cell ledger row (counts only). The owner said "dừng" (Q99-10) ⇒
+  // acknowledge the site once, deliver nothing. A job the cell never saw (queued before the ledger) is delivered as before.
+  const before = await finishDeepJob(b.job_id, { ok: b.ok && b.answer_md.trim().length > 0, citations: b.citations.length, answerChars: b.answer_md.length });
+  if (before?.status === "cancelled") {
+    logWp(c, "deep_analysis.result", { ok: b.ok, via: "cancelled", chars: b.answer_md.length });
+    return c.json({ ok: true, job_id: b.job_id, delivered: false, via: "cancelled" });
+  }
 
+  // The web home has no Zalo chat to deliver to: the site already recorded the SAME result in its Event Stream (D-TAA-4), which is
+  // what TwinChat / Twin GPT read. The cell only checks the asker is still the web owner and acknowledges once per job.
+  if (isWebHomeAccountId(acc.id)) {
+    const webPrincipal = acc.ownerAgent?.enabled ? acc.ownerAgent.principal : null;
+    if (b.user_hash && webPrincipal?.userHash !== b.user_hash.toLowerCase()) {
+      return fail(c, 409, "owner_changed", "Chủ web đã đổi so với lúc yêu cầu", "Kết quả không được gửi cho chủ mới.");
+    }
+    const webClaim = await claimOutbound(keyId, acc.id, `da-result:${b.job_id}`, createHash("sha256").update(JSON.stringify(b)).digest("hex"));
+    if (webClaim.status === "replayed") return c.json({ ...webClaim.response, duplicate: true });
+    if (webClaim.status === "in_progress") return fail(c, 409, "in_progress", "Kết quả này đang được xử lý", "Thử lại sau.");
+    if (webClaim.status === "conflict") return fail(c, 409, "idempotency_conflict", "job_id đã gửi với nội dung khác", "Một job chỉ có một kết quả.");
+    const webResponse = { ok: true, job_id: b.job_id, delivered: false, via: "site" };
+    await completeOutbound(webClaim.id, webResponse);
+    logWp(c, "deep_analysis.result", { ok: b.ok, via: "site", chars: b.answer_md.length });
+    return c.json(webResponse);
+  }
+
+  // [2026-10-12 11:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.105 S105-B7: a job queued from Cell Chat (ledger `via` = "<door>:cc") lands in the shared thread, not on Zalo; Cell Chat's history shows it
+  if (before?.via.endsWith(":cc")) {
+    const ownerForWeb = (acc.ownerUserId ?? "").trim();
+    if (ownerForWeb) {
+      const claimCc = await claimOutbound(keyId, acc.id, `da-result:${b.job_id}`, createHash("sha256").update(JSON.stringify(b)).digest("hex"));
+      if (claimCc.status === "replayed") return c.json({ ...claimCc.response, duplicate: true });
+      if (claimCc.status === "claimed") {
+        await appendMessage(acc.id, ownerForWeb, { role: "assistant", content: deepResultText(b), origin: "cell_chat" }).catch(() => {});
+        const responseCc = { ok: true, job_id: b.job_id, delivered: false, via: "cell_chat" };
+        await completeOutbound(claimCc.id, responseCc);
+        logWp(c, "deep_analysis.result", { ok: b.ok, via: "cell_chat", chars: b.answer_md.length });
+        return c.json(responseCc);
+      }
+    }
+  }
   const ownerUid = (acc.ownerUserId ?? "").trim();
   if (!ownerUid) return fail(c, 409, "no_owner_uid", "Số chưa có UID chủ tài khoản", "Điền \"UID chủ tài khoản\" trong Bot Studio.");
   const principal = acc.ownerAgent?.enabled ? acc.ownerAgent.principal : null;

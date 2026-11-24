@@ -1,0 +1,37 @@
+{
+  "contract": "case-feedback@1",
+  "name": "case feedback (survey) — site Channel Gateway /guide ⇒ Hub ⇒ cell (doc 55 §3, doc 56 §5; S145-L10 ↔ S145-B13/B15 ↔ S145-U5/C2)",
+  "notes": "[2026-10-27 09:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 — stored as ONE audit_log row action='case.feedback' (D145-13). Codes + numbers only, NO user text (D145-14: notes go to the site Journal, cell gets has_note). verdict uses feedback@1 words up|fix|down. marks only C1/C2/C5 (others dropped). principal = short hash set by the site, role set by the site server (never trusted from the browser). reasons ⊂ closed list.",
+  "reasons_closed_list": ["thieu_ket_qua", "sai_ket_qua", "chi_1_file", "khong_gui_file_goc", "cham", "kho_hieu", "thay_tai_lieu_nguoi_khac", "khac"],
+  "request": {
+    "method": "POST",
+    "path": "/wp/brain/case-feedback",
+    "body": {
+      "case": "B145-15",
+      "verdict": "fix",
+      "marks": { "C1": 3, "C2": 2, "C5": 4 },
+      "reasons": ["thieu_ket_qua"],
+      "has_note": true,
+      "survey": { "round": "pilot-0145-w1", "respondent_role": "staff", "tested_on": { "channel": "zalo_personal", "account_ref": "acct:7f3a" } },
+      "principal": "p:9c1e2a",
+      "account_id": "1711111111111",
+      "channel": "cg_guide",
+      "build": { "site": "e4f5a6b" }
+    }
+  },
+  "response": { "ok": true, "id": 5012, "turn_ref": "agent_turns:184223", "supersedes": null },
+  "errors": {
+    "bad_case": { "status": 400, "body": { "ok": false, "error": "case_unknown" } },
+    "bad_verdict": { "status": 400, "body": { "ok": false, "error": "verdict_invalid" } }
+  },
+  "scoreboard_request": { "method": "GET", "path": "/wp/brain/case-scoreboard?days=30&round=pilot-0145-w1" },
+  "scoreboard_response": {
+    "days": 30,
+    "round": "pilot-0145-w1",
+    "cases": [
+      { "case": "B145-15", "votes": 6, "rate": 91.7, "low_confidence": false, "alarm": false,
+        "by_role": { "number_owner": { "votes": 2, "rate": 100 }, "staff": { "votes": 2, "rate": 75 }, "admin": { "votes": 1, "rate": 100 }, "tester": { "votes": 1, "rate": 100 } } }
+    ],
+    "mine": { "B145-15": "fix" }
+  }
+}

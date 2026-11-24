@@ -566,3 +566,37 @@ describe("/api/agents - sttApiKey RIÊNG không rò plaintext + /test-stt valida
     assert.equal(res.status, 400);
   });
 });
+
+/**
+ * D85-10 Z8-1 - trang Agents cần biết agent thuộc TENANT hay CELL để thay các
+ * mục Tạo nhạc/Tạo video/Giọng nói (TTS) bằng ghi chú "dùng cấu hình nền
+ * tảng". Nguồn là field `tenantId` của API (không đoán theo tiền tố id).
+ */
+describe("/api/agents - tenantId cho trang Agents (D85-10)", () => {
+  it("agent của cell -> tenantId 0; agent của tenant -> tenantId đúng key", async () => {
+    const { createAgent, tenantAgentId } = await import("../../config/agent-store.js");
+    const idTenant = tenantAgentId(4560, "guru:0");
+    await createAgent({ id: idTenant, name: "Guru tenant", tenantId: 4560, agentRef: "guru:0" });
+    await authed("/api/agents", {
+      method: "POST",
+      body: JSON.stringify({ id: "ag-cell-local", name: "Agent cell" }),
+      headers: { "content-type": "application/json" },
+    });
+
+    const body = (await (await authed("/api/agents")).json()) as { items: { id: string; tenantId: number }[] };
+    assert.equal(body.items.find((a) => a.id === idTenant)?.tenantId, 4560);
+    assert.equal(body.items.find((a) => a.id === "ag-cell-local")?.tenantId, 0);
+  });
+
+  it("PATCH agent tenant -> response vẫn mang tenantId (trang Sửa dùng response để render lại)", async () => {
+    const { tenantAgentId } = await import("../../config/agent-store.js");
+    const res = await authed(`/api/agents/${encodeURIComponent(tenantAgentId(4560, "guru:0"))}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Guru tenant 2" }),
+      headers: { "content-type": "application/json" },
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { agent: { tenantId: number } };
+    assert.equal(body.agent.tenantId, 4560);
+  });
+});

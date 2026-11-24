@@ -40,8 +40,45 @@ export type SearchOptions = {
    * nên giữ nguyên `contents.highlights` bất kể cờ này.
    */
   sau?: boolean;
+  /**
+   * PHASE-0.89 S89-B3 (doc 41 §2): only results from these registrable domains (a vertical's allowlist: law, tax, med...).
+   * Set by the turn's vertical recipe, NEVER by the model. Tavily/Exa/Linkup get it natively; Brave and the keyless engines get
+   * `site:` terms; whatever the provider returns is then filtered here, so the allowlist holds on every path.
+   */
+  includeDomains?: readonly string[];
+  /** Freshness window of a vertical (day|week|month|year) - Tavily `time_range`, Exa `startPublishedDate`, Linkup `fromDate` */
+  timeRange?: "day" | "week" | "month" | "year";
   fetchFn?: typeof fetch;
 };
+
+const RANGE_DAYS = { day: 1, week: 7, month: 31, year: 366 } as const;
+
+/** YYYY-MM-DD of `now - window` (UTC) for providers that take a start date */
+export function rangeStartDate(range: NonNullable<SearchOptions["timeRange"]>, now: Date = new Date()): string {
+  return new Date(now.getTime() - RANGE_DAYS[range] * 86_400_000).toISOString().slice(0, 10);
+}
+
+const normDomain = (d: string): string => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
+
+/** Host of `url` matches a domain of the list (exact or any subdomain); a bad URL never matches */
+export function urlInDomains(url: string, domains: readonly string[]): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return false;
+  }
+  return domains.some((raw) => {
+    const d = normDomain(raw);
+    return d !== "" && (host === d || host.endsWith("." + d));
+  });
+}
+
+/** `query (site:a OR site:b ...)` for engines without a domain parameter; at most 6 sites keeps the query within limits */
+export function withSiteTerms(query: string, domains: readonly string[] | undefined): string {
+  const list = (domains ?? []).map(normDomain).filter(Boolean).slice(0, 6);
+  return list.length > 0 ? `${query} (${list.map((d) => `site:${d}`).join(" OR ")})` : query;
+}
 
 /**
  * DDG bọc link kết quả qua trang redirect: /l/?uddg=<url-encoded>&rut=...
@@ -99,7 +136,8 @@ function tachDanhSachKey(raw: string): string[] {
 }
 
 /** Gắn mã HTTP vào Error để `dangChoXoayKeyKhac()` phân biệt "key này đang không dùng được" (401/403/429) với lỗi khác */
-function loiHttp(message: string, httpStatus: number): Error {
+// [2026-10-13 06:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B54 — export cho cổng LLM của cell (search/extract/crawl dùng chung xoay khoá Tavily)
+export function loiHttp(message: string, httpStatus: number): Error {
   return Object.assign(new Error(message), { httpStatus });
 }
 
@@ -114,7 +152,7 @@ function dangChoXoayKeyKhac(err: unknown): boolean {
  * chuyển sang key kế tiếp khi lỗi mang mã 401/403/429, còn lại ném ngay để
  * `searchWeb()` rơi xuống provider sau trong chuỗi như cũ.
  */
-async function thuLanLuotKey<T>(apiKeyRaw: string, goi: (key: string) => Promise<T>): Promise<T> {
+export async function thuLanLuotKey<T>(apiKeyRaw: string, goi: (key: string) => Promise<T>): Promise<T> {
   const danhSach = tachDanhSachKey(apiKeyRaw);
   const keys = danhSach.length > 0 ? danhSach : [apiKeyRaw];
 
@@ -151,6 +189,8 @@ async function searchTavily(query: string, opts: SearchOptions): Promise<SearchR
       query,
       max_results: opts.maxResults,
       search_depth: opts.sau ? "advanced" : "basic",
+      ...(opts.includeDomains?.length ? { include_domains: opts.includeDomains.map(normDomain) } : {}),
+      ...(opts.timeRange ? { time_range: opts.timeRange } : {}),
     }),
   });
   if (!res.ok) throw loiHttp(`Tavily API trả HTTP ${res.status}`, res.status);
@@ -178,7 +218,13 @@ async function searchExa(query: string, opts: SearchOptions): Promise<SearchResu
   const res = await fetchWithTimeout(opts.fetchFn ?? fetch, EXA_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": opts.exaApiKey! },
-    body: JSON.stringify({ query, numResults: opts.maxResults, contents: { highlights: true } }),
+    body: JSON.stringify({
+      query,
+      numResults: opts.maxResults,
+      contents: { highlights: true },
+      ...(opts.includeDomains?.length ? { includeDomains: opts.includeDomains.map(normDomain) } : {}),
+      ...(opts.timeRange ? { startPublishedDate: rangeStartDate(opts.timeRange) } : {}),
+    }),
   });
   if (!res.ok) throw loiHttp(`Exa API trả HTTP ${res.status}`, res.status);
 
@@ -212,6 +258,8 @@ async function searchLinkup(query: string, opts: SearchOptions): Promise<SearchR
       outputType: "searchResults",
       includeImages: false,
       maxResults: opts.maxResults,
+      ...(opts.includeDomains?.length ? { includeDomains: opts.includeDomains.map(normDomain) } : {}),
+      ...(opts.timeRange ? { fromDate: rangeStartDate(opts.timeRange) } : {}),
     }),
   });
   if (!res.ok) throw loiHttp(`Linkup API trả HTTP ${res.status}`, res.status);
@@ -379,6 +427,15 @@ async function searchSearxng(query: string, opts: SearchOptions): Promise<Search
 export type SearchResolved = { results: SearchResult[]; provider: string };
 
 async function searchWebInternal(query: string, opts: SearchOptions): Promise<SearchResolved> {
+  const r = await searchWebRaw(query, opts);
+  const allow = opts.includeDomains;
+  if (!allow || allow.length === 0) return r;
+  // the allowlist is a safety property of a vertical (law/med answers): a provider that ignored the parameter is filtered here
+  return { ...r, results: r.results.filter((x) => urlInDomains(x.url, allow)) };
+}
+
+async function searchWebRaw(query: string, opts: SearchOptions): Promise<SearchResolved> {
+  const siteQuery = withSiteTerms(query, opts.includeDomains);
   const chuoiUuTien: [string, () => Promise<SearchResult[]>][] = [];
   if (opts.tavilyApiKey) {
     chuoiUuTien.push(["tavily", () => thuLanLuotKey(opts.tavilyApiKey!, (k) => searchTavily(query, { ...opts, tavilyApiKey: k }))]);
@@ -401,7 +458,7 @@ async function searchWebInternal(query: string, opts: SearchOptions): Promise<Se
 
   if (opts.braveApiKey) {
     try {
-      const results = await searchBrave(query, opts);
+      const results = await searchBrave(siteQuery, opts);
       if (results.length > 0) return { results, provider: "brave" };
       log.debug({ query }, "Brave không có kết quả - thử DuckDuckGo");
     } catch (err) {
@@ -417,7 +474,7 @@ async function searchWebInternal(query: string, opts: SearchOptions): Promise<Se
   ];
   for (const [ten, fn] of chuoiKeyless) {
     try {
-      const results = await fn(query, opts);
+      const results = await fn(siteQuery, opts);
       if (results.length > 0) return { results, provider: ten };
       log.debug({ query, engine: ten }, "Engine không có kết quả - thử engine kế tiếp");
     } catch (err) {

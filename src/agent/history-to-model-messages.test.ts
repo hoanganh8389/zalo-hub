@@ -229,3 +229,25 @@ describe("đánh dấu người ngoài allowlist", () => {
     assert.equal(ra[0]!.content, "Dạ vâng");
   });
 });
+
+// [2026-11-17 11:20 AM Johnny Chu - Chu Hoàng Anh] ca nhóm ZEUS 17/11 11:13 — a guard's correction in the history is never replayed (the model copied it 3 times)
+describe("historyToModelMessages — guard corrections are not replayed", () => {
+  it("drops 'Em xin đính chính: …' (with or without @mention), keeps real answers", async () => {
+    const { historyToModelMessages: h, isGuardNotice } = await import("./history-to-model-messages.js");
+    assert.equal(isGuardNotice("@Lê Đình Truyền Em xin đính chính: ở lượt này em CHƯA tạo, sửa hay gửi file nào"), true);
+    assert.equal(isGuardNotice("Em xin đính chính: em CHƯA ghi gì vào sổ"), true);
+    assert.equal(isGuardNotice("Dạ em có thể soạn hợp đồng, xin đính chính lại giá"), false);
+    const out = await h(
+      [
+        { role: "user", content: "giới thiệu tính năng" } as never,
+        { role: "assistant", content: "@Chu Em xin đính chính: ở lượt này em CHƯA tạo, sửa hay gửi file nào" } as never,
+        { role: "user", content: "giới thiệu lại" } as never,
+        { role: "assistant", content: "Dạ em làm được: soạn hợp đồng, nhắc lịch." } as never,
+      ],
+      0,
+      () => null,
+    );
+    const assistant = out.filter((m) => m.role === "assistant").map((m) => m.content);
+    assert.deepEqual(assistant, ["Dạ em làm được: soạn hợp đồng, nhắc lịch."]);
+  });
+});

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { listAccounts, listAccountsOfTenant } from "../../config/account-store.js";
 import { env } from "../../config/env.js";
+import { catalogSelfCheckSummary } from "../../contracts/catalog-selfcheck.js";
 import { getDb, storeDriver } from "../../db/index.js";
 import { outboxStats } from "../../hub-sink/outbox-store.js";
 import { activeThreadCount } from "../../middleware/message-batcher.js";
@@ -37,6 +38,7 @@ export const healthRoutes = new Hono<WpEnv>()
       accounts: { total: all.length, connected, personal: all.length, oa: 0 },
       store: { driver: storeDriver(), ok: await getDb().ping() },
       outbox: { pending: ob.pending, dead: ob.dead },
+      ...catalogSelfCheckSummary(),
     });
   })
 

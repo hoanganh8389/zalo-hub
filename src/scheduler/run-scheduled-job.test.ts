@@ -603,3 +603,48 @@ describe("runScheduledJob - kind=agent", () => {
   // `turnFinished` được set NGAY SAU dòng finishAgentTurn(result.usage) đầu
   // tiên, và catch chỉ gọi lại finishAgentTurn/saveTurnTrace khi cờ còn false.
 });
+
+// [2026-10-06 11:09 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.92-S92-SC-13 — lịch Lịch site (origin=site) bắn qua đúng đường chạy có sẵn, vào đúng UID 1-1 của chủ
+describe("runScheduledJob - origin site (S92-SC-13)", () => {
+  it("a site job (message) is sent to its owner UID in a 1-1 thread, recorded like a chat job, origin kept", async () => {
+    const OWNER_UID = "uid-owner-site";
+    await threadStore.recordThreadActivity({ accountId: ACC, threadId: OWNER_UID, threadType: 0, displayName: "", lastSenderName: "" });
+    const sent = attachOnline();
+    const job = await makeJob({
+      threadId: OWNER_UID,
+      createdBy: OWNER_UID,
+      payload: "⏰ Nhắc lịch: Họp team marketing lúc 09:00 07/10.",
+      origin: "site",
+      siteEventId: 4464,
+      siteRev: 1,
+    });
+    assert.equal(job.origin, "site");
+
+    await runJob.runScheduledJob(job, { late: false, scheduledFor: job.nextRunAt!, now: new Date() });
+
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0]!.threadId, OWNER_UID);
+    assert.equal(sent[0]!.text, "⏰ Nhắc lịch: Họp team marketing lúc 09:00 07/10.");
+    assert.equal((await lastRunOf(job.id)).status, "ok");
+    const after = (await jobStore.getJobUnscoped(job.id))!;
+    assert.deepEqual([after.origin, after.siteEventId, after.runCount, after.enabled], ["site", 4464, 1, false]);
+    assert.equal((await historyStore.getRecentMessages(ACC, OWNER_UID)).at(-1)!.content, "⏰ Nhắc lịch: Họp team marketing lúc 09:00 07/10.");
+  });
+});
+
+// [2026-10-12 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 D100-25 owner-only — lịch chỉ đi tới chủ: một dòng cũ còn target_channel_ref
+// trỏ luồng khác (mẫu "luồng khách" của S100-B4 đã gỡ) KHÔNG đổi đích gửi; không giờ im lặng/idle-pause riêng cho khách.
+describe("runScheduledJob - owner-only (D100-25)", () => {
+  it("job còn nhãn target_channel_ref ≠ luồng chủ ⇒ vẫn gửi vào luồng CHỦ, không paused_idle, không dời giờ", async () => {
+    const sent = attachOnline();
+    const job = await makeJob({ kind: "message", payload: "nhắc chủ", target: { platform: "zalo", channelRef: "some-other-thread" } });
+
+    await runJob.runScheduledJob(job, { late: false, scheduledFor: job.nextRunAt!, now: new Date("2026-08-01T16:00:00Z") }); // 23:00 giờ VN
+
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0]!.threadId, THREAD);
+    const after = (await jobStore.getJobUnscoped(job.id))!;
+    assert.notEqual(after.lastStatus, "paused_idle");
+    assert.equal((await lastRunOf(job.id)).status, "ok");
+  });
+});

@@ -86,3 +86,27 @@ describe("transcribeAudio", () => {
     assert.equal(goi, false);
   });
 });
+
+describe("transcribeAudio - gợi ý ngôn ngữ", () => {
+  const cfgNgonNgu = { baseUrl: "http://stt", model: "m", apiKey: "k" };
+  const doc = async (env: string | undefined) => {
+    const truoc = process.env.STT_LANGUAGE;
+    if (env === undefined) delete process.env.STT_LANGUAGE;
+    else process.env.STT_LANGUAGE = env;
+    let lang: unknown = "chua-goi";
+    try {
+      const mod = await import("./stt-client.js");
+      await mod.transcribeAudio(Buffer.from("x"), "a.m4a", cfgNgonNgu, (async (_u: unknown, init: { body: FormData }) => {
+        lang = init.body.get("language");
+        return new Response(JSON.stringify({ text: "ok" }), { status: 200 });
+      }) as never);
+    } finally {
+      if (truoc === undefined) delete process.env.STT_LANGUAGE;
+      else process.env.STT_LANGUAGE = truoc;
+    }
+    return lang;
+  };
+  it("mặc định gửi language=vi", async () => assert.equal(await doc(undefined), "vi"));
+  it("STT_LANGUAGE=auto -> không gửi language", async () => assert.equal(await doc("auto"), null));
+  it("STT_LANGUAGE=en -> gửi en", async () => assert.equal(await doc("en"), "en"));
+});

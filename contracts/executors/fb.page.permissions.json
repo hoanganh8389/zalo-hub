@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.page.permissions",
+  "connector": "fb_composio",
+  "label": "Quyền tài khoản Facebook đã cấp",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_LIST_PERMISSIONS",
+    "op": "facebook.permissions"
+  },
+  "status": "coded",
+  "note": "Slug lấy từ danh mục Composio, chưa gọi thật (có thể cần user_id) — S116-B7",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "facebook đã cấp những quyền gì cho trợ lý",
+      "kiểm tra quyền fanpage"
+    ],
+    "keywords": [
+      "quyền facebook",
+      "quyền fanpage",
+      "đã cấp quyền gì"
+    ]
+  }
+}

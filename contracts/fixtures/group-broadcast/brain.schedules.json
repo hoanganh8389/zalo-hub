@@ -1,0 +1,25 @@
+{
+  "contract": "group-broadcast@1",
+  "name": "group-broadcast.brain.schedules",
+  "notes": [
+    "PHASE-0.146 S146-B8 (doc 21 §5). Hub `zalo-personal-bridge/brain/broadcast/schedules` => cell `GET /wp/brain/broadcast/schedules?accountId=&broadcast_ref=`. `paused` = còn lượt chưa tới nhưng đã tắt; hết lượt => `enabled:false, paused:false`."
+  ],
+  "request": {
+    "method": "GET",
+    "path": "/wp/brain/broadcast/schedules?accountId=100001&broadcast_ref=BC-2f81a0"
+  },
+  "response": {
+    "ok": true,
+    "items": [
+      {
+        "broadcast_ref": "BC-2f81a0",
+        "rev": 3,
+        "enabled": true,
+        "paused": false,
+        "next_run_at": "2026-10-30T01:30:00.000Z",
+        "run_count": 1,
+        "last_run_ref": "BR-0a0a0a0a0a"
+      }
+    ]
+  }
+}

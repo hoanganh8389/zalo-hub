@@ -1,0 +1,43 @@
+{
+  "contract": "executor-registry@1",
+  "id": "media.image.create",
+  "connector": "zalo_personal",
+  "label": "Vẽ ảnh",
+  "group": "media",
+  "domain": "media",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "media.image.output"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "create_image"
+  ],
+  "meter": {
+    "label": "ảnh"
+  },
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "vẽ ảnh ly cà phê buổi sáng",
+      "tạo ảnh minh hoạ cho bài đăng"
+    ],
+    "keywords": [
+      "vẽ ảnh",
+      "tạo ảnh",
+      "vẽ hình",
+      "ảnh minh hoạ"
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "contract": "executor-registry@1",
+  "id": "document.file.send",
+  "connector": "cell",
+  "label": "Gửi lại tài liệu đã lưu",
+  "group": "document",
+  "domain": "brain",
+  "risk": "R1",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "thread",
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "gửi lại bản gốc đã có dòng sổ"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "send_document",
+    "send_documents"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.121 S121-L5: document.file.link (link ký 15 phút) → cell tải + gửi file gốc vào chính chat người hỏi. PHASE-0.145 S145-B5: send_documents ≤ 10 mã, một thẻ hỏi 15 phút, cùng đường gửi, biên nhận từng tệp. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "gửi lại file hợp đồng thuê nhà",
+      "gửi cho anh tài liệu TL-7212",
+      "tìm và gửi lại file báo giá tháng trước"
+    ],
+    "keywords": [
+      "gửi lại file",
+      "gửi lại tài liệu",
+      "gửi file",
+      "tl-"
+    ]
+  }
+}

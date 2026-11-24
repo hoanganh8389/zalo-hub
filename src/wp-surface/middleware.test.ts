@@ -115,6 +115,40 @@ describe("requireTenant (X-BizCity-Key-Id)", () => {
     assert.equal((await json(res2)).client_instance_id, "b2i_moi");
   });
 
+  // [2026-10-07 01:38 PM Johnny Chu - Chu Hoàng Anh] CELL-CLIENT-DOMAIN — X-BizCity-Client-Site names the client in the dashboard
+  it("X-BizCity-Client-Site: host hợp lệ được ghi (bỏ www.), sai/rỗng giữ giá trị cũ, tenant đã xoá không đổi", async () => {
+    const { getTenant, setTenantStatus } = await import("../tenant/tenant-store.js");
+    const { clientRefs } = await import("../server/client-ref.js");
+    const goi = (key: number, site?: string) =>
+      app.request("/wp/tenants/me", { headers: hdr(key, site === undefined ? {} : { "x-bizcity-client-site": site }) });
+    assert.equal((await goi(333, "www.Shop-Huong.vn")).status, 200);
+    assert.equal((await getTenant(333))?.callbackUrl, "https://shop-huong.vn");
+    assert.equal((await clientRefs([333])).get(333)?.label, "shop-huong.vn · k-333");
+    await goi(333);
+    await goi(333, "");
+    await goi(333, "http://evil.vn/x");
+    await goi(333, "localhost");
+    assert.equal((await getTenant(333))?.callbackUrl, "https://shop-huong.vn");
+    // [2026-10-16 01:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-I2 — một khoá một domain: domain khác KHÔNG ghi đè (mặc định warn: vẫn 200 và chỉ log); enforce ⇒ 409 domain_mismatch
+    assert.equal((await goi(333, "shop-moi.vn")).status, 200);
+    assert.equal((await getTenant(333))?.callbackUrl, "https://shop-huong.vn");
+    const { env } = await import("../config/env.js");
+    const before = env.TENANT_DOMAIN_PIN;
+    (env as { TENANT_DOMAIN_PIN: string }).TENANT_DOMAIN_PIN = "enforce";
+    try {
+      const r = await goi(333, "shop-moi.vn");
+      assert.equal(r.status, 409);
+      assert.equal(((await json(r)) as { code?: string }).code, "domain_mismatch");
+      assert.equal((await goi(333, "www.shop-huong.vn")).status, 200, "đúng domain đã ghim (bỏ www.) vẫn qua");
+      assert.equal((await goi(333)).status, 200, "không có header ⇒ không so");
+    } finally {
+      (env as { TENANT_DOMAIN_PIN: string }).TENANT_DOMAIN_PIN = before;
+    }
+    await setTenantStatus(333, "deleted");
+    assert.equal((await goi(333, "khac.vn")).status, 404);
+    assert.equal((await getTenant(333))?.callbackUrl, "https://shop-huong.vn");
+  });
+
   it("tenant đã xoá ⇒ 404 tenant_not_found, không hồi sinh", async () => {
     await app.request("/wp/tenants/me", { headers: hdr(999) });
     const { setTenantStatus, getTenant } = await import("../tenant/tenant-store.js");

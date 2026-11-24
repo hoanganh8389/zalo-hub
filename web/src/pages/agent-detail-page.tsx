@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import type { ManagedAgent } from "../dashboard-api-client";
+import type { ManagedAgent, PlatformMediaView } from "../dashboard-api-client";
 import { api, ApiError } from "../dashboard-api-client";
 import { PageHeader } from "../layout/page-header";
 import { useConfirmDialog } from "../shared/confirm-dialog";
@@ -33,6 +33,22 @@ export function AgentDetailPage() {
   const [daLuu, setDaLuu] = useState(false);
   const [busy, setBusy] = useState(false);
   const { confirm, confirmDialog } = useConfirmDialog();
+  /** D85-10 Z8-1: chỉ nạp khi agent thuộc tenant - để ghi chú nhạc/video/TTS hiện trạng thái nền tảng */
+  const [platformMedia, setPlatformMedia] = useState<PlatformMediaView | null>(null);
+  const [platformMediaLoi, setPlatformMediaLoi] = useState(false);
+  const tenantId = agent?.tenantId ?? 0;
+
+  useEffect(() => {
+    if (tenantId <= 0) return;
+    let huy = false;
+    api
+      .platformMedia()
+      .then((v) => !huy && setPlatformMedia(v))
+      .catch(() => !huy && setPlatformMediaLoi(true));
+    return () => {
+      huy = true;
+    };
+  }, [tenantId]);
 
   useEffect(() => {
     let huy = false;
@@ -127,7 +143,7 @@ export function AgentDetailPage() {
     return (
       <div>
         <PageHeader icon={IconBot} title="Không tìm thấy agent" subtitle={`Không có agent nào mang id "${id}"`} />
-        <Link to="/agents" className="text-[14px] text-zalo-600 hover:underline">
+        <Link to="/agents" className="text-[14px] text-brand-600 hover:underline">
           Quay lại danh sách agent
         </Link>
       </div>
@@ -157,7 +173,7 @@ export function AgentDetailPage() {
               type="button"
               onClick={luu}
               disabled={busy || !coDoi || form.name.trim() === ""}
-              className="rounded-lg bg-zalo-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-zalo-600 disabled:opacity-50"
+              className="rounded-lg bg-brand-500 px-4 py-2 text-[14px] font-medium text-white hover:bg-brand-600 disabled:opacity-50"
             >
               {busy ? "Đang lưu..." : "Lưu thay đổi"}
             </button>
@@ -165,9 +181,9 @@ export function AgentDetailPage() {
         }
       />
 
-      {loi && <p className="mb-4 text-[13px] text-red-600 dark:text-red-400">{loi}</p>}
+      {loi && <p className="mb-4 text-[13px] text-red-600">{loi}</p>}
       {daLuu && !coDoi && (
-        <p className="mb-4 text-[13px] text-emerald-600 dark:text-emerald-400">Đã lưu thay đổi.</p>
+        <p className="mb-4 text-[13px] text-emerald-600">Đã lưu thay đổi.</p>
       )}
 
       <AgentFormLayout
@@ -175,6 +191,9 @@ export function AgentDetailPage() {
         onChange={doi}
         soTaiKhoan={agent.accountCount}
         agentId={agent.id}
+        tenantId={tenantId}
+        platformMedia={platformMedia}
+        platformMediaLoi={platformMediaLoi}
         danhTinh={
           <AgentIdentitySection
             id={agent.id}

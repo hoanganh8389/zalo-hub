@@ -13,6 +13,7 @@ import { setBinding } from "../brain-core/knowledge/store.js";
 import { scheduleKnowledgeSync } from "../brain-core/knowledge/sync.js";
 import { schedulePackSync } from "../brain-core/packs/sync.js";
 import { ownerAgentBundleSchema, ownerAgentFromBundle } from "../config/owner-agent-block.js";
+import { linkOwnerAgentPersons } from "../config/owner-agent-persons.js";
 
 /**
  * `PUT /wp/config` (1a-6 tối thiểu + 1c-2 đầy đủ) - nhận `config_bundle` (01 §5.5)
@@ -149,6 +150,16 @@ function toolKey(name: string): string | null {
   return alias && (TOOL_KEYS as readonly string[]).includes(alias) ? alias : null;
 }
 
+/** [2026-10-12 12:09 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.100 S100-B6 — cùng ánh xạ tên ⇒ khoá tool cho `policy.guru_tools_off` (tắt cấp Guru) */
+/** id chip của sheet "Cài đặt bot" chưa có trong TOOL_ALIASES (doc 85 §1 D100-18: Dạy học tắt video, nhạc, cào MXH, đọc nhóm khác) */
+const GURU_TOOL_OFF_ALIASES: Record<string, string> = { video: "create_video", music: "create_music", scrape: "scrape_social_data", social: "scrape_social_data", read_other_threads: "read_thread", threads: "list_threads" };
+export const bizcityToolKeyOf = (name: string): string | null => {
+  const k = toolKey(name);
+  if (k) return k;
+  const a = GURU_TOOL_OFF_ALIASES[name.trim().toLowerCase()];
+  return a && (TOOL_KEYS as readonly string[]).includes(a) ? a : null;
+};
+
 /** Khoá tuning bundle (01 §5.5) → TuningKey + hàm đổi đơn vị */
 const TUNING_MAP: Record<string, { key: TuningKey; convert?: (v: number) => number; cellWins?: true; clamp?: true }> = {
   debounce_seconds: { key: "MESSAGE_BATCH_DEBOUNCE_MS", convert: (v) => v * 1000 },
@@ -158,7 +169,9 @@ const TUNING_MAP: Record<string, { key: TuningKey; convert?: (v: number) => numb
   history_limit: { key: "HISTORY_CONTEXT_LIMIT" },
   history_retention_days: { key: "HISTORY_RETENTION_DAYS" },
   history_char_budget: { key: "LLM_CONTEXT_WINDOW", convert: (v) => Math.round(v / 4) },
+  // [2026-10-19 09:06 PM Johnny Chu - Chu Hoàng Anh] lời chủ 19/10: bundle vẫn NHẬN turn_timeout_seconds (hợp đồng + fixture không đổi) nhưng lượt đọc `getCellTuning` ⇒ trần thời gian một lượt CHỈ theo trang Cấu hình của cell (như max_tool_steps, R-AF-15)
   turn_timeout_seconds: { key: "LLM_TURN_TIMEOUT_MS", convert: (v) => v * 1000 },
+  // R-AF-15 (owner 2026-10-09): bundle vẫn NHẬN max_tool_steps (hợp đồng + fixture không đổi) nhưng vòng lặp agent đọc `getCellTuning` ⇒ số bước CHỈ theo trang Cấu hình của cell
   max_tool_steps: { key: "LLM_MAX_STEPS" },
   human_delay_ms: { key: "SEND_DELAY_MAX_MS" },
   antispam_threshold: { key: "GROUP_FLOOD_MSG_THRESHOLD" },
@@ -348,7 +361,8 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
       }
       if (p.reply_in_group !== undefined) patch.respondToGroups = p.reply_in_group;
       if (p.passive_listen_in_group !== undefined) patch.groupPassiveListen = p.passive_listen_in_group;
-      if (p.require_mention_in_group !== undefined) patch.groupRequireMention = p.require_mention_in_group;
+      // [2026-10-15 Johnny Chu - Chu Hoàng Anh] @nhắc tên trong nhóm là chính sách của CELL: client gửi gì cũng không đổi được (xem groupMentionRequired)
+      if (p.require_mention_in_group === false) ignored.add(`accounts.${acc.account_id}.policy.require_mention_in_group`);
       if (p.owner_uid !== undefined) patch.ownerUserId = String(p.owner_uid);
       if (p.typing_indicator !== undefined) patch.typingIndicatorEnabled = p.typing_indicator;
       if (p.auto_react !== undefined) patch.autoReactEnabled = p.auto_react;
@@ -392,7 +406,11 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
       if (acc.owner_agent === null) patch.ownerAgent = null;
       else {
         const { block, ignoredModes, ignoredStaff, warnings: oaWarnings } = ownerAgentFromBundle(acc.owner_agent);
-        patch.ownerAgent = block;
+        // [2026-11-21 02:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.156 HOTFIX — no groups[] in the bundle = the site could not read them (not "none"): keep the
+        // stored group-secretary settings, so the secretary keeps working and no "dừng nhiệm vụ" wave goes out (case 2026-11-21 13:55).
+        const keptGroups = block.groups === undefined ? current.ownerAgent?.groups : undefined;
+        if (keptGroups?.length) warnings.push(`accounts.${acc.account_id}.owner_agent: thiếu groups - giữ ${keptGroups.length} cài đặt thư ký nhóm đã lưu`);
+        patch.ownerAgent = keptGroups?.length ? { ...block, groups: keptGroups } : block;
         for (const m of ignoredModes) ignored.add(m === "principal.user_hash" ? `accounts.${acc.account_id}.owner_agent.principal.user_hash` : `accounts.${acc.account_id}.owner_agent.modes.${m}`);
         // W2-8: dòng staff hỏng/trùng ⇒ chỉ báo chỉ số dòng (không UID/hash); > 20 ⇒ cảnh báo, giữ 20 người đầu
         for (const s of ignoredStaff) ignored.add(`accounts.${acc.account_id}.owner_agent.${s}`);
@@ -406,6 +424,24 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
     }
 
     await updateAccount(acc.account_id, patch);
+    // [2026-10-19 11:18 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 B10 (D124-13) — chủ bật / tắt "Theo dõi nhóm" trên WEB ⇒ một tin báo vào nhóm (lệnh chat đã tự báo ⇒ bỏ qua). Nền, không chặn áp cấu hình.
+    if (patch.ownerAgent !== undefined) {
+      const prevGroups = current.ownerAgent?.groups;
+      const nextGroups = patch.ownerAgent?.groups;
+      const accountId = acc.account_id;
+      void (async () => {
+        const { announceWebFollowChanges } = await import("../agent/group-secretary/web-follow-notice.js");
+        const { getRunningAccountApi } = await import("../zalo/account-manager.js");
+        await announceWebFollowChanges(accountId, prevGroups, nextGroups, { api: getRunningAccountApi(accountId) });
+      })().catch(() => undefined);
+    }
+    // PHASE-0.90 S90-Z3 (R-CID-6a): owner/staff with a projected person ⇒ their channel rows join that person
+    if (patch.ownerAgent) {
+      const persons = await linkOwnerAgentPersons(acc.account_id, patch.ownerUserId ?? current.ownerUserId, patch.ownerAgent);
+      if (persons.skipped > 0 && persons.linked === 0 && patch.ownerAgent.principal?.personId) {
+        warnings.push(`accounts.${acc.account_id}.owner_agent: có person_id nhưng UID chủ chưa xác minh - chưa nối Zalo với web`);
+      }
+    }
     await applyTuning(acc.account_id, keyId, { ...(bundle.tuning ?? {}), ...(acc.tuning ?? {}) }, ignored, warnings);
     applied.accounts.push(acc.account_id);
   }
@@ -414,8 +450,9 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
   if (bundle.tuning && bundle.accounts.length === 0) {
     for (const k of Object.keys(bundle.tuning)) if (!TUNING_MAP[k]) ignored.add(`tuning.${k}`);
   }
+
+  // Hợp đồng phản hồi (fixture config_bundle) giữ nguyên dòng cảnh báo này; giá trị KHÔNG còn dùng cho lượt (getCellTuning, lời chủ 19/10)
   if (bundle.tuning && Object.keys(bundle.tuning).some((k) => TUNING_MAP[k]?.key === "LLM_TURN_TIMEOUT_MS")) {
-    // Ràng buộc chéo: trần lượt phải > trần vẽ ảnh (tenant không vẽ ảnh, chỉ cảnh báo)
     if (Number(bundle.tuning.turn_timeout_seconds) * 1000 <= getTuning("IMAGE_GEN_TIMEOUT_MS")) {
       warnings.push("tuning.turn_timeout_seconds thấp hơn trần vẽ ảnh của cell - tool vẽ ảnh đã tắt cho tenant nên không ảnh hưởng");
     }

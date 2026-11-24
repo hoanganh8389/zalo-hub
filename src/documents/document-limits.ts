@@ -99,6 +99,44 @@ export function checkSpreadsheetLimits(sheets: Sheet[]): LimitCheck {
   return ok;
 }
 
+// [2026-10-24 12:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.130 W6-19 (owner 12:3x, group "demo + anh chu": "công cụ tạo file từ chối bảng quá dài và hiện không còn lượt gọi công cụ để tạo lại") —
+// an over-limit spreadsheet is FITTED instead of refused: the first sheets / rows are kept and long text cells are shortened evenly until the whole file fits DOCUMENT_MAX_CHARS.
+// The file is delivered; the tool tells the model what was cut. A refusal cost the turn its last step and the owner got no file at all. Rows with the wrong cell count still fail (checkSpreadsheetLimits).
+export type SheetFit = { sheets: number; rows: number; cells: number };
+const sheetChars = (list: Sheet[]): number =>
+  list.reduce((n, sh) => n + sh.headers.reduce((a, h) => a + h.length, 0) + sh.rows.reduce((a, r) => a + r.reduce((b, c) => b + (c.kind === "text" ? c.value.length : 0), 0), 0), 0);
+export function fitSpreadsheet(input: Sheet[]): { sheets: Sheet[]; cut: SheetFit | null } {
+  const maxSheets = getTuning("DOCUMENT_MAX_SHEETS");
+  const maxRows = getTuning("DOCUMENT_MAX_ROWS");
+  const maxChars = getTuning("DOCUMENT_MAX_CHARS");
+  const cut: SheetFit = { sheets: 0, rows: 0, cells: 0 };
+  let out = input;
+  if (out.length > maxSheets) {
+    cut.sheets = out.length - maxSheets;
+    out = out.slice(0, maxSheets);
+  }
+  out = out.map((sh) => {
+    if (sh.rows.length <= maxRows) return sh;
+    cut.rows += sh.rows.length - maxRows;
+    return { ...sh, rows: sh.rows.slice(0, maxRows) };
+  });
+  const shortened = new Set<string>();
+  for (let cap = 2000; sheetChars(out) > maxChars && cap >= 20; cap = Math.floor(cap * 0.75)) {
+    out = out.map((sh, si) => ({
+      ...sh,
+      rows: sh.rows.map((r, ri) =>
+        r.map((c, ci) => {
+          if (c.kind !== "text" || c.value.length <= cap) return c;
+          shortened.add(`${si}:${ri}:${ci}`);
+          return { ...c, value: `${c.value.slice(0, cap - 1).trimEnd()}…` };
+        }),
+      ),
+    }));
+  }
+  cut.cells = shortened.size;
+  return { sheets: out, cut: cut.sheets + cut.rows + cut.cells > 0 ? cut : null };
+}
+
 function countSlideChars(slide: PresentationSlide): number {
   switch (slide.type) {
     case "title":

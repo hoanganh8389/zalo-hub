@@ -1,0 +1,334 @@
+{
+  "contract": "quest-view@1.5.0",
+  "notes": "PHASE-0.127 S127-C3 — 1.5.0 = 1.4 + feedback (feedback@1 box of a FINISHED job: open, open_until, verdicts + source, never the words). The Map shows 👍 / 👎 / 'sửa…' only while open; open is false once one verdict is stored.",
+  "valid": [
+    {
+      "contract": "quest-view@1.5.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "gate": {
+        "ask_id": "ask_viet_word_1",
+        "kind": "decide",
+        "step_id": "viet_word",
+        "question": "Em còn băn khoăn: thiếu tác giả và kết quả của 1 thử nghiệm",
+        "options": [
+          {
+            "n": 1,
+            "label": "Dùng bản hiện tại, em ghi rõ phần giới hạn (em đề xuất)"
+          },
+          {
+            "n": 2,
+            "label": "Anh nhắn thêm thông tin, em sửa tiếp"
+          },
+          {
+            "n": 0,
+            "label": "Huỷ việc"
+          }
+        ],
+        "default": 1,
+        "to": "Hoàng Anh",
+        "expires_at": "2026-10-20T17:20:00.000Z",
+        "answers": 0
+      },
+      "seq": 5,
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "status": "completed_verified",
+      "progress": {
+        "done": 2,
+        "total": 2,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 0,
+          "done": 2,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "n": 1,
+          "label": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 41230,
+          "tokens": 6000,
+          "trace": [
+            {
+              "attempt": 1,
+              "level": 3,
+              "gate": "pass",
+              "verdict": null,
+              "ms": 41230,
+              "in": 5120,
+              "out": 880
+            }
+          ],
+          "model": "openai/gpt-4o-mini"
+        },
+        {
+          "step_id": "viet_word",
+          "n": 2,
+          "label": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 41230,
+          "tokens": 6000,
+          "trace": [
+            {
+              "attempt": 1,
+              "level": 3,
+              "gate": "pass",
+              "verdict": null,
+              "ms": 41230,
+              "in": 5120,
+              "out": 880
+            }
+          ],
+          "model": "openai/gpt-4o-mini"
+        }
+      ],
+      "assemble": {
+        "state": "done",
+        "review": {
+          "round": 1,
+          "verdict": "pass"
+        },
+        "artifact_ref": null
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 12310,
+        "llm_calls": 3,
+        "by_kind": {
+          "plan": 3390,
+          "review": 2400,
+          "work": 6000
+        }
+      },
+      "updated_at": "2026-10-19T23:13:21+07:00",
+      "feedback": {
+        "open": true,
+        "open_until": "2026-10-22T15:04:00.000Z",
+        "items": []
+      }
+    },
+    {
+      "contract": "quest-view@1.5.0",
+      "job_id": "job_01JB125SW1RESEARCH",
+      "gate": {
+        "ask_id": "ask_viet_word_1",
+        "kind": "decide",
+        "step_id": "viet_word",
+        "question": "Em còn băn khoăn: thiếu tác giả và kết quả của 1 thử nghiệm",
+        "options": [
+          {
+            "n": 1,
+            "label": "Dùng bản hiện tại, em ghi rõ phần giới hạn (em đề xuất)"
+          },
+          {
+            "n": 2,
+            "label": "Anh nhắn thêm thông tin, em sửa tiếp"
+          },
+          {
+            "n": 0,
+            "label": "Huỷ việc"
+          }
+        ],
+        "default": 1,
+        "to": "Hoàng Anh",
+        "expires_at": "2026-10-20T17:20:00.000Z",
+        "answers": 0
+      },
+      "seq": 5,
+      "goal": "Làm lại file Word dinh dưỡng, bổ sung phần bệnh tiểu đường, gửi lại anh",
+      "status": "completed_verified",
+      "progress": {
+        "done": 2,
+        "total": 2,
+        "by_state": {
+          "pending": 0,
+          "running": 0,
+          "reviewing": 0,
+          "done": 2,
+          "blocked": 0,
+          "failed": 0
+        }
+      },
+      "nodes": [
+        {
+          "step_id": "tim_nghien_cuu",
+          "n": 1,
+          "label": "Tìm nghiên cứu mới (2024–2026) về chế độ ăn cho người bệnh tiểu đường type 2",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 41230,
+          "tokens": 6000,
+          "trace": [
+            {
+              "attempt": 1,
+              "level": 3,
+              "gate": "pass",
+              "verdict": null,
+              "ms": 41230,
+              "in": 5120,
+              "out": 880
+            }
+          ],
+          "model": "openai/gpt-4o-mini"
+        },
+        {
+          "step_id": "viet_word",
+          "n": 2,
+          "label": "Soạn bản mới của file Word đang có: giữ nội dung cũ, thêm mục bệnh tiểu đường dựa trên kết quả bước 1, có nguồn",
+          "group": "research",
+          "executor": "research.paper.search",
+          "depends_on": [
+            "tim_nghien_cuu"
+          ],
+          "step_status": "completed_verified",
+          "needs_review": false,
+          "state": "done",
+          "reason": "",
+          "attempts": 1,
+          "artifact": null,
+          "checks": {
+            "artifact": false,
+            "evidence": true,
+            "acceptance": true
+          },
+          "review": null,
+          "ms": 41230,
+          "tokens": 6000,
+          "trace": [
+            {
+              "attempt": 1,
+              "level": 3,
+              "gate": "pass",
+              "verdict": null,
+              "ms": 41230,
+              "in": 5120,
+              "out": 880
+            }
+          ],
+          "model": "openai/gpt-4o-mini"
+        }
+      ],
+      "assemble": {
+        "state": "done",
+        "review": {
+          "round": 1,
+          "verdict": "pass"
+        },
+        "artifact_ref": null
+      },
+      "repairs": 0,
+      "link": {
+        "panel": "jobs.quest",
+        "via": "panel-link@1"
+      },
+      "usage": {
+        "tokens": 12310,
+        "llm_calls": 3,
+        "by_kind": {
+          "plan": 3390,
+          "review": 2400,
+          "work": 6000
+        }
+      },
+      "updated_at": "2026-10-19T23:13:21+07:00",
+      "feedback": {
+        "open": false,
+        "open_until": "2026-10-21T16:10:00.000Z",
+        "items": [
+          {
+            "verdict": "up",
+            "at": "2026-10-21T16:10:00.000Z",
+            "source": "map"
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "why": "có feedback mà nhãn 1.4",
+      "base": 0,
+      "patch": {
+        "contract": "quest-view@1.4.0"
+      },
+      "code": "feedback_contract_mismatch"
+    },
+    {
+      "why": "việc chưa xong mà có feedback",
+      "base": 0,
+      "patch": {
+        "status": "running"
+      },
+      "code": "feedback_before_done"
+    },
+    {
+      "why": "đã có câu trả lời mà vẫn mở",
+      "base": 1,
+      "patch": {
+        "feedback": {
+          "open": true,
+          "open_until": "2026-10-22T15:04:00.000Z",
+          "items": [
+            {
+              "verdict": "up",
+              "at": "2026-10-21T16:10:00.000Z",
+              "source": "map"
+            }
+          ]
+        }
+      },
+      "code": "feedback_open_after_answer"
+    }
+  ]
+}

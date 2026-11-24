@@ -31,6 +31,8 @@ export type KetQuaCat = {
   daCat: {
     soAnhBo: number;
     soTinBo: number;
+    /** [2026-10-19 03:52 PM Johnny Chu - Chu Hoàng Anh] doc 122 W6 — số câu trả lời DÀI của bot (cũ) đã rút còn đầu + cuối; chỉ có mặt khi > 0 */
+    soTinRutGon?: number;
     tokenTruoc: number;
     tokenSau: number;
   } | null;
@@ -54,6 +56,21 @@ function boAnhKhoiTin(tin: ModelMessage): { tin: ModelMessage; soAnhBo: number }
     return { tin: { ...tin, content: "[ảnh cũ đã lược bớt cho gọn ngữ cảnh]" } as ModelMessage, soAnhBo };
   }
   return { tin: { ...tin, content: conLai } as ModelMessage, soAnhBo };
+}
+
+/** Câu trả lời dài của bot (thực đơn, hợp đồng, bảng) sống trong lịch sử rất lâu: tin CŨ thì chỉ cần đầu + cuối, không cần nguyên văn. */
+export const RUT_GON_TREN = 1500;
+const RUT_GON_DAU = 700;
+const RUT_GON_CUOI = 400;
+/** tin gần nhất giữ nguyên văn (vừa nói xong, chủ hay hỏi tiếp đúng đoạn đó) */
+const GIU_NGUYEN_VAN = 6;
+
+export function rutGonTinDai(tin: ModelMessage): ModelMessage | null {
+  if (tin.role !== "assistant" || typeof tin.content !== "string" || tin.content.length <= RUT_GON_TREN) return null;
+  const c = tin.content;
+  return { ...tin, content: `${c.slice(0, RUT_GON_DAU).trimEnd()}
+[… đã rút gọn ${c.length - RUT_GON_DAU - RUT_GON_CUOI} ký tự của câu trả lời cũ cho gọn ngữ cảnh …]
+${c.slice(-RUT_GON_CUOI).trimStart()}` } as ModelMessage;
 }
 
 export function catNguCanhTheoNganSach(input: {
@@ -84,6 +101,16 @@ export function catNguCanhTheoNganSach(input: {
   let ds = [...tinNhan];
   let soAnhBo = 0;
   let soTinBo = 0;
+
+  // Bước 0 (doc 122 W6): rút gọn câu trả lời DÀI của bot, từ cũ đi tới (trừ GIU_NGUYEN_VAN tin cuối) — rẻ hơn bỏ hẳn tin và giữ được mạch hội thoại
+  let soTinRutGon = 0;
+  for (let i = 0; i < Math.min(moBaoVe, ds.length - GIU_NGUYEN_VAN) && uocLuongTokenTinNhan(ds, tokenMoiAnh) > tranToken; i++) {
+    const gon = rutGonTinDai(ds[i]!);
+    if (gon) {
+      ds[i] = gon;
+      soTinRutGon++;
+    }
+  }
 
   // Bước 1: bỏ ảnh, từ tin CŨ NHẤT đi tới, dừng ngay khi đã đủ chỗ
   for (let i = 0; i < moBaoVe && uocLuongTokenTinNhan(ds, tokenMoiAnh) > tranToken; i++) {
@@ -127,9 +154,9 @@ export function catNguCanhTheoNganSach(input: {
   // Vượt trần nhưng KHÔNG cắt được gì (vùng bảo vệ phủ hết mảng) thì trả `null`
   // như lúc không phải cắt: báo `daCat` với toàn số 0 sẽ in ra dòng log "đã cắt
   // bớt" trong khi không bỏ đi thứ gì.
-  if (soAnhBo === 0 && soTinBo === 0) return { tinNhan: ds, daCat: null };
+  if (soAnhBo === 0 && soTinBo === 0 && soTinRutGon === 0) return { tinNhan: ds, daCat: null };
   return {
     tinNhan: ds,
-    daCat: { soAnhBo, soTinBo, tokenTruoc, tokenSau: uocLuongTokenTinNhan(ds, tokenMoiAnh) },
+    daCat: { soAnhBo, soTinBo, ...(soTinRutGon > 0 ? { soTinRutGon } : {}), tokenTruoc, tokenSau: uocLuongTokenTinNhan(ds, tokenMoiAnh) },
   };
 }

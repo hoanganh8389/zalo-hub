@@ -1,0 +1,30 @@
+{
+  "contract": "executor-registry@1",
+  "id": "twinsheet.read",
+  "connector": "site",
+  "label": "Xem và tính số liệu trong Sổ (Twin Sheet)",
+  "group": "ledger",
+  "domain": "ledger",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "notebook",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "twinsheet.rows"
+  },
+  "cell_tools": [],
+  "site_tools": [
+    "twinsheet_list",
+    "twinsheet_describe",
+    "twinsheet_rows",
+    "twinsheet_aggregate"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.123 B13: đọc/tính tổng sổ qua twinsheet.list|describe|rows|aggregate (đến cell qua site MCP tools/list, không có tool gốc trong cell); chưa ca thật"
+}

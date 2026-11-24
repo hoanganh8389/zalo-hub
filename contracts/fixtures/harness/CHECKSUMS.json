@@ -1,0 +1,15 @@
+{
+  "contract": "phase-0.101/harness",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "job.request.json": "cad6efb975cc357bd80f51700fbeef69278731f9b12c95ed57c4cdf4197808f9",
+    "job.result.analysis.json": "2fd1a4fb01460025ed0c2b50d964a58922acec6880d19a42230138b81d3717f6",
+    "job.result.capped.json": "954994af5d39e589e9ec45df25c66c62ba6d1f5f89bd2d57837030c7a48cfc24",
+    "job.result.draft.json": "8f20afa9ae893b7e11498d59db27b3d71042115fabb226c138ccb2e40b4a9741",
+    "job.result.equivalence.json": "139acd54286b8e076ff4aae1c3320825cfa0a5cd36c02214cf1bf9eabbec7deb",
+    "job.result.failed.json": "da8a063c8859d682abb07fb57bd7ca98048b57ec586ef4526714cdd5f5f2c238",
+    "mcp.error.catalog.json": "56035f0394d1f32d91a8f72091cffbe571df6dc3431e6523f90344683fc7d07c",
+    "mcp.tools-list.slice.json": "efad7dc074fbb294d80f7e5cede52f33ae746f5f6ffd23222e70a7d2761e6460"
+  }
+}

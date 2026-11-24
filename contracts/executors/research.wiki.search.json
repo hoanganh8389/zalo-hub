@@ -1,0 +1,36 @@
+{
+  "contract": "executor-registry@1",
+  "id": "research.wiki.search",
+  "connector": "cell",
+  "label": "Tra Wikipedia",
+  "group": "research",
+  "domain": "research",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": true,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "search_wikipedia"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tra wikipedia về lịch sử cà phê",
+      "wikipedia nói gì về Đà Lạt"
+    ],
+    "keywords": [
+      "tra wikipedia",
+      "wikipedia",
+      "tra cứu bách khoa"
+    ]
+  }
+}

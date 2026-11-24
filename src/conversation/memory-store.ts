@@ -2,6 +2,7 @@ import { getDb, nowIso } from "../db/index.js";
 import { intParam, likeParam } from "../db/sql.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
+import { listContactsOfPerson } from "./contact-store.js";
 
 export type MemoryFact = {
   id: number;
@@ -11,6 +12,8 @@ export type MemoryFact = {
   learnedInThreadId: string;
   learnedInGroup: boolean;
   createdAt: string;
+  /** [2026-10-08 02:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-MEM-H4 — 1 = điều người dùng bảo nhớ đang chờ đẩy lên website (memory-push) */
+  pendingPush: boolean;
 };
 
 export type KetQuaGhiNho =
@@ -31,6 +34,8 @@ export async function saveMemoryFact(params: {
   content: string;
   learnedInThreadId: string;
   learnedInGroup: boolean;
+  /** PHASE-0.94 D94-35: site chưa có `memory.save` (hoặc gọi lỗi) ⇒ giữ ở cell và đánh dấu chờ đẩy */
+  pendingPush?: boolean;
 }): Promise<KetQuaGhiNho> {
   const db = getDb();
   const noiDung = params.content.trim();
@@ -40,9 +45,10 @@ export async function saveMemoryFact(params: {
   );
   if (trung) return { ghi: false, lyDo: "trung" };
 
+  // [2026-10-08 02:35 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-8 (D94-35, M-5) — pending_push = fact dài hạn đang chờ đẩy về client qua MCP memory.save
   const r = await db.run(
-    `INSERT INTO memories (tenant_id, account_id, subject_id, content, learned_in_thread_id, learned_in_group, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO memories (tenant_id, account_id, subject_id, content, learned_in_thread_id, learned_in_group, created_at, pending_push)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       tenantIdOf(params.accountId),
       params.accountId,
@@ -51,6 +57,7 @@ export async function saveMemoryFact(params: {
       params.learnedInThreadId,
       params.learnedInGroup ? 1 : 0,
       nowIso(),
+      params.pendingPush ? 1 : 0,
     ],
   );
   // Giữ N fact mới nhất mỗi subject - cùng pattern prune của history-store
@@ -105,6 +112,25 @@ export async function getMemoriesForContext(params: {
     .map((r) => ({ subjectId: r.subject_id, content: r.content }));
 }
 
+/**
+ * PHASE-0.90 S90-W3 (R-CONTACT-ID R-CID-9): what the cell remembers about ONE person on its OTHER channels - the owner's
+ * facts follow them from Zalo to Ask Brain / /gpt/ and back. Rows come from the person's `contacts` rows: a Zalo row ⇒
+ * (its number, uid), a web row ⇒ (the account that holds that web conversation - the tenant's web home or a number, `wp:<uid>`). Only for owner/staff turns (the adapter decides); never
+ * crosses a tenant (tenant_id leads the contact lookup); at most `limit` newest facts.
+ */
+export async function getMemoriesOfPerson(tenantId: number, personId: string, limit = 30): Promise<MemoryContext> {
+  if (!personId || tenantId <= 0) return [];
+  const rows = await listContactsOfPerson(tenantId, personId);
+  const pairs = rows.map((c) => ({ account: c.accountId, subject: c.platform === "wp" ? `wp:${c.platformUid}` : c.platformUid }));
+  if (pairs.length === 0) return [];
+  const where = pairs.map(() => "(account_id = ? AND subject_id = ?)").join(" OR ");
+  const found = await getDb().all<{ subject_id: string; content: string }>(
+    `SELECT subject_id, content FROM memories WHERE tenant_id = ? AND (${where}) ORDER BY id DESC LIMIT ?`,
+    [tenantId, ...pairs.flatMap((p) => [p.account, p.subject]), intParam(limit, 30)],
+  );
+  return found.reverse().map((r) => ({ subjectId: r.subject_id, content: r.content }));
+}
+
 // ===== Cho dashboard / brain: xem + xóa fact =====
 
 type FactRow = {
@@ -115,6 +141,7 @@ type FactRow = {
   learned_in_thread_id: string;
   learned_in_group: number;
   created_at: string;
+  pending_push?: number | null;
 };
 
 const toFact = (r: FactRow): MemoryFact => ({
@@ -125,6 +152,7 @@ const toFact = (r: FactRow): MemoryFact => ({
   learnedInThreadId: r.learned_in_thread_id,
   learnedInGroup: r.learned_in_group === 1,
   createdAt: r.created_at,
+  pendingPush: Number(r.pending_push ?? 0) === 1,
 });
 
 /** accountId bỏ trống = mọi account */
@@ -137,7 +165,7 @@ export async function listMemories(params: {
   const acc = params.accountId ?? "";
   const like = likeParam(params.query);
   const rows = await getDb().all<FactRow>(
-    `SELECT id, account_id, subject_id, content, learned_in_thread_id, learned_in_group, created_at
+    `SELECT id, account_id, subject_id, content, learned_in_thread_id, learned_in_group, created_at, pending_push
      FROM memories WHERE (? = '' OR account_id = ?) AND (subject_id LIKE ? OR content LIKE ?)
      ORDER BY id DESC LIMIT ? OFFSET ?`,
     [acc, acc, like, like, intParam(params.limit, 50), intParam(params.offset, 0)],
@@ -148,11 +176,19 @@ export async function listMemories(params: {
 /** Toàn bộ fact của 1 account, KHÔNG phân trang - dùng cho Export, không phải màn Memory */
 export async function listAllMemoriesForAccount(accountId: string): Promise<MemoryFact[]> {
   const rows = await getDb().all<FactRow>(
-    `SELECT id, account_id, subject_id, content, learned_in_thread_id, learned_in_group, created_at
+    `SELECT id, account_id, subject_id, content, learned_in_thread_id, learned_in_group, created_at, pending_push
      FROM memories WHERE account_id = ? ORDER BY id`,
     [accountId],
   );
   return rows.map(toFact);
+}
+
+/**
+ * [2026-10-08 02:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1 — đánh dấu một fact (đúng nội dung) chờ đẩy về client: dùng khi người dùng ĐÍNH CHÍNH mà site chưa nhận được.
+ */
+export async function markMemoryFactPendingPush(accountId: string, subjectId: string, content: string): Promise<boolean> {
+  const r = await getDb().run("UPDATE memories SET pending_push = 1 WHERE account_id = ? AND subject_id = ? AND content = ?", [accountId, subjectId, content]);
+  return r.changes > 0;
 }
 
 export async function deleteMemoryFact(accountId: string, id: number): Promise<boolean> {

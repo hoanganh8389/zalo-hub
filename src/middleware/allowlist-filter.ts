@@ -1,4 +1,5 @@
 import type { AccountConfig } from "../config/account-store.js";
+import { env } from "../config/env.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
 
 export type FilterDecision = {
@@ -12,6 +13,11 @@ export type FilterDecision = {
   record: boolean;
   reason: string;
 };
+
+/** Nhóm có bắt buộc @nhắc tên không: cell-wide `GROUP_REQUIRE_MENTION` (mặc định BẬT) hoặc cờ của account. */
+export function groupMentionRequired(account: Pick<AccountConfig, "groupRequireMention">): boolean {
+  return env.GROUP_REQUIRE_MENTION.trim().toLowerCase() !== "false" || account.groupRequireMention;
+}
 
 const skip = (reason: string): FilterDecision => ({ respond: false, record: false, reason });
 const recordOnly = (reason: string): FilterDecision => ({ respond: false, record: true, reason });
@@ -49,7 +55,9 @@ export function shouldRespond(
     if (!account.respondToGroups) {
       return skip("account tắt trả lời group");
     }
-    if (account.groupRequireMention && !msg.mentionsMe) {
+    // [2026-10-15 Johnny Chu - Chu Hoàng Anh] Cell quyết, client không chỉnh được: nhóm ⇒ phải được @nhắc tên mới trả lời.
+    // Cờ per-account cũ vẫn được đọc (chỉ có thể SIẾT thêm, không nới được khi cell đang bắt buộc).
+    if (groupMentionRequired(account) && !msg.mentionsMe) {
       return account.groupPassiveListen
         ? recordOnly("group không @mention - chỉ ghi history")
         : skip("group yêu cầu @mention bot");

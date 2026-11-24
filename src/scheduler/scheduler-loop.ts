@@ -22,7 +22,9 @@ import { computeNextRun, decideDueAction } from "./next-run.js";
 import { checkAccountAndThreadReady, checkProactiveDailyCap } from "./proactive-send-guard.js";
 import { runScheduledJob } from "./run-scheduled-job.js";
 import { concludeCapBlockedAtTick } from "./scheduled-job-cap-guard.js";
-import { listDueJobs, markJobBlocked, scheduleOf, setNextRun, type ScheduledJob } from "./scheduled-job-store.js";
+import { listDueJobs, markJobBlocked, purgeFinishedOnceJobs, scheduleOf, setNextRun, type ScheduledJob } from "./scheduled-job-store.js";
+import { bizcityIsBroadcastAnchorJob } from "./job-publish-scenario.js";
+import { bizcityProcessDueBroadcastJob } from "../broadcast/broadcast-schedule.js";
 
 const log = createLogger("scheduler-loop");
 
@@ -84,6 +86,24 @@ export function stopScheduler(): void {
 /** Tick đang chạy dở - chặn hai tick chồng nhau khi DB chậm (MySQL) */
 let tickDangChay = false;
 
+/** PHASE-0.91 SP-C: dọn lịch "một lần" đã xong - tối đa mỗi giờ một lần, trong chính vòng tick */
+const PURGE_EVERY_MS = 3600_000;
+let lastPurgeMs = 0;
+
+export async function maybePurgeFinished(now: Date): Promise<number> {
+  if (now.getTime() - lastPurgeMs < PURGE_EVERY_MS) return 0;
+  lastPurgeMs = now.getTime();
+  const days = getTuning("SCHEDULER_DONE_RETENTION_DAYS");
+  const n = await purgeFinishedOnceJobs(new Date(now.getTime() - days * 86_400_000).toISOString());
+  if (n > 0) log.info({ purged: n, days }, "Đã dọn lịch 'một lần' đã xong");
+  return n;
+}
+
+/** Test seam: cho lần dọn kế chạy ngay */
+export function resetPurgeClockForTest(): void {
+  lastPurgeMs = 0;
+}
+
 /**
  * 1 lần quét job đến hạn. Export riêng (không chỉ gọi được qua `setInterval`)
  * để test gọi trực tiếp, không phải chờ timer thật.
@@ -101,6 +121,12 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<void> {
     for (const job of due) {
       await processDueJob(job, now);
     }
+    await maybePurgeFinished(now);
+    // [2026-10-11 09:31 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P11 — a long deep research says it is still working (≤ 2 messages, Q99-2);
+    // dynamic import: harness-deliver reaches back into scheduler modules. Never blocks the tick.
+    void import("../harness/harness-deliver.js").then((m) => m.harnessHeartbeatTick(now.getTime())).catch(() => {});
+    // [2026-10-12 12:25 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P27 — MPR deep research (site job) now has a cell ledger ⇒ same ≤ 2 heartbeats + "lost" at 30 min
+    void import("../agent/deep-job-store.js").then((m) => m.deepJobHeartbeatTick(now.getTime())).catch(() => {});
   } catch (err) {
     log.error({ err }, "Tick lỗi - vòng lặp vẫn tiếp tục ở lần kế");
   } finally {
@@ -122,6 +148,12 @@ function pruneStaleReasons(due: ScheduledJob[]): void {
 
 async function processDueJob(job: ScheduledJob, now: Date): Promise<void> {
   try {
+    // [2026-10-28 06:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B4 — dòng lịch thông báo nhóm: đường riêng (không preflight thread 1-1, không trần
+    // tin chủ động, trễ > 2 h ⇒ bỏ lần đó). Hàm tự ghi next_run trước khi chạy và KHÔNG chờ vòng gửi.
+    if (bizcityIsBroadcastAnchorJob(job)) {
+      await bizcityProcessDueBroadcastJob(job, now);
+      return;
+    }
     // Kiểm phần RẺ (không tốn LLM) TRƯỚC clear-before-dispatch. Chặn ở đây thì
     // KHÔNG đụng next_run_at/run_count/enabled - tick sau tự thử lại.
     const preflight = await checkAccountAndThreadReady(job.accountId, job.threadId);

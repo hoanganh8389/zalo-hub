@@ -1,0 +1,39 @@
+{
+  "contract": "executor-registry@1",
+  "id": "sales.summary.read",
+  "connector": "site",
+  "label": "Doanh số (từ website)",
+  "group": "commerce",
+  "domain": "commerce",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "sales",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "site_mcp",
+    "op": "sales.summary"
+  },
+  "cell_tools": [
+    "biz_sales",
+    "biz_query"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "doanh số tuần này thế nào",
+      "sản phẩm nào bán chạy nhất tháng"
+    ],
+    "keywords": [
+      "doanh số",
+      "doanh thu",
+      "bán chạy",
+      "hoàn tiền"
+    ]
+  }
+}

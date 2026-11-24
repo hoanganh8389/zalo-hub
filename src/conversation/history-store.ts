@@ -4,7 +4,8 @@ import { getTuning } from "../config/runtime-tuning-settings.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
 import { pruneThreadHistory } from "./history-retention.js";
 
-export type MessageOrigin = "customer" | "bot" | "crm" | "native_zalo";
+// [2026-10-12 10:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.105 S105-B3 — "cell_chat": tin gõ từ Cell Chat (TwinChat) vào thread Zalo 1-1; nhãn `via` của lịch sử
+export type MessageOrigin = "customer" | "bot" | "crm" | "native_zalo" | "cell_chat";
 
 /** ID thật của 1 tin trên Zalo - xem cột `sent_msg_ids` ở schema */
 export type SentMessageId = { msgId: string; cliMsgId: string };
@@ -121,6 +122,9 @@ type MsgRow = {
   external_id: string | null;
 };
 
+// [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — tin mốc "phiên mới": getRecentMessages chỉ trả các tin SAU mốc gần nhất (tin cũ vẫn nằm nguyên trong DB)
+export const SESSION_BOUNDARY = "[PHIÊN MỚI]";
+
 export async function getRecentMessages(
   accountId: string,
   threadId: string,
@@ -133,7 +137,9 @@ export async function getRecentMessages(
     [accountId, threadId, intParam(limit, 20)],
   );
   // DESC để lấy N tin mới nhất, đảo lại thành thứ tự thời gian cho LLM
-  return rows.reverse().map((r) => ({
+  const ordered = rows.reverse();
+  const mocIdx = ordered.map((r) => r.content).lastIndexOf(SESSION_BOUNDARY);
+  return (mocIdx >= 0 ? ordered.slice(mocIdx + 1) : ordered).map((r) => ({
     id: Number(r.id),
     role: r.role,
     content: r.content,

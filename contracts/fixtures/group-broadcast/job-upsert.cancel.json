@@ -1,0 +1,53 @@
+{
+  "contract": "channel-inbound@1.2.0",
+  "name": "group-broadcast.job-upsert.cancel",
+  "notes": [
+    "PHASE-0.146 S146-L4/B3 (doc 21 §2). Thư `job_upsert` kind `broadcast` của site (`BizCity_CRM_Announce_Cell::letter()`) => Hub => cell. Dữ liệu GIẢ thống nhất: key_id 12 · blog 3 · bản ghi site #7 rev 3 · số gửi `100001`. Người nhận tin báo đi CHỈ như `contact.platform_uid` (hash owner agent); mọi khoá trong `forbidden_in_request` là 400 ở bất kỳ độ sâu nào.",
+    "`cancel` chỉ cần op, site_event_id, rev, kind và `broadcast.broadcast_ref` - không name / schedule / pack."
+  ],
+  "request": {
+    "contract": "channel-inbound@1.2.0",
+    "kind": "job_upsert",
+    "trace_id": "bcj.3.7.3",
+    "idem": "bcj_3_7_3_cancel",
+    "thread_key": "bc:BC-2f81a0",
+    "tenant": {
+      "key_id": 12
+    },
+    "channel": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e"
+    },
+    "contact": {
+      "platform": "scheduler",
+      "channel_ref": "ci_7f3a9c2e",
+      "platform_uid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "job": {
+      "op": "cancel",
+      "site_event_id": 7,
+      "rev": 3,
+      "kind": "broadcast",
+      "number_ref": "100001",
+      "broadcast": {
+        "broadcast_ref": "BC-2f81a0"
+      }
+    }
+  },
+  "forbidden_in_request": [
+    "role",
+    "tenant_id",
+    "person_id",
+    "user_hash",
+    "wp_user_id",
+    "principal"
+  ],
+  "expect": {
+    "ack": {
+      "ok": true,
+      "kind": "job_upsert",
+      "status": "accepted",
+      "job_id": "<string|null>"
+    }
+  }
+}

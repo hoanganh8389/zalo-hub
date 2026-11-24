@@ -1,0 +1,49 @@
+{
+  "contract": "executor-registry@1",
+  "id": "meeting.minutes.save",
+  "connector": "cell",
+  "label": "Ghi cuộc họp - biên bản, việc cần làm, nhắc việc",
+  "group": "meeting",
+  "domain": "meeting",
+  "risk": "R1",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "scope": "account",
+  "mode": "notebook",
+  "side_effect": "draft",
+  "journal": {
+    "when": "on_done",
+    "kind": "task.minutes",
+    "title_from": "title"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "meeting"
+  ],
+  "status": "coded",
+  "note": "PHASE-0.121 S121-M2…M5 (doc 80 §3): start/end/save/cancel; biên bản task.minutes derived_from tư liệu mang tag hop-…, việc task.item derived_from biên bản, nhắc 08:00 ngày hạn (Q121-28). Lưu chỉ ở tin sau tin soạn nháp. Có mã + unit; chưa ca thật",
+  "intents": {
+    "examples": [
+      "bắt đầu cuộc họp với team marketing",
+      "kết thúc cuộc họp và làm biên bản",
+      "chốt biên bản họp hôm nay",
+      "mở họp bàn về giá khoá học",
+      "họp xong rồi, làm biên bản giúp em"
+    ],
+    "keywords": [
+      "bắt đầu họp",
+      "kết thúc họp",
+      "mở họp",
+      "họp xong",
+      "làm biên bản",
+      "chốt biên bản",
+      "biên bản họp"
+    ]
+  }
+}

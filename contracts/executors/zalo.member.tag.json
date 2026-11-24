@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "zalo.member.tag",
+  "connector": "zalo_personal",
+  "label": "Gắn thẻ thành viên trong nhóm",
+  "group": "zalo_chat",
+  "domain": "zalo",
+  "risk": "R2",
+  "scope": "thread",
+  "confirm": "never",
+  "standing": "in_thread_reply",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "tin nhắn / thao tác kênh - sổ máy CRM / Composio"
+  },
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "tag_member"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "tag anh Nam trong nhóm",
+      "tag mọi người vào thông báo"
+    ],
+    "keywords": [
+      "tag thành viên",
+      "nhắc tên trong nhóm",
+      "tag mọi người"
+    ]
+  }
+}

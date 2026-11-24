@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "fb.message.list",
+  "connector": "fb_composio",
+  "label": "Tin nhắn trong một hội thoại Messenger",
+  "group": "social",
+  "domain": "apps",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "composio",
+    "slug": "FACEBOOK_GET_CONVERSATION_MESSAGES",
+    "op": "facebook.messages"
+  },
+  "status": "verified",
+  "evidence": "PHASE-0.114 T114-3 (poller đọc thật)",
+  "cell_tools": [
+    "connected_apps_read"
+  ],
+  "intents": {
+    "examples": [
+      "đọc tin messenger của khách Tuấn",
+      "khách nhắn gì trên messenger sáng nay"
+    ],
+    "keywords": [
+      "đọc tin messenger",
+      "đọc hội thoại messenger",
+      "khách nhắn gì trên messenger"
+    ]
+  }
+}

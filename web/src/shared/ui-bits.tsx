@@ -13,7 +13,7 @@ import { IconSearch } from "./dashboard-icons";
 export function ToggleKnob({ on }: { on: boolean }) {
   return (
     <span
-      className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-zalo-500" : "bg-slate-300 dark:bg-slate-600"}`}
+      className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-brand-500" : "bg-neutral-300"}`}
     >
       <span
         className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`}
@@ -32,11 +32,11 @@ export function Badge({
   children: ReactNode;
 }) {
   const tones = {
-    blue: { chip: "bg-zalo-50 text-zalo-700 border-zalo-100", dot: "bg-zalo-500" },
-    gray: { chip: "bg-tile text-ink-soft border-line", dot: "bg-slate-400 dark:bg-slate-500" },
-    green: { chip: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-100 dark:border-emerald-900/50", dot: "bg-emerald-500" },
-    red: { chip: "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-100 dark:border-red-900/50", dot: "bg-red-500" },
-    amber: { chip: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-100 dark:border-amber-900/50", dot: "bg-amber-500" },
+    blue: { chip: "bg-brand-50 text-brand-700 border-brand-100", dot: "bg-brand-500" },
+    gray: { chip: "bg-tile text-ink-soft border-line", dot: "bg-neutral-400" },
+    green: { chip: "bg-emerald-50 text-emerald-700 border-emerald-100", dot: "bg-emerald-500" },
+    red: { chip: "bg-red-50 text-red-700 border-red-100", dot: "bg-red-500" },
+    amber: { chip: "bg-amber-50 text-amber-700 border-amber-100", dot: "bg-amber-500" },
   }[tone];
   return (
     <span
@@ -101,7 +101,7 @@ export function StatCard({
           </div>
         </div>
       </div>
-      {series && <Sparkline values={series} className="mt-4 h-7 w-full text-zalo-500" />}
+      {series && <Sparkline values={series} className="mt-4 h-7 w-full text-brand-500" />}
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function SectionCard({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {Icon && (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zalo-50 text-zalo-500">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500">
               <Icon size={19} />
             </span>
           )}
@@ -161,7 +161,7 @@ export function InfoTile({
 }) {
   return (
     <div className="gc-tile flex items-center gap-3">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-zalo-500">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-500">
         <Icon size={17} />
       </span>
       <div className="min-w-0">
@@ -281,7 +281,8 @@ export function EmptyRow({ colSpan, text }: { colSpan: number; text: string }) {
 
 /** Avatar tròn chữ cái đầu - màu sinh từ tên để ổn định */
 export function InitialAvatar({ name }: { name: string }) {
-  const palette = ["bg-zalo-500", "bg-sky-500", "bg-indigo-500", "bg-teal-500", "bg-rose-500", "bg-amber-500"];
+  // [2026-10-07 04:45 PM Johnny Chu - Chu Hoàng Anh] BIZCITY-BRAND-UI — six distinct shades of the red/black/grey palette
+  const palette = ["bg-brand-500", "bg-neutral-800", "bg-brand-700", "bg-neutral-500", "bg-red-400", "bg-neutral-600"];
   const hash = [...name].reduce((a, ch) => a + ch.charCodeAt(0), 0);
   const initial = (name.trim()[0] ?? "?").toUpperCase();
   return (

@@ -1,0 +1,36 @@
+{
+  "contract": "executor-registry@1",
+  "id": "astro.self.read",
+  "connector": "cell",
+  "label": "Tử vi / chiêm tinh của chính chủ",
+  "group": "astro",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "mode": "astro_self",
+  "audience": [
+    "owner"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "astro_self"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "xem lá số tử vi của anh",
+      "vận hạn năm nay của anh thế nào"
+    ],
+    "keywords": [
+      "lá số của anh",
+      "tử vi của anh",
+      "vận hạn năm nay",
+      "bản đồ sao"
+    ]
+  }
+}

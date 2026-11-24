@@ -14,3 +14,6 @@ plans
 docs
 evals
 *.log
+
+# [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101 W1 — cấu hình container harness (OpenClaw) không vào image cell
+harness

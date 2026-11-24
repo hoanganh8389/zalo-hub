@@ -1,0 +1,37 @@
+{
+  "contract": "executor-registry@1",
+  "id": "media.image.read",
+  "connector": "cell",
+  "label": "Đọc / mô tả ảnh khách gửi",
+  "group": "media",
+  "domain": "brain",
+  "risk": "R0",
+  "confirm": "never",
+  "audience": [
+    "owner",
+    "staff",
+    "customer"
+  ],
+  "schedulable": false,
+  "side_effect": "read",
+  "binding": {
+    "transport": "cell"
+  },
+  "cell_tools": [
+    "read_image"
+  ],
+  "status": "coded",
+  "note": "Có mã + unit trong catalog cell; chưa có ca chạy thật được ghi lại (giữ coded tới khi có bằng chứng)",
+  "intents": {
+    "examples": [
+      "ảnh này là gì vậy em",
+      "mô tả giúp anh bức ảnh khách gửi"
+    ],
+    "keywords": [
+      "nhìn ảnh",
+      "ảnh này là gì",
+      "mô tả ảnh",
+      "xem kỹ ảnh"
+    ]
+  }
+}

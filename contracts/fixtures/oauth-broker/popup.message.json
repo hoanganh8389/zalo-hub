@@ -1,0 +1,5 @@
+{
+  "ok": { "source": "bizcity-oauth-broker", "v": 1, "ok": true, "provider": "facebook", "exchange": "fedcba9876543210fedcba9876543210" },
+  "own": { "source": "bizcity-oauth-broker", "v": 1, "ok": true, "provider": "zalo_oa", "exchange": "fedcba9876543210fedcba9876543210", "mode": "own" },
+  "cancelled": { "source": "bizcity-oauth-broker", "v": 1, "ok": false, "provider": "facebook", "code": "user_cancelled" }
+}

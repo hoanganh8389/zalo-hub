@@ -1,0 +1,42 @@
+{
+  "contract": "executor-registry@1",
+  "id": "sheets.spreadsheet.create",
+  "connector": "sheets",
+  "label": "Tạo sổ hoặc thêm tab sổ (Google Sheets)",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R1",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "draft",
+  "journal": {
+    "when": "never",
+    "reason": "tạo bảng tính - gương, không phải sổ"
+  },
+  "status": "coded",
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLESHEETS_CREATE_GOOGLE_SHEET1",
+    "op": "sheets.create_book"
+  },
+  "note": "PHASE-0.117 S117-S7: tạo bảng tính trong Drive của chính người dùng + dòng tiêu đề (đọc lại) + liên kết + khoản đầu; duyệt MỘT lần; sổ thứ hai thành TAB của cùng bảng tính (ADD_SHEET, slug chưa kiểm); slug / đối số CHƯA kiểm trên tài khoản thật",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "intents": {
+    "examples": [
+      "tạo google sheet sổ công nợ mới",
+      "thêm tab tháng 11 vào sổ thu chi google"
+    ],
+    "keywords": [
+      "tạo google sheet",
+      "tạo bảng tính google",
+      "thêm tab sheet"
+    ]
+  }
+}

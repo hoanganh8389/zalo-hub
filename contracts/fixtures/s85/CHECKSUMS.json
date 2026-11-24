@@ -4,9 +4,12 @@
   "normalization": "crlf-to-lf",
   "files": {
     "alerts.json": "d7e181989d67e813eb7f31f83f85096c78c6a7205972bcb5dc75f49aee40ff92",
+    "brain-overview.plan.json": "19d113e75c6e47b10d0af88679006e90b8201ba7e281b371fb2a911c59c3b154",
     "brain-uptime.json": "15747052cefde50acb7136876744c20fedb67aadf419181fb51eb5b3a16b0c0b",
     "brain-usage.json": "512c118ab2b3c31be3375e66b91cd30b0c478334200b5d4e545afd1044e886cc",
     "crm-ai-usage.overview.json": "02e427de7dafb2f63d1456a52dbcb975549e7918fb2731bdcae7d7e4278ac462",
+    "platform-media.view.json": "b7cccb2ff69773f9f7339fa512f3d0f4741c76ca65ac6d983987000355815212",
+    "platform-media.view.no-config.json": "81f7ee5c13f90088d60381f524ca60da64d3ec6c6e5f1989340da13a0d9b4d07",
     "tenant-snapshot.v11.json": "567976df789320da8178696ccc9c3a1d6cfa3ae90d7b4ed5d6997f0bc7df1022",
     "tenant-snapshot.v11.no-image.json": "a247c9c3bf6948f4a7afc1fdda205ed52e624ce0f4e7542d0caeed4764b9300d",
     "unit-prices.json": "feec186603590d785dba0864eb62f65d1e02d43ef3b609366fe8f6c2921debd1",

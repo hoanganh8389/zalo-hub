@@ -1,0 +1,90 @@
+{
+  "contract": "continuation@1.0.0",
+  "notes": "[2026-10-23 12:12 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-FB2 (D127-18, doc 59 §5.2, R-FALLBACK-CONTINUITY) — a multi-step job broke at step N: what is DONE (each with one line to show, RF-1), what is PENDING (the broken step first, with its tool), ONE question whose option 1 is the suggestion (R-ASK-SUGGEST) and names the tool for a tech break; 15-min gate + 24 h window (Q-FB-3); permission (money) has only 1 / 0 (RF-8). Lives in the broken step's checkpoint next to its `continue` gate. valid[0] = tech (budget) at step 3/3 · valid[1] = ask_needed with a field at step 2 · valid[2] = permission, resolved by the owner.",
+  "valid": [
+    {
+      "contract": "continuation@1.0.0",
+      "job_id": "job_mvi8i501f90458d7b07f",
+      "step_id": "s3",
+      "n": 3,
+      "reason": "tech",
+      "code": "budget_exceeded",
+      "done": [
+        { "step_id": "s1", "n": 1, "say": "Tìm được 6 bài, 4 từ who.int.", "artifact_ref": null },
+        { "step_id": "s2", "n": 2, "say": "Đã làm: Bảng số liệu gan", "artifact_ref": "fv:fv_00000000000a:v1" }
+      ],
+      "pending": [{ "step_id": "s3", "n": 3, "goal": "Viết file Word từ kết quả bước trước", "group": "document", "executor": "document.word.make", "tool_hint": "document.word.make" }],
+      "question": {
+        "text": "Bước 3/3 — Viết file Word: em gặp lỗi kỹ thuật nhỏ (hết ngân sách token của việc), chưa làm ngay được trong việc này. Em làm tiếp theo cách nào ạ?",
+        "options": [
+          { "n": 1, "label": "Em làm tiếp ngay bằng document.word.make (em đề xuất)", "tool_hint": "document.word.make", "default": true },
+          { "n": 2, "label": "Để em làm thành việc mới", "tool_hint": null, "default": false },
+          { "n": 0, "label": "Thôi, gửi phần đã xong", "tool_hint": null, "default": false }
+        ]
+      },
+      "field": null,
+      "opened_at": "2026-10-22T16:00:00.000Z",
+      "expires_at": "2026-10-23T16:15:00.000Z",
+      "resolved": null
+    },
+    {
+      "contract": "continuation@1.0.0",
+      "job_id": "job_mvi8i501f90458d7b07f",
+      "step_id": "s2",
+      "n": 2,
+      "reason": "ask_needed",
+      "code": "context_insufficient",
+      "done": [{ "step_id": "s1", "n": 1, "say": "Tìm được 6 bài, 4 từ who.int.", "artifact_ref": null }],
+      "pending": [
+        { "step_id": "s2", "n": 2, "goal": "Bóc tách số liệu từ kết quả bước trước", "group": "document", "executor": null, "tool_hint": "document.text.read" },
+        { "step_id": "s3", "n": 3, "goal": "Viết file Word", "group": "document", "executor": "document.word.make", "tool_hint": "document.word.make" }
+      ],
+      "question": {
+        "text": "Bước 2/3 — Bóc tách số liệu: em thiếu dữ liệu đầu vào cho bước này (cột cần lấy). Anh cho em cột cần lấy là em làm tiếp ngay bằng document.text.read.",
+        "options": [
+          { "n": 1, "label": "Tiêu đề, Năm, Link (em đề xuất)", "tool_hint": "document.text.read", "default": true },
+          { "n": 2, "label": "Anh nhắn giá trị khác / việc khác", "tool_hint": null, "default": false },
+          { "n": 0, "label": "Thôi, gửi phần đã xong", "tool_hint": null, "default": false }
+        ]
+      },
+      "field": { "name": "cột cần lấy", "suggest": "Tiêu đề, Năm, Link" },
+      "opened_at": "2026-10-22T16:00:00.000Z",
+      "expires_at": "2026-10-23T16:15:00.000Z",
+      "resolved": null
+    },
+    {
+      "contract": "continuation@1.0.0",
+      "job_id": "job_mvi8i501f90458d7b07f",
+      "step_id": "s3",
+      "n": 3,
+      "reason": "permission",
+      "code": "money_needs_owner",
+      "done": [{ "step_id": "s1", "n": 1, "say": "Đã làm: Đơn hàng #1026", "artifact_ref": "journal:9101" }],
+      "pending": [{ "step_id": "s3", "n": 3, "goal": "Ghi khoản thu 2 triệu", "group": "ledger", "executor": "journal.entry.record", "tool_hint": "journal.entry.record" }],
+      "question": {
+        "text": "Bước 3/3 — Ghi khoản thu 2 triệu: liên quan tiền, cần anh duyệt. Anh duyệt thì em làm; không thì em dừng và gửi phần đã xong.",
+        "options": [
+          { "n": 1, "label": "Duyệt, em làm bước này (em đề xuất)", "tool_hint": "journal.entry.record", "default": true },
+          { "n": 0, "label": "Thôi, gửi phần đã xong", "tool_hint": null, "default": false }
+        ]
+      },
+      "field": null,
+      "opened_at": "2026-10-22T16:00:00.000Z",
+      "expires_at": "2026-10-23T16:15:00.000Z",
+      "resolved": { "n": 1, "at": "2026-10-22T16:03:00.000Z", "by": "owner" }
+    }
+  ],
+  "invalid": [
+    { "why": "option 1 must be the suggestion (default) — R-ASK-SUGGEST", "base": 0, "code": "suggestion_not_first", "patch": { "question.options.0.default": false, "question.options.1.default": true } },
+    { "why": "a tech break names the tool", "base": 0, "code": "tech_without_tool", "patch": { "question.options.0.tool_hint": null } },
+    { "why": "the broken step is pending[0]", "base": 0, "code": "pending_not_broken_first", "patch": { "step_id": "s2" } },
+    { "why": "ask_needed carries its field", "base": 1, "code": "ask_without_field", "patch": { "field": null } },
+    { "why": "permission has only 1 / 0 (RF-8)", "base": 2, "code": "permission_options", "patch": { "question.options": [{ "n": 1, "label": "Duyệt (em đề xuất)", "tool_hint": null, "default": true }, { "n": 2, "label": "Việc mới", "tool_hint": null, "default": false }] } },
+    { "why": "the window ends after it opens", "base": 0, "code": "expires_before_open", "patch": { "expires_at": "2026-10-22T15:00:00.000Z" } }
+  ],
+  "schema_invalid": [
+    { "why": "a done step must have something to show (RF-1)", "base": 0, "patch": { "done.0.say": "" } },
+    { "why": "pending never empty", "base": 0, "patch": { "pending": [] } },
+    { "why": "unknown code", "base": 0, "patch": { "code": "mystery" } }
+  ]
+}

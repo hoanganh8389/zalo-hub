@@ -1,0 +1,50 @@
+{
+  "contract": "executor-registry@1",
+  "id": "calendar.move_event",
+  "connector": "googlecalendar",
+  "label": "Dời sự kiện Lịch Google",
+  "group": "apps",
+  "domain": "apps",
+  "risk": "R2",
+  "confirm": "always",
+  "audience": [
+    "owner",
+    "staff"
+  ],
+  "schedulable": false,
+  "side_effect": "external_send",
+  "journal": {
+    "when": "never",
+    "reason": "thao tác kênh - vết ở Composio (bản nháp + duyệt)"
+  },
+  "reconcile": {
+    "via": "calendar.events",
+    "match": [
+      "event_id"
+    ],
+    "window_s": 600
+  },
+  "binding": {
+    "transport": "composio",
+    "slug": "GOOGLECALENDAR_PATCH_EVENT",
+    "op": "calendar.move_event"
+  },
+  "status": "coded",
+  "note": "PHASE-0.128 U9 / ⑤: nháp R2 trên Lịch Google của chính người soạn, luôn duyệt (người dự nhận thông báo của Google), không theo lịch; slug + tham số là ứng viên, chưa gọi thật (T128-TZ-F)",
+  "cell_tools": [
+    "connected_apps_draft",
+    "connected_apps_approve"
+  ],
+  "intents": {
+    "examples": [
+      "dời cuộc họp sáng mai sang 3 giờ chiều",
+      "đổi giờ hẹn với khách sang thứ bảy"
+    ],
+    "keywords": [
+      "dời lịch",
+      "đổi giờ hẹn",
+      "chuyển lịch họp",
+      "lùi lịch"
+    ]
+  }
+}

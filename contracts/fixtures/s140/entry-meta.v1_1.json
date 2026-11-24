@@ -1,0 +1,55 @@
+{
+  "contract": "entry-meta@1.1.0",
+  "notes": "PHASE-0.140 S140-B11 / S140-L1 (doc 20 §2, decided nested shape) — [2026-10-25 09:27 PM Johnny Chu - Chu Hoàng Anh] entry-meta@1.0 + THREE optional top-level keys: `doc` (what kind of paper it is + its structured facts), `read` (how well it was read), `points` (≤ 5 summary lines, now stored on the row so the vault Markdown and the chat summary share one copy). The cell sends exactly these; the site's journal.meta.set (strict) accepts them; a site still on 1.0 answers 400 entry_meta_invalid unknown_field:doc ⇒ the cell resends the 1.0 part only. `valid` = blocks the site must ACCEPT (normalize strict, errors = []) and the cell's clip must leave UNCHANGED; `invalid` = blocks the site must REFUSE with the listed error. Limits: doc.title 160 · doc.parties ≤ 6 (name 120, tax_id 20) · doc.dues ≤ 12 · doc.fields ≤ 40 keys (scalar ≤ 300 chars or a list ≤ 30 of scalars / flat objects) · doc.uncertain ≤ 20 · doc.book.refs ≤ 10 · read.pages_failed ≤ 50 · points ≤ 5 (≤ 300 each). doc.type ∈ DOC-TYPES-v1. All values fake.",
+  "valid": [
+    {
+      "about": "Hoá đơn GTGT tiền điện tháng 10/2026 của Cty Điện lực Demo, tổng 1.320.000 đ.",
+      "ocr": { "text": "HOÁ ĐƠN GIÁ TRỊ GIA TĂNG\nSố: 0001234\nTổng cộng tiền thanh toán: 1.320.000", "lang": "vi", "pages": 1 },
+      "amounts": [{ "value": 1320000, "currency": "VND", "label": "tổng thanh toán" }],
+      "doc": {
+        "type": "invoice",
+        "type_conf": 0.93,
+        "title": "Hoá đơn GTGT 0001234 — Cty Điện lực Demo",
+        "date": "2026-10-20",
+        "parties": [{ "role": "seller", "name": "Cty Điện lực Demo", "tax_id": "0100000000" }, { "role": "buyer", "name": "Hộ KD Nguyễn Văn Demo" }],
+        "totals": { "amount": 1320000, "currency": "VND", "direction": "out", "vat": 120000 },
+        "fields": { "number": "0001234", "subtotal": 1200000, "vat_rate": "10%", "lines": [{ "name": "Điện sinh hoạt T10", "qty": 1, "price": 1200000, "amount": 1200000 }] },
+        "uncertain": [],
+        "sensitive": false,
+        "book": { "state": "offered", "family": "cashbook" }
+      },
+      "read": { "status": "full", "method": "ocr", "pages": 1, "pages_read": 1, "pages_failed": [], "score": 0.94 },
+      "points": ["Tiền điện tháng 10: 1.320.000 đ (đã gồm VAT 120.000 đ)."],
+      "status": "done"
+    },
+    {
+      "about": "Hợp đồng thuê kho 120 triệu, trả 3 đợt.",
+      "doc": {
+        "type": "contract",
+        "type_conf": 0.95,
+        "title": "Hợp đồng thuê kho — Cty ABC Demo",
+        "date": "2026-10-20",
+        "parties": [{ "role": "party_a", "name": "Cty ABC Demo" }, { "role": "party_b", "name": "Hộ KD Nguyễn Văn Demo" }],
+        "dues": [{ "date": "2026-11-01", "amount": 40000000, "label": "Đợt 1" }, { "date": "2026-12-01", "amount": 40000000, "label": "Đợt 2" }, { "date": "2027-01-01", "amount": 40000000, "label": "Đợt 3" }],
+        "totals": { "amount": 120000000, "currency": "VND", "direction": "in" },
+        "uncertain": ["dues.1"],
+        "book": { "state": "recorded", "family": "debts", "refs": ["CN-7"] }
+      },
+      "read": { "status": "partial", "method": "ocr", "pages": 12, "pages_read": 12, "pages_failed": [7, 12], "score": 0.81, "progress": { "pages_read": 12, "pages_total": 12 } }
+    },
+    {
+      "about": "Danh thiếp của chị Trần Thị Demo, Cty XYZ Demo.",
+      "doc": { "type": "business_card", "type_conf": 0.9, "title": "Danh thiếp — Trần Thị Demo", "fields": { "full_name": "Trần Thị Demo", "company": "Cty XYZ Demo", "job_title": "Trưởng phòng mua hàng" }, "book": { "state": "declined" } },
+      "read": { "status": "full", "method": "ocr", "pages": 1, "pages_read": 1, "pages_failed": [], "score": 0.9 }
+    }
+  ],
+  "invalid": [
+    { "meta": { "doc": { "type": "lottery_ticket" } }, "error": "bad_value:doc.type" },
+    { "meta": { "doc": { "type": "invoice", "totals": { "amount": "nhiều tiền" } } }, "error": "bad_value:doc.totals.amount" },
+    { "meta": { "doc": { "type": "invoice", "date": "20/10/2026" } }, "error": "bad_value:doc.date" },
+    { "meta": { "doc": { "type": "invoice", "book": { "state": "maybe" } } }, "error": "bad_value:doc.book.state" },
+    { "meta": { "read": { "status": "great" } }, "error": "bad_value:read.status" },
+    { "meta": { "points": ["1", "2", "3", "4", "5", "6"] }, "error": "too_many:points" },
+    { "meta": { "doc": { "type": "invoice", "secret": "x" } }, "error": "unknown_field:doc.secret" }
+  ]
+}
