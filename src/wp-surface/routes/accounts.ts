@@ -11,7 +11,7 @@ import {
   type AccountPlatform,
 } from "../../config/account-store.js";
 import { env } from "../../config/env.js";
-import { tenantAcceptsPlatform } from "../../tenant/tenant-store.js";
+import { getTenant, setAcceptedPlatforms, tenantAcceptsPlatform } from "../../tenant/tenant-store.js";
 import { createAgent, getAgent, tenantAgentId } from "../../config/agent-store.js";
 import { deleteAllAccountSettings } from "../../config/settings-cache.js";
 import { audit } from "../../tenant/audit-log.js";
@@ -54,8 +54,15 @@ export function projectAccount(a: AccountConfig, running: boolean) {
  * PHASE-017 — ba cổng trước khi tạo nick Facebook: cell bật (D017-2), site đã khai nhận Facebook (D017-5),
  * còn chỗ trên cell (`FB_MAX_ACCOUNTS`, theo RAM). Giới hạn theo gói của tenant là việc của Hub (Q017-5).
  */
-async function chanTaoFacebook(keyId: number): Promise<{ code: string; message: string } | null> {
+async function chanTaoFacebook(keyId: number, contract: string | undefined): Promise<{ code: string; message: string } | null> {
   if (!env.FB_PERSONAL_ENABLED) return { code: "platform_disabled", message: "Cell này chưa bật Facebook cá nhân" };
+  // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 017.12 — lệnh tạo nick Facebook theo hợp đồng 1.3 CHÍNH LÀ lời khai nhận Facebook của site:
+  // Hub chỉ chuyển lệnh này sau khi đã xét quyền gói, và chỉ Zalo Brain biết Facebook mới gửi được. Không có nó thì site có nick ĐẦU TIÊN là Facebook
+  // kẹt vĩnh viễn: config_bundle chỉ tới được cell đang giữ số của site (Hub handle_config_relay), mà chưa có số nào. Lệnh không kèm 1.3 vẫn bị chặn.
+  if (contract === "zalo-hub-bridge/1.3" && !(await tenantAcceptsPlatform(keyId, "facebook_personal"))) {
+    const t = await getTenant(keyId);
+    await setAcceptedPlatforms(keyId, [...(t?.acceptsPlatforms ?? []), "facebook_personal"]);
+  }
   if (!(await tenantAcceptsPlatform(keyId, "facebook_personal"))) {
     return { code: "platform_not_accepted", message: "Site chưa khai nhận Facebook cá nhân (config_bundle 1.3 accepts_platforms)" };
   }
@@ -105,7 +112,7 @@ export const accountRoutes = new Hono<WpEnv>()
     if (await getAccount(id)) return fail(c, 409, "account_exists", "account id đã tồn tại");
     const platform = parsed.data.platform;
     if (platform === "facebook_personal") {
-      const chan = await chanTaoFacebook(t.keyId);
+      const chan = await chanTaoFacebook(t.keyId, parsed.data.contract);
       if (chan) return fail(c, 409, chan.code, chan.message);
     }
 

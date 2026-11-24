@@ -50,6 +50,17 @@ describe("fb017 fixtures", () => {
     assert.equal((await json(res)).code, "platform_not_accepted");
   });
 
+  it("017.12: site mới, nick ĐẦU TIÊN là Facebook — lệnh tạo 1.3 tự ghi accepts_platforms (không kẹt chờ config_bundle)", async () => {
+    env.FB_PERSONAL_ENABLED = true;
+    const KEY2 = KEY + 77;
+    const { getTenant } = await import("../tenant/tenant-store.js");
+    const res = await app.request("/wp/accounts", { method: "POST", headers: hdr(KEY2), body: JSON.stringify({ label: "FB đầu tiên", account_id: "1711111111170", platform: "facebook_personal", contract: "zalo-hub-bridge/1.3" }) });
+    assert.equal(res.status, 200);
+    assert.deepEqual((await getTenant(KEY2))!.acceptsPlatforms, ["facebook_personal"]);
+    const { deleteAccount } = await import("../config/account-store.js");
+    await deleteAccount("1711111111170"); // không chiếm chỗ FB_MAX_ACCOUNTS của các ca sau
+  });
+
   it("config_bundle 1.3 accepts_platforms ⇒ đúng fixture (giá trị lạ vào ignored)", async () => {
     const fx = load("config_bundle.accepts_platforms");
     const res = await putConfig(fx.request.body);
