@@ -82,6 +82,18 @@ describe("POST /wp/accounts/:id/fb-login", () => {
     assert.equal((await getAccount("1711111111203"))!.status, "checkpoint");
   });
 
+  it("hãm thử lại: 2 lượt hỏng trong 30 phút ⇒ lượt thứ 3 bị chặn, không gọi Facebook", async () => {
+    mode = "login-checkpoint";
+    const { fbLoginCooldownMs } = await import("../../facebook/fb-login-registry.js");
+    // nick ...203 đã hỏng 1 lần ở test checkpoint phía trên
+    const r2 = await json<{ login: { status: string } }>(await post("1711111111203", { action: "start", identifier: "a@b.c", password: "x" }));
+    assert.equal(r2.login.status, "checkpoint");
+    assert.ok(fbLoginCooldownMs("1711111111203") > 0);
+    const r3 = await json<{ login: { status: string; message: string } }>(await post("1711111111203", { action: "start", identifier: "a@b.c", password: "x" }));
+    assert.equal(r3.login.status, "error");
+    assert.match(r3.login.message, /Đợi khoảng \d+ phút/);
+  });
+
   it("số Zalo ⇒ 409 platform_mismatch; body sai ⇒ 400 không dội lại mật khẩu", async () => {
     const z = await post("1711111111200", { action: "start", identifier: "a@b.c", password: "x" });
     assert.equal(z.status, 409);

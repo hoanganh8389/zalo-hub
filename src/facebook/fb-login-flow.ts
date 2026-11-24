@@ -73,6 +73,13 @@ export function trangThaiTuLoi(e: unknown): FbLoginView {
     return { status: "checkpoint", message: "Facebook đang giữ tài khoản để kiểm tra. Mở Facebook trên điện thoại xử lý xong rồi mới thử lại; không thử lại cùng thông tin." };
   }
   if (err.code === "TIMEOUT") return { status: "error", message: "Facebook trả lời quá lâu. Thử lại sau ít phút." };
+  // Chạy thật 2026-11-24: Facebook hiện "Your session expired" trên trang chọn cách xác minh sau vài lần thử liên tiếp (mautrix-meta #591)
+  if (/session expired before two-factor/i.test(err.message)) {
+    return { status: "error", message: "Facebook đã huỷ phiên đăng nhập này (thường do thử nhiều lần liên tiếp). Mở Facebook trên điện thoại, xác nhận \"Đây là tôi\" nếu có thông báo, đợi khoảng 1 giờ rồi thử lại MỘT lần." };
+  }
+  if (/not a valid mfa method|invalid two-factor method/i.test(err.message)) {
+    return { status: "error", message: "Cách xác minh không hợp lệ — bắt đầu đăng nhập lại và chọn đúng một mục trong danh sách." };
+  }
   return { status: "error", message: err.message };
 }
 

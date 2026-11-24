@@ -44,13 +44,39 @@ async function ket(accountId: string, t: Turn, v: FbLoginView): Promise<FbLoginV
     await d().onSuccess(accountId, done);
     return { status: "success", uid: done.uid };
   }
-  if (v.status === "checkpoint" || v.status === "error") turns.delete(accountId);
+  if (v.status === "checkpoint" || v.status === "error") {
+    turns.delete(accountId);
+    ghiHong(accountId);
+  }
   return v;
+}
+
+/**
+ * [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 — hãm thử lại (chạy thật 2026-11-24: 3 lượt trong ~30 phút ⇒ Facebook huỷ phiên trước bước 2FA).
+ * Mỗi lượt mới là một "thiết bị" lạ với Facebook ⇒ thử dồn dập dễ bị giữ tài khoản. Hỏng HONG_TOI_DA lần trong CUA_SO_MS ⇒ chặn lượt mới tới hết cửa sổ.
+ */
+const CUA_SO_MS = 30 * 60_000;
+const HONG_TOI_DA = 2;
+const hong = new Map<string, number[]>();
+function ghiHong(accountId: string): void {
+  const now = d().now();
+  hong.set(accountId, [...(hong.get(accountId) ?? []).filter((t) => now - t < CUA_SO_MS), now]);
+}
+/** ms còn phải chờ trước khi được bắt đầu lượt mới; 0 = được. */
+export function fbLoginCooldownMs(accountId: string): number {
+  const now = d().now();
+  const ds = (hong.get(accountId) ?? []).filter((t) => now - t < CUA_SO_MS);
+  return ds.length >= HONG_TOI_DA ? CUA_SO_MS - (now - ds[ds.length - HONG_TOI_DA]!) : 0;
 }
 
 /** Bắt đầu lượt mới (huỷ lượt cũ nếu có). `cred` dùng xong là bỏ, không giữ trong map. */
 export async function startFbLogin(accountId: string, cred: { identifier: string; password: string }): Promise<FbLoginView> {
   donHetHan();
+  const cho = fbLoginCooldownMs(accountId);
+  if (cho > 0) {
+    const phut = Math.ceil(cho / 60_000);
+    return { status: "error", message: `Nick này vừa đăng nhập hỏng ${HONG_TOI_DA} lần — thử dồn dập dễ bị Facebook giữ tài khoản. Đợi khoảng ${phut} phút rồi thử lại.` };
+  }
   await cancelFbLogin(accountId);
   const t: Turn = { flow: d().newFlow(), view: { status: "waiting_approval" }, touchedAt: d().now() };
   turns.set(accountId, t);
