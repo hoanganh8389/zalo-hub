@@ -399,7 +399,10 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
       }
     }
 
-    if (acc.mode === "hybrid") {
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 D017-7 — P1 không có AI tự trả lời trên Facebook: bundle không bật được mode khác manual cho nick FB
+    if (current.platform === "facebook_personal" && acc.mode && acc.mode !== "manual") {
+      ignored.add(`accounts.${acc.account_id}.mode:facebook_personal_manual_only`);
+    } else if (acc.mode === "hybrid") {
       // PHASE-0.81 D-S81-3 (A5.2): "Chỉ gợi ý" chưa có đường nháp-về-CRM trên cell ⇒ lưu manual (fail closed), báo lại
       patch.mode = "manual";
       if (!warnings.includes("hybrid_mapped_manual")) warnings.push("hybrid_mapped_manual");

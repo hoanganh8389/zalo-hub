@@ -100,6 +100,14 @@ describe("fb017 fixtures", () => {
     assert.deepEqual((await getTenant(KEY))!.acceptsPlatforms, []);
   });
 
+  it("D017-7: bundle gửi mode auto cho nick Facebook ⇒ giữ manual, báo ignored", async () => {
+    const res = await putConfig({ contract: "zalo-hub-bridge/1.3", version: 10, key_id: KEY, accounts: [{ account_id: "1711111111113", mode: "auto" }] });
+    const body = await json<{ ignored: string[] }>(res);
+    assert.ok(body.ignored.includes("accounts.1711111111113.mode:facebook_personal_manual_only"));
+    const { getAccount } = await import("../config/account-store.js");
+    assert.equal((await getAccount("1711111111113"))!.mode, "manual");
+  });
+
   it("Zalo startAccount từ chối nick Facebook (không đi đường cookie zca)", async () => {
     const { startAccount } = await import("../zalo/account-manager.js");
     await assert.rejects(startAccount("1711111111113"), /Facebook cá nhân/);
