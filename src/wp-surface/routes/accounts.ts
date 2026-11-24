@@ -129,6 +129,11 @@ export const accountRoutes = new Hono<WpEnv>()
     if (!acc) return notFoundAccount(c);
     const rt = wpRuntime();
     rt.stopAccount(acc.id);
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 — nick Facebook: dừng bridge + huỷ lượt đăng nhập đang mở; deleteCredentials bên dưới xoá cả fb-session.enc / fb-device.enc
+    if (acc.platform === "facebook_personal") {
+      await (await import("../../facebook/fb-account-manager.js")).stopFbAccount(acc.id);
+      await (await import("../../facebook/fb-login-registry.js")).cancelFbLogin(acc.id);
+    }
     await deleteAccount(acc.id);
     await deleteAllAccountSettings(acc.id);
     // Xóa luôn credentials (cookie mã hóa) - account đã xóa thì không giữ chìa khóa.
