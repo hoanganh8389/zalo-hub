@@ -6,20 +6,26 @@
 # Chỉ chạy khi FB_PERSONAL_ENABLED=true (mặc định tắt). Đổi FB_BRIDGE_SHA chỉ sau khi spike S1–S7 PASS với bản mới.
 FROM golang:1.26-bookworm AS fbbridge
 ARG FB_BRIDGE_REPO=https://github.com/hoanganh8389/bizcity-fb-bridge.git
-ARG FB_BRIDGE_SHA=8b59999dc1eb9a2a7789d9553574ad97fad72b10
+ARG FB_BRIDGE_SHA=ef9f72b00a6ca9c5809b9a9c1959fbab82bf243e
 ARG FBCHAT_REPO=https://github.com/m008v/fbchat-v2.git
 ARG FBCHAT_SHA=ec26e54c550d99aab31c666e5e2865794527bdf2
 ARG META_SHA=cea2e38c9107be591bcd1b7a6562ccc72400ce23
+# fbchat-login dựng trên mautrix-meta MỚI HƠN (bản cea2e38 vỡ ở bước điền mã email khi chạy thật 2026-11-24; sửa ở upstream 2d88a3bcd).
+# Bridge nhận / gửi tin giữ bản fbchat-v2 đã thử; hai binary chỉ trao nhau cookie. Xem Dockerfile của bizcity-fb-bridge.
+ARG META_REPO=https://github.com/mautrix/meta.git
+ARG META_LOGIN_SHA=6dbec4640d7e5a5c802ad1ea71410d4c0e4e586f
 ENV GOTOOLCHAIN=auto CGO_ENABLED=0
 RUN git clone --quiet "$FB_BRIDGE_REPO" /fbb && git -C /fbb checkout --quiet "$FB_BRIDGE_SHA" \
  && git clone --quiet "$FBCHAT_REPO" /src && git -C /src checkout --quiet "$FBCHAT_SHA" \
  && git -C /src submodule update --init --quiet bridge-e2ee/meta \
  && test "$(git -C /src/bridge-e2ee/meta rev-parse HEAD)" = "$META_SHA" \
- && mkdir -p /src/bridge-e2ee/cmd && cp -r /fbb/login /src/bridge-e2ee/cmd/fbchat-login
+ && git clone --quiet "$META_REPO" /meta-login && git -C /meta-login checkout --quiet "$META_LOGIN_SHA" \
+ && mkdir -p /meta-login/cmd && cp -r /fbb/login /meta-login/cmd/fbchat-login
 WORKDIR /src/bridge-e2ee
-RUN go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-bridge-e2ee . \
- && go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-login ./cmd/fbchat-login \
- && printf 'bizcity-fb-bridge %s\nfbchat-v2 %s\nmautrix-meta %s\n' "$FB_BRIDGE_SHA" "$FBCHAT_SHA" "$META_SHA" > /out/VERSIONS.txt
+RUN go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-bridge-e2ee .
+WORKDIR /meta-login
+RUN go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-login ./cmd/fbchat-login \
+ && printf 'bizcity-fb-bridge %s\nfbchat-v2 %s\nmautrix-meta (bridge) %s\nmautrix-meta (login) %s\n' "$FB_BRIDGE_SHA" "$FBCHAT_SHA" "$META_SHA" "$META_LOGIN_SHA" > /out/VERSIONS.txt
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
