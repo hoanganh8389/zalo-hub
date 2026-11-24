@@ -47,6 +47,26 @@ export function trangThaiTuBuoc(step: FbLoginStep): FbLoginView {
   return { status: "error", message: `Bước đăng nhập lạ: ${step.type}` };
 }
 
+/**
+ * Ô select: đổi chữ người dùng gõ về ĐÚNG một lựa chọn — khớp không phân biệt hoa thường / khoảng trắng, hoặc số thứ tự 1..n.
+ * `sai` = các ô có lựa chọn mà giá trị không khớp (không được gửi cho Facebook).
+ */
+export function chuanHoaLuaChon(fields: FbLoginField[], input: Record<string, string>): { input: Record<string, string>; sai: FbLoginField[] } {
+  const out = { ...input };
+  const sai: FbLoginField[] = [];
+  const gon = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  for (const f of fields) {
+    const opts = f.options ?? [];
+    if (f.type !== "select" || opts.length === 0 || !(f.id in out)) continue;
+    const v = String(out[f.id] ?? "");
+    const so = /^\d+$/.test(v.trim()) ? Number(v.trim()) : 0;
+    const khop = opts.find((o) => o === v) ?? opts.find((o) => gon(o) === gon(v)) ?? (so >= 1 && so <= opts.length ? opts[so - 1] : undefined);
+    if (khop === undefined) sai.push(f);
+    else out[f.id] = khop;
+  }
+  return { input: out, sai };
+}
+
 export function trangThaiTuLoi(e: unknown): FbLoginView {
   const err = e instanceof FbRpcError ? e : new FbRpcError(String(e), "REMOTE");
   if (err.code === "CHECKPOINT") {
@@ -59,6 +79,7 @@ export function trangThaiTuLoi(e: unknown): FbLoginView {
 export class FbLoginFlow {
   private proc: FbRpcProcess;
   private daDienMatKhau = false;
+  private buocCuoi: FbLoginStep | null = null;
   result: FbLoginDone | null = null;
 
   constructor(bin: string, opt: { args?: string[]; onLog?: (l: string) => void } = {}) {
@@ -86,9 +107,17 @@ export class FbLoginFlow {
     }
   }
 
-  /** Người dùng nhập mã / chọn cách xác minh. */
+  /**
+   * Người dùng nhập mã / chọn cách xác minh. Ô `select`: Facebook so CHÍNH XÁC từng ký tự và chọn sai là lỗi CHỐT cả lượt
+   * (chạy thật 2026-11-24: gõ "text message" thay vì "Text message" ⇒ "not a valid mfa method"). Nên chuẩn hoá ở đây; không khớp ⇒ hỏi lại, không gửi.
+   */
   async submit(input: Record<string, string>): Promise<FbLoginView> {
-    return this.buoc(() => this.proc.call<RpcResult>("loginSubmit", { input }));
+    const fields = this.buocCuoi?.fields ?? [];
+    const { input: sach, sai } = chuanHoaLuaChon(fields, input);
+    if (sai.length && this.buocCuoi) {
+      return { ...trangThaiTuBuoc(this.buocCuoi), message: `Chọn đúng một trong: ${sai.map((f) => (f.options ?? []).join(" · ")).join(" / ")}` };
+    }
+    return this.buoc(() => this.proc.call<RpcResult>("loginSubmit", { input: sach }));
   }
 
   /** Chờ người dùng duyệt trên điện thoại. */
@@ -103,7 +132,10 @@ export class FbLoginFlow {
   }
 
   private async ket(r: RpcResult): Promise<FbLoginView> {
-    if (!r.done) return trangThaiTuBuoc(r.step);
+    if (!r.done) {
+      this.buocCuoi = r.step;
+      return trangThaiTuBuoc(r.step);
+    }
     this.result = r;
     await this.proc.stop();
     return { status: "success", uid: r.uid };

@@ -17,6 +17,16 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     if (mode === "login-checkpoint") return out({ id, ok: false, error: "checkpoint", errorCode: "CHECKPOINT" });
     return out({ id, ok: true, data: { done: false, step: { type: "user_input", fields: [{ type: "username", id: "email" }, { type: "password", id: "pass" }] } } });
   }
+  if (method === "loginSubmit" && mode === "login-select") {
+    // Chạy thật 2026-11-24: bước chọn cách xác minh; Facebook so CHÍNH XÁC chữ, sai là lỗi chốt
+    submits++;
+    if (submits === 1) return out({ id, ok: true, data: { done: false, step: { type: "user_input", instructions: "Choose how to finish signing in", fields: [{ type: "select", id: "mfatype", name: "Login method", options: ["Text message", "Email", "Re-enter password"] }] } } });
+    if (submits === 2) {
+      if (params.input.mfatype !== "Text message") return out({ id, ok: false, error: `not a valid mfa method: ${params.input.mfatype}` });
+      return out({ id, ok: true, data: { done: false, step: { type: "user_input", fields: [{ type: "2fa_code", id: "code" }] } } });
+    }
+    return out({ id, ok: true, data: { done: true, uid: "100001", cookies: { c_user: "100001" } } });
+  }
   if (method === "loginSubmit") {
     submits++;
     process.stderr.write(`got input keys=${Object.keys(params.input).join(",")} xs=SECRETXS\n`);

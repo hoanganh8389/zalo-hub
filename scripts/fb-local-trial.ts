@@ -41,7 +41,11 @@ async function dangNhap(): Promise<boolean> {
       continue;
     }
     const input: Record<string, string> = {};
-    for (const f of l.fields ?? []) input[f.id] = await hoi(`${f.name || f.id} (${f.type})${f.options?.length ? ` [${f.options.join(" | ")}]` : ""}: `);
+    for (const f of l.fields ?? []) {
+      // Lựa chọn hiện có đánh số; gõ số hoặc chữ (Cell tự khớp đúng lựa chọn)
+      const goiY = f.options?.length ? "\n" + f.options.map((o, k) => `  ${k + 1}. ${o}`).join("\n") + "\nGõ số thứ tự" : "";
+      input[f.id] = await hoi(`${f.name || f.id} (${f.type})${goiY}: `);
+    }
     r = await cell("POST", `/wp/accounts/${ACC}/fb-login`, { action: "submit", input });
   }
   return false;

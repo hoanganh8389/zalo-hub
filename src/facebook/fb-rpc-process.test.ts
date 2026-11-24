@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { FbRpcError, FbRpcProcess, type FbBridgeEvent } from "./fb-rpc-process.js";
-import { FbLoginFlow, trangThaiTuBuoc } from "./fb-login-flow.js";
+import { FbLoginFlow, chuanHoaLuaChon, trangThaiTuBuoc } from "./fb-login-flow.js";
 import { cheDong, cheGiaTri } from "./fb-redact.js";
 import { docJson, ghiJson } from "./fb-json-bigint.js";
 
@@ -66,6 +66,25 @@ test("đăng nhập: checkpoint là lỗi cuối", async () => {
   const flow = loginGia("login-checkpoint");
   const v = await flow.start({ identifier: "a@b.c", password: "x" });
   assert.equal(v.status, "checkpoint");
+});
+
+test("chạy thật 2026-11-24: chọn cách xác minh gõ chữ thường / số thứ tự vẫn khớp đúng lựa chọn; chữ lạ ⇒ hỏi lại, KHÔNG gửi Facebook", async () => {
+  const f = [{ type: "select", id: "mfatype", options: ["Text message", "Email", "Re-enter password"] }];
+  assert.deepEqual(chuanHoaLuaChon(f, { mfatype: "text message" }).input, { mfatype: "Text message" });
+  assert.deepEqual(chuanHoaLuaChon(f, { mfatype: " TEXT   message " }).input, { mfatype: "Text message" });
+  assert.deepEqual(chuanHoaLuaChon(f, { mfatype: "2" }).input, { mfatype: "Email" });
+  assert.equal(chuanHoaLuaChon(f, { mfatype: "sms" }).sai.length, 1);
+
+  const flow = loginGia("login-select");
+  const v1 = await flow.start({ identifier: "a@b.c", password: "x" });
+  assert.equal(v1.status, "need_code");
+  const sai = await flow.submit({ mfatype: "sms" });
+  assert.equal(sai.status, "need_code", "vẫn ở bước chọn, lượt đăng nhập còn sống");
+  assert.match(sai.message ?? "", /Text message/);
+  const v2 = await flow.submit({ mfatype: "text message" });
+  assert.equal(v2.status, "need_code");
+  assert.deepEqual(v2.fields?.map((x) => x.id), ["code"]);
+  assert.equal((await flow.submit({ code: "123456" })).status, "success");
 });
 
 test("Facebook hỏi lại email / mật khẩu ⇒ error (không vòng lặp gửi lại mật khẩu)", () => {

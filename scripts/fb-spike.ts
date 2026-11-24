@@ -39,7 +39,7 @@ async function login(): Promise<void> {
     }
     const input: Record<string, string> = {};
     for (const f of v.fields ?? []) {
-      const goiY = f.options?.length ? ` [${f.options.join(" | ")}]` : "";
+      const goiY = f.options?.length ? "\n" + f.options.map((o, k) => `  ${k + 1}. ${o}`).join("\n") + "\nGõ số thứ tự" : "";
       input[f.id] = await hoi(`${f.name || f.id} (${f.type})${goiY}: `, f.type === "password");
     }
     v = await flow.submit(input);
