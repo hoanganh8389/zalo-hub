@@ -60,6 +60,9 @@ COPY --from=build /app/contracts/fixtures/catalog ./dist/contracts/fixtures/cata
 # [2026-10-17 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.117 S117-K2 — found live: src/executors/executor-registry.ts reads the executor registry from dist/contracts/executors at run time;
 # without this line the image loads 0 executors (readiness, per-person executor list, skill checker all see an empty registry)
 COPY --from=build /app/contracts/executors ./dist/contracts/executors
+# PHASE-017 Z11 — binary Go gọi thẳng HTTPS của Facebook: cần kho chứng chỉ gốc của hệ thống (node:*-slim không có ⇒ x509 "unknown authority",
+# bắt được khi chạy thử bước đăng nhập trong image 2026-11-24). Node không cần (mang sẵn kho riêng) nên trước đây Zalo không gặp.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 # PHASE-017 Z11 — FB_BRIDGE_BIN / FB_LOGIN_BIN mặc định trỏ vào đây (src/config/env.ts); VERSIONS.txt ghi SHA đã ghim
 COPY --from=fbbridge /out/ /app/bin/
 # R-BIZ-CENTRAL-BRAIN R-BCB-6/7: authorship notice + upstream MIT notices ship with every image
