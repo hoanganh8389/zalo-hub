@@ -18,14 +18,24 @@ interface Running {
   lastReceivedAt: string | null;
   lastSentAt: string | null;
   timer: ReturnType<typeof setTimeout> | null;
+  /** Số sự kiện theo loại + kết quả xử lý tin vào (chỉ đếm, không nội dung) — đọc ở /wp/diagnostics khi chạy thử */
+  counts: Record<string, number>;
 }
 
 const running = new Map<string, Running>();
 let deps: FbManagerDeps = macDinhFbDeps;
 // Mặc định: đường tin vào thật (017.5). Nạp trễ để module này không mở DB lúc import (luật test của repo).
 let onInbound: FbInboundHandler = (id, e) => {
-  void import("./fb-inbound.js").then((m) => m.handleFbInbound(id, e)).catch((err) => deps.log("warn", id, `tin vào lỗi: ${(err as Error).message}`));
+  void import("./fb-inbound.js")
+    .then((m) => m.handleFbInbound(id, e))
+    .then((kq) => dem(id, `inbound.${kq}`))
+    .catch((err) => { dem(id, "inbound.error"); deps.log("warn", id, `tin vào lỗi: ${(err as Error).message}`); });
 };
+
+function dem(id: string, k: string): void {
+  const r = running.get(id);
+  if (r) r.counts[k] = (r.counts[k] ?? 0) + 1;
+}
 
 /** Test tiêm phụ thuộc giả. */
 export function setFbManagerDeps(d: Partial<FbManagerDeps>): void { deps = { ...macDinhFbDeps, ...d }; }
@@ -35,6 +45,7 @@ export function setFbInboundHandler(h: FbInboundHandler): void { onInbound = h; 
 const TIN = new Set(["message", "e2eeMessage", "messageEdit", "messageUnsend", "reaction", "e2eeReaction", "readReceipt", "e2eeReceipt"]);
 
 function xuLySuKien(id: string, r: Running, e: FbBridgeEvent): void {
+  r.counts[`event.${e.type}`] = (r.counts[`event.${e.type}`] ?? 0) + 1;
   if (e.type === "deviceDataChanged") {
     const d = (e.data as { deviceData?: string } | undefined)?.deviceData;
     if (d) deps.saveDevice(id, d);
@@ -78,7 +89,7 @@ async function chay(id: string, r: Running): Promise<void> {
   const bridge = deps.spawnBridge(id, (e) => xuLySuKien(id, r, e), () => henDungLai(id, r));
   r.bridge = bridge;
   await bridge.start();
-  await bridge.call("newClient", { cookies: ss.cookies, platform: "facebook", deviceData: deps.loadDevice(id) ?? undefined, logLevel: "warn" });
+  await bridge.call("newClient", { cookies: ss.cookies, platform: "facebook", deviceData: deps.loadDevice(id) ?? "new", logLevel: "error" }); // error: log warn của bridge chứa dữ liệu đồng bộ (tên thread, snippet) // "new": thiết bị E2EE mới trong bộ nhớ, trạng thái về qua deviceDataChanged (bản vá 0001 của bizcity-fb-bridge)
   try {
     await bridge.call("connect", undefined, 120_000);
   } catch (err) {
@@ -119,7 +130,7 @@ export async function startFbAccount(id: string): Promise<void> {
   if (!acc || acc.platform !== "facebook_personal") throw new Error(`"${id}" không phải nick Facebook`);
   if (!deps.enabled()) throw new Error("Cell chưa bật Facebook cá nhân");
   await stopFbAccount(id);
-  const r: Running = { bridge: null, stopped: false, connected: false, e2eeReady: false, restarts: 0, lastError: null, lastReceivedAt: null, lastSentAt: null, timer: null };
+  const r: Running = { bridge: null, stopped: false, connected: false, e2eeReady: false, restarts: 0, lastError: null, lastReceivedAt: null, lastSentAt: null, timer: null, counts: {} };
   running.set(id, r);
   await chay(id, r);
 }
@@ -164,5 +175,5 @@ export function isFbAccountRunning(id: string): boolean {
 export function fbDiagnostics(id: string) {
   const r = running.get(id);
   if (!r) return null;
-  return { pid: r.bridge?.pid ?? null, connected: r.connected, e2ee_ready: r.e2eeReady, restarts: r.restarts, last_error: r.lastError, last_received_at: r.lastReceivedAt, last_sent_at: r.lastSentAt };
+  return { pid: r.bridge?.pid ?? null, connected: r.connected, e2ee_ready: r.e2eeReady, restarts: r.restarts, last_error: r.lastError, last_received_at: r.lastReceivedAt, last_sent_at: r.lastSentAt, counts: { ...r.counts } };
 }

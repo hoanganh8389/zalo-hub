@@ -80,7 +80,7 @@ async function listen(): Promise<void> {
   const p = new FbRpcProcess({ bin: BRIDGE_BIN, requireCapabilities: ["newClient", "connect", "connectE2EE", "events"], defaultTimeoutMs: 60_000, onEvent, onLog: (l) => console.error("  [bridge]", l), onExit: (c) => console.log(`bridge thoát (${c})`) });
   const hello = await p.start();
   console.log(`bridge ${hello.bridgeVersion}, pid ${p.pid}`);
-  await p.call("newClient", { cookies: s.cookies, platform: process.env.FB_SPIKE_PLATFORM ?? "facebook", deviceData: s.deviceData, logLevel: "warn" });
+  await p.call("newClient", { cookies: s.cookies, platform: process.env.FB_SPIKE_PLATFORM ?? "facebook", deviceData: s.deviceData ?? "new", logLevel: "error" });
   let t = Date.now();
   const u = await p.call<{ user?: { id?: string | number; name?: string } }>("connect", undefined, 120_000);
   console.log(`S1 connect: ${Date.now() - t} ms, user ${u.user?.id} ${u.user?.name ?? ""}`);

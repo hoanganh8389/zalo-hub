@@ -6,7 +6,7 @@
 # Chỉ chạy khi FB_PERSONAL_ENABLED=true (mặc định tắt). Đổi FB_BRIDGE_SHA chỉ sau khi spike S1–S7 PASS với bản mới.
 FROM golang:1.26-bookworm AS fbbridge
 ARG FB_BRIDGE_REPO=https://github.com/hoanganh8389/bizcity-fb-bridge.git
-ARG FB_BRIDGE_SHA=67fd36c0649c63142bf6f8c85af9e0731eb33772
+ARG FB_BRIDGE_SHA=31753589bc0cc8c4acf7773c8fd8ef66854efe3f
 ARG FBCHAT_REPO=https://github.com/m008v/fbchat-v2.git
 ARG FBCHAT_SHA=ec26e54c550d99aab31c666e5e2865794527bdf2
 ARG META_SHA=cea2e38c9107be591bcd1b7a6562ccc72400ce23
@@ -20,7 +20,9 @@ RUN git clone --quiet "$FB_BRIDGE_REPO" /fbb && git -C /fbb checkout --quiet "$F
  && git -C /src submodule update --init --quiet bridge-e2ee/meta \
  && test "$(git -C /src/bridge-e2ee/meta rev-parse HEAD)" = "$META_SHA" \
  && git clone --quiet "$META_REPO" /meta-login && git -C /meta-login checkout --quiet "$META_LOGIN_SHA" \
- && mkdir -p /meta-login/cmd && cp -r /fbb/login /meta-login/cmd/fbchat-login
+ && mkdir -p /meta-login/cmd && cp -r /fbb/login /meta-login/cmd/fbchat-login \
+ && cd /src && for p in /fbb/patches/*.patch; do git apply --verbose "$p"; done
+# ↑ bản vá của bizcity-fb-bridge lên bridge fbchat-v2 (0001: deviceData "new" — nick mới tạo thiết bị E2EE trong bộ nhớ, không ghi file trần)
 WORKDIR /src/bridge-e2ee
 RUN go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-bridge-e2ee .
 WORKDIR /meta-login
