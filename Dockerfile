@@ -6,7 +6,7 @@
 # Chỉ chạy khi FB_PERSONAL_ENABLED=true (mặc định tắt). Đổi FB_BRIDGE_SHA chỉ sau khi spike S1–S7 PASS với bản mới.
 FROM golang:1.26-bookworm AS fbbridge
 ARG FB_BRIDGE_REPO=https://github.com/hoanganh8389/bizcity-fb-bridge.git
-ARG FB_BRIDGE_SHA=ef9f72b00a6ca9c5809b9a9c1959fbab82bf243e
+ARG FB_BRIDGE_SHA=67fd36c0649c63142bf6f8c85af9e0731eb33772
 ARG FBCHAT_REPO=https://github.com/m008v/fbchat-v2.git
 ARG FBCHAT_SHA=ec26e54c550d99aab31c666e5e2865794527bdf2
 ARG META_SHA=cea2e38c9107be591bcd1b7a6562ccc72400ce23
