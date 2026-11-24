@@ -108,6 +108,17 @@ describe("fb017 fixtures", () => {
     assert.equal((await getAccount("1711111111113"))!.mode, "manual");
   });
 
+  it("inbound_forward.facebook: parser của cell dựng ĐÚNG event của fixture từ sự kiện bridge", async () => {
+    const fx = load("inbound_forward.facebook");
+    const { buildFbInboundForward } = await import("../facebook/fb-message-parser.js");
+    assert.deepEqual(buildFbInboundForward(fx.account, fx.bridge_input, "zh-test-1", ""), fx.event);
+  });
+
+  it("outbound.facebook: tập khoá trả lời của cell = fixture", () => {
+    const fx = load("outbound.facebook");
+    assert.deepEqual(Object.keys(fx.response).sort(), ["delivery", "e2ee", "idempotency_replayed", "message_id", "message_ids", "ok", "paused_until", "platform", "queued", "quote_applied", "success"]);
+  });
+
   it("Zalo startAccount từ chối nick Facebook (không đi đường cookie zca)", async () => {
     const { startAccount } = await import("../zalo/account-manager.js");
     await assert.rejects(startAccount("1711111111113"), /Facebook cá nhân/);

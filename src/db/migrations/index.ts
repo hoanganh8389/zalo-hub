@@ -102,6 +102,7 @@ import { DOC_READS_TABLES, MYSQL_DOC_READS, SQLITE_DOC_READS } from "./doc-reads
 import { GURU_DAY_COUNTERS_TABLES, MYSQL_GURU_DAY_COUNTERS, SQLITE_GURU_DAY_COUNTERS } from "./guru-day-counters-schema.js"; // [2026-10-27 Johnny Chu - Chu Hoàng Anh] PHASE-0.144 S144-CELL1 — migration 062
 import { BROADCAST_TABLES, MYSQL_BROADCAST, SQLITE_BROADCAST, SQLITE_SCHEDULED_JOBS_BROADCAST_COLUMN } from "./broadcast-schema.js"; // [2026-10-28 05:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B2 — migration 063
 import { MYSQL_FB_PERSONAL, SQLITE_FB_PERSONAL_COLUMNS, SQLITE_FB_PERSONAL_INDEX } from "./fb-personal-schema.js"; // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z1 — migration 064
+import { FB_INBOUND_SEEN_TABLES, MYSQL_FB_INBOUND_SEEN, SQLITE_FB_INBOUND_SEEN } from "./fb-inbound-seen-schema.js"; // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z5 — migration 065
 
 /**
  * Danh sách migration, chạy theo thứ tự, ghi vào `schema_migrations` để mỗi
@@ -814,6 +815,16 @@ export const MIGRATIONS: MigrationStep[] = [
       for (const sql of MYSQL_FB_PERSONAL) await x.exec(sql);
     },
   },
+  {
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z5 — chống trùng tin Facebook vào (bridge nối lại có thể phát lại), giữ 7 ngày
+    name: "065_fb_inbound_seen",
+    sqlite: (raw) => {
+      raw.exec(SQLITE_FB_INBOUND_SEEN);
+    },
+    mysql: async (x) => {
+      for (const sql of MYSQL_FB_INBOUND_SEEN) await x.exec(sql);
+    },
+  },
 ];
 
 const TRACK_TABLE_SQLITE = `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)`;
@@ -928,4 +939,5 @@ export const DATA_TABLES = [
   ...DOC_READS_TABLES, // [2026-10-25 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B8/B31
   ...GURU_DAY_COUNTERS_TABLES, // [2026-10-27 Johnny Chu - Chu Hoàng Anh] PHASE-0.144 S144-CELL1
   ...BROADCAST_TABLES, // [2026-10-28 05:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B2
+  ...FB_INBOUND_SEEN_TABLES, // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z5
 ] as const;

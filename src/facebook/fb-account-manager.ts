@@ -22,7 +22,10 @@ interface Running {
 
 const running = new Map<string, Running>();
 let deps: FbManagerDeps = macDinhFbDeps;
-let onInbound: FbInboundHandler = () => undefined;
+// Mặc định: đường tin vào thật (017.5). Nạp trễ để module này không mở DB lúc import (luật test của repo).
+let onInbound: FbInboundHandler = (id, e) => {
+  void import("./fb-inbound.js").then((m) => m.handleFbInbound(id, e)).catch((err) => deps.log("warn", id, `tin vào lỗi: ${(err as Error).message}`));
+};
 
 /** Test tiêm phụ thuộc giả. */
 export function setFbManagerDeps(d: Partial<FbManagerDeps>): void { deps = { ...macDinhFbDeps, ...d }; }

@@ -71,6 +71,9 @@ export const ACCOUNT_OWNED_TABLES = [
   "tool_usage",
   // PHASE-0.87 BC-3 (projection-pack@1 §7.4): gỡ số ⇒ xoá mọi gói chiếu của số đó (migration 014)
   "projection_packs",
+  // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z5: gỡ nick Facebook ⇒ xoá dấu chống trùng tin của nó (migration 065)
+  "fb_inbound_seen",
+  "fb_threads",
 ] as const;
 
 /** Điều kiện vi phạm I1: tenant của dòng ≠ tenant của account (account lạ ⇒ chỉ tenant 0 hợp lệ) */
