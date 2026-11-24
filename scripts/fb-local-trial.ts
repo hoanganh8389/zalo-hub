@@ -77,10 +77,13 @@ async function main(): Promise<void> {
   let daIn = 0;
   const timer = setInterval(async () => {
     try {
-      const e = (await (await fetch(`${HUB}/__mock/events`)).json()) as { events: { event: Record<string, unknown> }[] };
+      // Bản ghi của mock-hub: `event` = TÊN sự kiện, nội dung nằm ở `body` (chạy thật 2026-11-24: đọc nhầm `event` ⇒ không in gì)
+      const e = (await (await fetch(`${HUB}/__mock/events`)).json()) as { events: { event: string; body: Record<string, unknown> }[] };
       for (const x of e.events.slice(daIn)) {
-        const ev = x.event;
-        if (ev.event === "inbound_forward") console.log(`\n📩 ${ev.platform ?? "zalo"}${ev.e2ee ? " E2EE" : ""} ${ev.origin} từ ${ev.from_user_id} (thread ${ev.thread_id}): ${ev.message_text}`);
+        const ev = x.body ?? {};
+        if (x.event !== "inbound_forward") continue;
+        const ai = ev.is_self === 1 ? (ev.origin === "crm" ? "nhân viên (CRM) gửi" : "nick này tự gửi") : "khách nhắn";
+        console.log(`\n📩 ${ev.platform ?? "zalo"}${ev.e2ee ? " E2EE" : ""} · ${ai} · thread ${ev.thread_id} · uid người kia ${ev.from_user_id}: ${ev.message_text}`);
       }
       daIn = e.events.length;
     } catch { /* hub giả tắt */ }
