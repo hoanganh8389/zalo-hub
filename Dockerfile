@@ -1,5 +1,26 @@
 # zalo-hub (Libe-Zalo fork) — production image. Build context = this directory.
 # Compiles TypeScript (tsconfig.build.json) and the dashboard UI (web/dist), then runs plain `node`.
+
+# [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z11 — binary Facebook cá nhân (tiến trình con, JSON-RPC stdio), dựng từ repo công khai
+# bizcity-fb-bridge (AGPL-3.0, Q017-3) ghim đúng commit; repo đó ghim tiếp fbchat-v2 + mautrix-meta. Mã Cell không liên kết mã AGPL.
+# Chỉ chạy khi FB_PERSONAL_ENABLED=true (mặc định tắt). Đổi FB_BRIDGE_SHA chỉ sau khi spike S1–S7 PASS với bản mới.
+FROM golang:1.26-bookworm AS fbbridge
+ARG FB_BRIDGE_REPO=https://github.com/hoanganh8389/bizcity-fb-bridge.git
+ARG FB_BRIDGE_SHA=8b59999dc1eb9a2a7789d9553574ad97fad72b10
+ARG FBCHAT_REPO=https://github.com/m008v/fbchat-v2.git
+ARG FBCHAT_SHA=ec26e54c550d99aab31c666e5e2865794527bdf2
+ARG META_SHA=cea2e38c9107be591bcd1b7a6562ccc72400ce23
+ENV GOTOOLCHAIN=auto CGO_ENABLED=0
+RUN git clone --quiet "$FB_BRIDGE_REPO" /fbb && git -C /fbb checkout --quiet "$FB_BRIDGE_SHA" \
+ && git clone --quiet "$FBCHAT_REPO" /src && git -C /src checkout --quiet "$FBCHAT_SHA" \
+ && git -C /src submodule update --init --quiet bridge-e2ee/meta \
+ && test "$(git -C /src/bridge-e2ee/meta rev-parse HEAD)" = "$META_SHA" \
+ && mkdir -p /src/bridge-e2ee/cmd && cp -r /fbb/login /src/bridge-e2ee/cmd/fbchat-login
+WORKDIR /src/bridge-e2ee
+RUN go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-bridge-e2ee . \
+ && go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-login ./cmd/fbchat-login \
+ && printf 'bizcity-fb-bridge %s\nfbchat-v2 %s\nmautrix-meta %s\n' "$FB_BRIDGE_SHA" "$FBCHAT_SHA" "$META_SHA" > /out/VERSIONS.txt
+
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
@@ -39,6 +60,8 @@ COPY --from=build /app/contracts/fixtures/catalog ./dist/contracts/fixtures/cata
 # [2026-10-17 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.117 S117-K2 — found live: src/executors/executor-registry.ts reads the executor registry from dist/contracts/executors at run time;
 # without this line the image loads 0 executors (readiness, per-person executor list, skill checker all see an empty registry)
 COPY --from=build /app/contracts/executors ./dist/contracts/executors
+# PHASE-017 Z11 — FB_BRIDGE_BIN / FB_LOGIN_BIN mặc định trỏ vào đây (src/config/env.ts); VERSIONS.txt ghi SHA đã ghim
+COPY --from=fbbridge /out/ /app/bin/
 # R-BIZ-CENTRAL-BRAIN R-BCB-6/7: authorship notice + upstream MIT notices ship with every image
 COPY LICENSE NOTICE.md ./
 # Persistent data (SQLite, encrypted Zalo cookies, media, logs). A named volume mounted here inherits this ownership.
