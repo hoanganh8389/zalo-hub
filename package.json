@@ -49,6 +49,7 @@
     "zalo-login": "tsx scripts/login-account.ts",
     "fb:spike": "tsx scripts/fb-spike.ts",
     "fb:selfcheck": "tsx scripts/fb-selfcheck.ts",
+    "fb:local-trial": "tsx scripts/fb-local-trial.ts",
     "migrate-account": "tsx scripts/migrate-account-data.ts",
     "migrate:mysql": "tsx scripts/migrate-sqlite-to-mysql.ts",
     "audit:cell": "tsx scripts/audit-cell-db.ts",
