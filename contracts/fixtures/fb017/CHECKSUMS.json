@@ -1,0 +1,9 @@
+{
+  "contract": "phase-017/fb-personal",
+  "algorithm": "sha256",
+  "normalization": "crlf-to-lf",
+  "files": {
+    "accounts.create.facebook.json": "0edc72a72a0926202cde88aa25cf60da9e2d6a3dbab3dfcf05b4aca1d6da5f16",
+    "config_bundle.accepts_platforms.json": "8c1201d377f3d9cc067c14437848b3d471d261640e78605792ef39a80d059d11"
+  }
+}

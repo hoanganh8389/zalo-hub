@@ -1,12 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import {
+  ACCOUNT_PLATFORMS,
   createAccount,
   deleteAccount,
+  listAccounts,
   listAccountsOfTenant,
   updateAccount,
   type AccountConfig,
+  type AccountPlatform,
 } from "../../config/account-store.js";
+import { env } from "../../config/env.js";
+import { tenantAcceptsPlatform } from "../../tenant/tenant-store.js";
 import { createAgent, getAgent, tenantAgentId } from "../../config/agent-store.js";
 import { deleteAllAccountSettings } from "../../config/settings-cache.js";
 import { audit } from "../../tenant/audit-log.js";
@@ -39,7 +44,24 @@ export function projectAccount(a: AccountConfig, running: boolean) {
     mode: a.mode,
     agent_ref: "",
     draining: a.draining,
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z10 (zalo-hub-bridge/1.3): chỉ nick Facebook mang thêm trường ⇒ trả lời cho số Zalo
+    // giữ y hình dạng 1.0 (fixture accounts.create); site / Hub cũ không gặp khoá lạ.
+    ...(a.platform === "facebook_personal" ? { platform: a.platform, fbUid: a.fbUid || null } : {}),
   };
+}
+
+/**
+ * PHASE-017 — ba cổng trước khi tạo nick Facebook: cell bật (D017-2), site đã khai nhận Facebook (D017-5),
+ * còn chỗ trên cell (`FB_MAX_ACCOUNTS`, theo RAM). Giới hạn theo gói của tenant là việc của Hub (Q017-5).
+ */
+async function chanTaoFacebook(keyId: number): Promise<{ code: string; message: string } | null> {
+  if (!env.FB_PERSONAL_ENABLED) return { code: "platform_disabled", message: "Cell này chưa bật Facebook cá nhân" };
+  if (!(await tenantAcceptsPlatform(keyId, "facebook_personal"))) {
+    return { code: "platform_not_accepted", message: "Site chưa khai nhận Facebook cá nhân (config_bundle 1.3 accepts_platforms)" };
+  }
+  const dangCo = (await listAccounts()).filter((a) => a.platform === "facebook_personal").length;
+  if (dangCo >= env.FB_MAX_ACCOUNTS) return { code: "platform_capacity", message: `Cell đã đủ ${env.FB_MAX_ACCOUNTS} nick Facebook` };
+  return null;
 }
 
 const createSchema = z.object({
@@ -52,6 +74,8 @@ const createSchema = z.object({
     .optional(),
   agent_ref: z.string().max(191).optional(),
   contract: z.string().optional(),
+  // PHASE-017 (1.3): vắng = Zalo như cũ
+  platform: z.enum(ACCOUNT_PLATFORMS as [AccountPlatform, ...AccountPlatform[]]).default("zalo_personal"),
 });
 
 /** Agent mặc định RIÊNG của tenant - account tenant không bao giờ dùng agent của cell */
@@ -79,13 +103,22 @@ export const accountRoutes = new Hono<WpEnv>()
     // Account id là toàn cục trong cell - trùng (kể cả của tenant khác) ⇒ 409, không lộ tenant nào
     const { getAccount } = await import("../../config/account-store.js");
     if (await getAccount(id)) return fail(c, 409, "account_exists", "account id đã tồn tại");
+    const platform = parsed.data.platform;
+    if (platform === "facebook_personal") {
+      const chan = await chanTaoFacebook(t.keyId);
+      if (chan) return fail(c, 409, chan.code, chan.message);
+    }
 
     let agentId = await ensureTenantDefaultAgent(t.keyId);
     if (parsed.data.agent_ref) {
       const ref = tenantAgentId(t.keyId, parsed.data.agent_ref);
       if (await getAgent(ref)) agentId = ref;
     }
-    const account = await createAccount({ id, label: parsed.data.label, agentId, tenantId: t.keyId });
+    let account = await createAccount({ id, label: parsed.data.label, agentId, tenantId: t.keyId, platform });
+    if (platform === "facebook_personal") {
+      // Nick FB mới: chưa đăng nhập (Z7). P1 không có AI tự trả lời trên Facebook (D017-7)
+      account = (await updateAccount(id, { status: "auth_required", aiEnabled: false, mode: "manual" }))!;
+    }
     await audit({ tenantId: t.keyId, accountId: id, action: "account.create", requestId: t.requestId });
     return c.json({ ok: true, account: projectAccount(account, false) });
   })

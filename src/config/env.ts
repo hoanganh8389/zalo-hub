@@ -628,6 +628,15 @@ const envSchema = z.object({
     z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
   ),
 
+  // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z4 — Facebook cá nhân (fbchat-v2). Mặc định TẮT toàn cell (D017-2);
+  // bật rồi vẫn chỉ tenant nào khai `accepts_platforms ∋ facebook_personal` mới thêm được (D017-5).
+  FB_PERSONAL_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(false)),
+  // Trần số nick FB trên MỘT cell (mỗi nick một tiến trình Go) — đặt theo RAM VPS sau spike S6. Gói của tenant có thể thấp hơn (Q017-5)
+  FB_MAX_ACCOUNTS: z.coerce.number().int().min(0).max(500).default(5),
+  // Binary từ repo bizcity-fb-bridge (Dockerfile của cell chép vào /app/bin)
+  FB_BRIDGE_BIN: z.string().default("/app/bin/fbchat-bridge-e2ee"),
+  FB_LOGIN_BIN: z.string().default("/app/bin/fbchat-login"),
+
   // Khóa AES-256 mã hóa cookie Zalo trên đĩa
   CREDENTIALS_ENCRYPTION_KEY: z
     .string()

@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { TOOL_DEFINITIONS, TOOL_KEYS } from "../agent/tools/tool-catalog.js";
-import { getAccount, updateAccount, type AccountConfig, type AccountMode, type OfficeHours } from "../config/account-store.js";
+import { ACCOUNT_PLATFORMS, getAccount, updateAccount, type AccountConfig, type AccountMode, type OfficeHours } from "../config/account-store.js";
 import { createAgent, getAgent, tenantAgentId, updateAgent, type FaqItem } from "../config/agent-store.js";
 import { getTuning, setAccountTuning } from "../config/runtime-tuning-settings.js";
 import { TUNING_DEFS, type TuningKey } from "../config/tuning-definitions.js";
 import { REACTION_ICON_KEYS } from "../zalo/reaction-icons.js";
 import { listAccountIdsOfTenant } from "../tenant/tenant-registry.js";
-import { advanceConfigVersion, getTenant } from "../tenant/tenant-store.js";
+import { advanceConfigVersion, getTenant, setAcceptedPlatforms } from "../tenant/tenant-store.js";
 import { readSetting } from "../config/settings-cache.js";
 import { getDb } from "../db/index.js";
 import { setBinding } from "../brain-core/knowledge/store.js";
@@ -99,13 +99,16 @@ const accountSchema = z.object({
 export const configBundleSchema = z.object({
   // PHASE-0.81 C-5: nhận cả 1.0 và 1.1 (1.1 chỉ thêm trường tuỳ chọn). PHASE-0.87 BC-2: 1.2 = bundle mang `owner_agent` -
   // site gửi 1.2 khi có khối đó, nên cell CŨ (chỉ biết 1.0|1.1) từ chối rõ `invalid_bundle` thay vì âm thầm bỏ qua ⇒ deploy cell trước.
-  contract: z.enum(["zalo-hub-bridge/1.0", "zalo-hub-bridge/1.1", "zalo-hub-bridge/1.2"]),
+  // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z10: 1.3 = bundle mang `accepts_platforms` (site nhận được Facebook cá nhân). Chỉ thêm trường.
+  contract: z.enum(["zalo-hub-bridge/1.0", "zalo-hub-bridge/1.1", "zalo-hub-bridge/1.2", "zalo-hub-bridge/1.3"]),
   version: z.number().int().min(1),
   key_id: z.number().int().min(1),
   generated_at: z.string().optional(),
   accounts: z.array(accountSchema).max(200).default([]),
   agents: z.array(agentSchema).max(200).default([]),
   tuning: z.record(z.string(), z.unknown()).optional(),
+  // PHASE-017 D017-5: nền tảng site ghi được vào hộp thư. Vắng = giữ nguyên lần khai trước; [] = chỉ Zalo.
+  accepts_platforms: z.array(z.string().max(32)).max(10).optional(),
 });
 
 export type ConfigBundle = z.infer<typeof configBundleSchema>;
@@ -456,6 +459,12 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
     if (Number(bundle.tuning.turn_timeout_seconds) * 1000 <= getTuning("IMAGE_GEN_TIMEOUT_MS")) {
       warnings.push("tuning.turn_timeout_seconds thấp hơn trần vẽ ảnh của cell - tool vẽ ảnh đã tắt cho tenant nên không ảnh hưởng");
     }
+  }
+
+  if (bundle.accepts_platforms) {
+    const biet = bundle.accepts_platforms.filter((p) => (ACCOUNT_PLATFORMS as readonly string[]).includes(p));
+    for (const p of bundle.accepts_platforms) if (!biet.includes(p)) ignored.add(`accepts_platforms:${p}`);
+    await setAcceptedPlatforms(keyId, biet);
   }
 
   await advanceConfigVersion(keyId, bundle.version);

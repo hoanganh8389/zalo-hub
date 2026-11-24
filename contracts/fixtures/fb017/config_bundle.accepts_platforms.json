@@ -1,0 +1,30 @@
+{
+  "contract": "zalo-hub-bridge/1.3",
+  "name": "config_bundle.accepts_platforms",
+  "notes": "PHASE-017 D017-5. WP -> Hub -> cell `PUT /wp/config` with contract 1.3 and `accepts_platforms`: the platforms the SITE can write into its inbox. Absent = keep what was declared before; [] = Zalo only. The cell creates Facebook accounts and sends Facebook events only to a tenant whose list contains facebook_personal, because an old site that does not know `platform` would file Facebook messages under Zalo. Unknown values are dropped and reported in `ignored` as `accepts_platforms:<value>`. A cell that only knows 1.0-1.2 rejects 1.3 with 400 invalid_bundle, so the site must not send 1.3 before the cell is deployed.",
+  "request": {
+    "method": "PUT",
+    "path": "/wp/config",
+    "headers": {
+      "Authorization": "Bearer <cell_secret>",
+      "X-BizCity-Key-Id": "123",
+      "X-BizCity-Client-Instance": "b2i_test",
+      "X-BizCity-Request-Id": "req-fb017-02"
+    },
+    "body": {
+      "contract": "zalo-hub-bridge/1.3",
+      "version": 7,
+      "key_id": 123,
+      "accounts": [],
+      "agents": [],
+      "accepts_platforms": ["zalo_personal", "facebook_personal", "tiktok_personal"]
+    }
+  },
+  "response": {
+    "ok": true,
+    "version_applied": 7,
+    "ignored": ["accepts_platforms:tiktok_personal"],
+    "warnings": [],
+    "applied": { "agents": [], "accounts": [] }
+  }
+}
