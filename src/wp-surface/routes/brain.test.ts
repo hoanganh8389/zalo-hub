@@ -374,6 +374,30 @@ describe("brain · lịch hẹn", () => {
     await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "QUEST_STAFF", value: null });
   });
 
+  // [2026-11-25 Johnny Chu - Chu Hoàng Anh] PHASE-0.146 — the number owner switches mass-send on / off from Open CRM; the runner reads the same row.
+  it("S146 công tắc GROUP_BROADCAST của số: mặc định tắt; PATCH 1 ⇒ tuning-registry thấy bật (tầng số); 2 ⇒ 400; null ⇒ về mặc định cell", async () => {
+    type Reg = { values: { key: string; value: unknown; overridden: boolean }[] };
+    const flag = async () => {
+      const f = (await json<Reg>(await get(`/wp/brain/tuning-registry?account_id=${A}`))).values.find((v) => v.key === "GROUP_BROADCAST")!;
+      return [f.value, f.overridden];
+    };
+    assert.deepEqual(await flag(), [false, false]);
+    type View = { switches: { key: string; identity: boolean | null; effective: { value: boolean; origin: string } }[]; broadcast: { max_per_day: number; gap_min_ms: number; gap_max_ms: number } };
+    const on = await json<View>(await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "GROUP_BROADCAST", value: 1 }));
+    assert.deepEqual(on.switches.find((s) => s.key === "GROUP_BROADCAST")!.effective, { value: true, origin: "identity" });
+    assert.equal(on.switches[0]!.key, "QUEST_STAFF");
+    assert.ok(on.broadcast.max_per_day >= 1 && on.broadcast.gap_min_ms <= on.broadcast.gap_max_ms);
+    assert.deepEqual(await flag(), [true, true]);
+    const bad = await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "GROUP_BROADCAST", value: 2 });
+    assert.equal(bad.status, 400);
+    assert.equal((await json(bad)).code, "out_of_range");
+    assert.equal((await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "GROUP_BROADCAST", value: 0 })).status, 200);
+    assert.deepEqual(await flag(), [false, true]);
+    assert.equal((await call("PATCH", "/wp/brain/agent-config", { account_id: A, key: "GROUP_BROADCAST", value: null })).status, 200);
+    assert.deepEqual(await flag(), [false, false]);
+    assert.equal((await call("PATCH", "/wp/brain/agent-config", { account_id: "999999999", key: "GROUP_BROADCAST", value: 1 })).status, 404);
+  });
+
   // [2026-10-22 05:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S128-C2 — test
   it("S128-C2 registry của tenant cho tab Cấu hình: GET đúng registry-view@1, đếm khớp hàng, chỉ đọc; số lạ ⇒ 404", async () => {
     type View = { ok: boolean; contract: string; tenant_id: number | null; counts: Record<string, number>; rows: { id: string; work_kind: string; in_quest: boolean; why_not: string | null }[] };
