@@ -14,9 +14,12 @@
 | S018-9 | W2 | `account.test` ⇒ `account.status` | ☐ |
 | S018-10 | W2 | số thử: 20 vào / 20 ra đúng trong DB Cake; tắt Cake 10 phút không mất, không trùng | ☐ |
 | S018-11 | W3 | Facebook cá nhân: `buildBizcityTouch` nhận tin `platform=facebook_personal` (`fbUid`, `mid.$…`, `encryption` theo cờ `e2ee`); `/channel/v1/commands` nhận `channel=facebook_personal` — open-cake 25-KET-NOI-KENH §3a K2 <!-- [2026-11-26 05:40 PM Johnny Chu - Chu Hoàng Anh] KN-2 --> | ☐ |
+| S018-13 | W3 | **năng lực kênh đủ** (open-cake 25-KET-NOI-KENH §3b, hợp đồng 0.2) <!-- [2026-11-26 06:01 PM Johnny Chu - Chu Hoàng Anh] KN-4 -->: điền `sender.avatarRef`; `directory.sync` (`getAllFriends`, `getAllGroups`, `getGroupInfo`, `getGroupMembersInfo`) ⇒ touch `profile.updated` / `thread.updated` `backfill: true`; `contact.find` (`findUser`); trích dẫn / @nhắc; `message.revoke` (`undo`); `reaction.add`; báo `capabilities` theo tài khoản (FB thiếu gì thì không khai) | ☐ |
 | S018-12 | W4 | **bản gọn `zalo-hub-connector` cho Open CRM Tự cài** <!-- [2026-11-26 06:05 PM Johnny Chu - Chu Hoàng Anh] KN-3 -->: điểm vào riêng `src/connector/main.ts` + Dockerfile target `connector`, **chỉ** zca + fbchat-v2 + hàng gửi / chống trùng + API đăng nhập (QR, mật khẩu FB); **không** nạp trợ lý, agent, LLM, MCP, harness, bảng điều khiển, Hub sink. `CAKE_URL` + `CAKE_CONNECTOR_SECRET` ⇒ phát touch thẳng Cake (ký HMAC), `/channel/v1/commands` nhận chữ ký khoá nối — open-cake 25-KET-NOI-KENH §3a K4 | ☐ |
 
 ## Nhật ký
+
+- 2026-11-26: chủ — máy kết nối gọn nhưng **đủ năng lực kênh** (danh bạ, nhóm, tên, ảnh, mọi năng lực Zalo / FB) ⇒ thêm S018-13; S018-12 đóng gói gọn dùng chung mã kênh nên có đủ S018-13.
 
 - 2026-11-26: chủ — Tự cài chỉ cần zca + fbchat để nối Zalo / FB, không có trợ lý / agent ⇒ S018-12 là **bản đóng gói gọn**, không phải Cell đầy đủ bị tắt bớt.
 
