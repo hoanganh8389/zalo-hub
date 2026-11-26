@@ -27,7 +27,7 @@ before(async () => {
   useFbLoginDeps({ ...macDinhFbLoginDeps, newFlow: () => new FbLoginFlow(process.execPath, { args: [FAKE, mode] }) });
   await createTenantAccount(app, KEY, "Zalo", "1711111111200");
   await app.request("/wp/config", { method: "PUT", headers: hdr(KEY), body: JSON.stringify({ contract: "zalo-hub-bridge/1.3", version: 1, key_id: KEY, accounts: [], accepts_platforms: ["facebook_personal"] }) });
-  for (const id of ["1711111111201", "1711111111202", "1711111111203"]) {
+  for (const id of ["1711111111201", "1711111111202", "1711111111203", "1711111111204", "1711111111205"]) {
     const r = await app.request("/wp/accounts", { method: "POST", headers: hdr(KEY), body: JSON.stringify({ label: "FB", account_id: id, platform: "facebook_personal" }) });
     assert.equal(r.status, 200);
   }
@@ -92,6 +92,38 @@ describe("POST /wp/accounts/:id/fb-login", () => {
     const r3 = await json<{ login: { status: string; message: string } }>(await post("1711111111203", { action: "start", identifier: "a@b.c", password: "x" }));
     assert.equal(r3.login.status, "error");
     assert.match(r3.login.message, /Đợi khoảng \d+ phút/);
+  });
+
+  it("cookie phiên (đường dự phòng) ⇒ success, phiên mã hoá trên đĩa, fb_uid ghi DB, không trả / không ghi cookie", async () => {
+    const raw = await (await post("1711111111204", { action: "cookies", cookies: { c_user: "100077700000004", xs: "SECRETXS4", datr: "DATR4" } })).text();
+    assert.deepEqual(JSON.parse(raw), { ok: true, login: { status: "success", uid: "100077700000004" } });
+    assert.ok(!raw.includes("SECRETXS4"));
+    const { getAccount } = await import("../../config/account-store.js");
+    assert.equal((await getAccount("1711111111204"))!.fbUid, "100077700000004");
+    const { fbSessionPath, loadFbSession } = await import("../../facebook/fb-session-store.js");
+    const onDisk = fs.readFileSync(fbSessionPath("1711111111204"), "utf8");
+    assert.ok(!onDisk.includes("SECRETXS4"), "file phiên đã mã hoá");
+    assert.equal(loadFbSession("1711111111204")!.cookies.xs, "SECRETXS4");
+    const { listAudit } = await import("../../tenant/audit-log.js");
+    const rows = JSON.stringify(await listAudit(KEY));
+    assert.ok(rows.includes("fb_login.cookies.success"));
+    assert.ok(!rows.includes("SECRETXS4") && !rows.includes("DATR4"), "audit không chứa cookie");
+  });
+
+  it("cookie sai (c_user không phải số) ⇒ error có hướng dẫn, không lưu phiên", async () => {
+    const r = await json<{ login: { status: string; message: string } }>(await post("1711111111205", { action: "cookies", cookies: { c_user: "c_user", xs: "abc" } }));
+    assert.equal(r.login.status, "error");
+    assert.match(r.login.message, /dãy chữ số/);
+    const { hasFbSession } = await import("../../facebook/fb-session-store.js");
+    assert.equal(hasFbSession("1711111111205"), false);
+  });
+
+  it("cookie của uid đã gắn với nick khác ⇒ error, không lưu phiên", async () => {
+    const r = await json<{ login: { status: string; message: string } }>(await post("1711111111205", { action: "cookies", cookies: { c_user: "100077700000004", xs: "abc" } }));
+    assert.equal(r.login.status, "error");
+    assert.match(r.login.message, /đã được nối ở nơi khác/);
+    const { hasFbSession } = await import("../../facebook/fb-session-store.js");
+    assert.equal(hasFbSession("1711111111205"), false);
   });
 
   it("số Zalo ⇒ 409 platform_mismatch; body sai ⇒ 400 không dội lại mật khẩu", async () => {

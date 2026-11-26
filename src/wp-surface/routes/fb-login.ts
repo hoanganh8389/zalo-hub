@@ -12,6 +12,7 @@ import {
   cancelFbLogin, fbLoginStatus, setFbLoginDeps, startFbLogin, submitFbLogin, waitFbLogin, type FbLoginDeps,
 } from "../../facebook/fb-login-registry.js";
 import { saveFbSession } from "../../facebook/fb-session-store.js";
+import { chuanHoaCookieFb } from "../../facebook/fb-cookie-import.js";
 import { createLogger } from "../../shared/logger.js";
 import { fail } from "../errors.js";
 import { accountOfTenant, notFoundAccount, type WpEnv } from "../middleware.js";
@@ -23,6 +24,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("submit"), input: z.record(z.string().max(64), z.string().max(200)).refine((o) => Object.keys(o).length > 0) }),
   z.object({ action: z.literal("wait") }),
   z.object({ action: z.literal("cancel") }),
+  // [2026-11-26] cookie phiên do người dùng dán (đường dự phòng khi Facebook từ chối mật khẩu: nick không số điện thoại / xác thực). Giá trị cookie không bao giờ vào log / audit / phản hồi.
+  z.object({ action: z.literal("cookies"), cookies: z.record(z.string().max(16), z.string().max(700)) }),
 ]);
 
 export const macDinhFbLoginDeps: FbLoginDeps = {
@@ -60,6 +63,21 @@ export const fbLoginRoutes = new Hono<WpEnv>()
     if (!parsed.success) return fail(c, 400, "invalid_body", "Thiếu hoặc sai action / identifier / password / input");
     cauHinh();
     const b = parsed.data;
+    if (b.action === "cookies") {
+      const ck = chuanHoaCookieFb(b.cookies);
+      if (!ck.ok) {
+        await audit({ tenantId: t.keyId, accountId: acc.id, action: `fb_login.cookies.error_${ck.code}`, requestId: t.requestId });
+        return c.json({ ok: true, login: { status: "error", message: ck.message } });
+      }
+      if (await macDinhFbLoginDeps.uidTaken(ck.uid, acc.id)) {
+        await audit({ tenantId: t.keyId, accountId: acc.id, action: "fb_login.cookies.error_uid_taken", requestId: t.requestId });
+        return c.json({ ok: true, login: { status: "error", message: "Nick Facebook này đã được nối ở nơi khác (một nick Facebook chỉ chạy một phiên)." } });
+      }
+      await cancelFbLogin(acc.id); // tắt lượt đăng nhập mật khẩu đang dở (nếu có)
+      await macDinhFbLoginDeps.onSuccess(acc.id, { done: true, uid: ck.uid, cookies: ck.cookies });
+      await audit({ tenantId: t.keyId, accountId: acc.id, action: "fb_login.cookies.success", requestId: t.requestId });
+      return c.json({ ok: true, login: { status: "success", uid: ck.uid } });
+    }
     if (b.action === "cancel") {
       await cancelFbLogin(acc.id);
       return c.json({ ok: true, login: { status: "idle" } });
