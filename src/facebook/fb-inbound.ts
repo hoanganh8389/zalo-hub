@@ -9,7 +9,8 @@ import { hashIdentifier } from "../hub-sink/hub-client.js";
 import { takeOutboundOrigin, whenOwnSendsSettle } from "../hub-sink/outbound-origin-registry.js";
 import { rememberFbThread } from "./fb-threads.js";
 import { createLogger } from "../shared/logger.js";
-import { tenantAcceptsPlatform } from "../tenant/tenant-store.js";
+import { tenantAcceptsPlatform, tenantTargetsCake } from "../tenant/tenant-store.js";
+import { buildFbTouch } from "../hub-sink/bizcity-touch.js"; // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-11
 import { tenantIdOf } from "../tenant/tenant-registry.js";
 import { buildFbInboundForward } from "./fb-message-parser.js";
 import type { FbBridgeEvent } from "./fb-rpc-process.js";
@@ -43,7 +44,10 @@ export async function handleFbInbound(accountId: string, e: FbBridgeEvent): Prom
   const ev = buildFbInboundForward({ id: acc.id, label: acc.label, fbUid: acc.fbUid }, e, env.CELL_ID, "");
   if (!ev) return "skipped";
   const tenantId = tenantIdOf(accountId);
-  if (!(await tenantAcceptsPlatform(tenantId, "facebook_personal"))) {
+  // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-11 — hai đích độc lập: site WP chỉ khi khai nhận FB (D017-5); Open CRM khi tenant bật `cake` (Cake hiểu facebook_personal)
+  const toWp = await tenantAcceptsPlatform(tenantId, "facebook_personal");
+  const toCake = await tenantTargetsCake(tenantId).catch(() => false);
+  if (!toWp && !toCake) {
     // Site cũ không biết `platform` sẽ ghi tin Facebook vào hộp thư Zalo ⇒ giữ lại, không phát (D017-5)
     log.warn({ accountId }, "Tenant chưa khai nhận Facebook cá nhân - không phát tin");
     return "not_accepted";
@@ -58,7 +62,14 @@ export async function handleFbInbound(accountId: string, e: FbBridgeEvent): Prom
     if (takeOutboundOrigin(accountId, ev.message_id) === "crm") ev.origin = "crm";
   }
   ev.trace_id = hashIdentifier(`${accountId}:${ev.message_id}`);
-  await emitHubEvent(accountId, ev);
+  if (toWp) await emitHubEvent(accountId, ev);
+  if (toCake) {
+    try {
+      await emitHubEvent(accountId, { event: "bizcity_touch", ...buildFbTouch({ id: acc.id, label: acc.label, fbUid: acc.fbUid }, ev) });
+    } catch (err) {
+      log.warn({ accountId, err: err instanceof Error ? err.message : String(err) }, "Không dựng được bizcity_touch Facebook - bỏ qua");
+    }
+  }
   void donCu();
   return "forwarded";
 }

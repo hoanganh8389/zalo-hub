@@ -75,9 +75,20 @@ export function wireBody(event: HubEvent): unknown {
   return event;
 }
 
+/** W3C traceparent ổn định theo eventId (gửi lại cùng trace) + khoá chống trùng của Hub. */
+export function touchHeaders(event: Extract<HubEvent, { event: "bizcity_touch" }>, accountId: string): Record<string, string> {
+  const h = createHash("sha256").update(event.eventId).digest("hex");
+  return {
+    "x-bizcity-account-id": accountId,
+    "x-bizcity-contract": "bizcity_touch@1",
+    "idempotency-key": `${event.docKey}|${event.version}`,
+    traceparent: `00-${h.slice(0, 32)}-${h.slice(32, 48)}-01`,
+  };
+}
+
 export async function postHubEvent(
   event: HubEvent,
-  tenant: { keyId: number; clientInstanceId: string },
+  tenant: { keyId: number; clientInstanceId: string; accountId?: string },
   options: HubClientOptions = {},
 ): Promise<{ status: number; body: unknown }> {
   const url = eventUrl(event.event, options.baseUrl);
@@ -101,6 +112,8 @@ export async function postHubEvent(
         // X-BizCity-Request-Id khi relay - cell không có request_id riêng
         // nên dùng trace_id/hash event, ổn định qua các lần thử lại.
         "x-bizcity-request-id": traceId,
+        // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-5 — bizcity_touch@1: thân không mang id nội bộ ⇒ Hub tra số bằng header (router PHASE-0.3 H2)
+        ...(event.event === "bizcity_touch" ? touchHeaders(event, tenant.accountId ?? "") : {}),
       },
       body: JSON.stringify(wireBody(event)),
       signal: ctl.signal,

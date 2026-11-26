@@ -21,6 +21,8 @@ export type TenantRow = {
   configAppliedAt: string | null;
   /** PHASE-017 D017-5 — nền tảng site đã khai nhận được (config_bundle 1.3). Rỗng = chỉ Zalo. */
   acceptsPlatforms: string[];
+  /** [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-6 — đích phát tin (config_bundle `targets`). Rỗng = chỉ site WP (như cũ). */
+  deliveryTargets: string[];
   createdAt: string;
   updatedAt: string;
 };
@@ -33,6 +35,7 @@ type Row = {
   config_version: number;
   config_applied_at: string | null;
   accepts_platforms?: string | null;
+  delivery_targets?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -45,6 +48,7 @@ const toRow = (r: Row): TenantRow => ({
   configVersion: Number(r.config_version),
   configAppliedAt: r.config_applied_at,
   acceptsPlatforms: (r.accepts_platforms ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+  deliveryTargets: (r.delivery_targets ?? "").split(",").map((x) => x.trim()).filter(Boolean),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -157,6 +161,18 @@ export async function advanceConfigVersion(keyId: number, version: number): Prom
 export async function setAcceptedPlatforms(keyId: number, platforms: readonly string[]): Promise<void> {
   const v = [...new Set(platforms.map((p) => p.trim()).filter(Boolean))].sort().join(",");
   await getDb().run("UPDATE tenants SET accepts_platforms = ?, updated_at = ? WHERE key_id = ?", [v, nowIso(), keyId]);
+}
+
+/** [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-6 — ghi đích phát tin (D018-2). Chỉ nhận `wp`, `cake`; `wp` là mặc định ngầm nên không lưu. */
+export const DELIVERY_TARGETS = ["wp", "cake"] as const;
+export async function setDeliveryTargets(keyId: number, targets: readonly string[]): Promise<void> {
+  const v = [...new Set(targets.map((t) => t.trim()).filter((t) => t === "cake"))].sort().join(",");
+  await getDb().run("UPDATE tenants SET delivery_targets = ?, updated_at = ? WHERE key_id = ?", [v, nowIso(), keyId]);
+}
+
+/** Tenant có bật Open CRM (Cake) không — chỉ khi đó cell phát bizcity_touch@1. */
+export async function tenantTargetsCake(keyId: number): Promise<boolean> {
+  return (await getTenant(keyId))?.deliveryTargets.includes("cake") ?? false;
 }
 
 export async function tenantAcceptsPlatform(keyId: number, platform: string): Promise<boolean> {

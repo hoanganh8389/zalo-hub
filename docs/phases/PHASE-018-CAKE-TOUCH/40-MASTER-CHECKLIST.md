@@ -1,4 +1,4 @@
-# PHASE-018 — Checklist
+☑ |☑ |☑ |# PHASE-018 — Checklist
 <!-- [2026-11-26 09:56 AM Johnny Chu - Chu Hoàng Anh] PHASE-018 — nguồn trạng thái duy nhất của việc con S018-* -->
 
 | Mã | Đợt | Việc | TT |
@@ -15,9 +15,11 @@
 | S018-10 | W2 | số thử: 20 vào / 20 ra đúng trong DB Cake; tắt Cake 10 phút không mất, không trùng | ☐ |
 | S018-11 | W3 | Facebook cá nhân: `buildBizcityTouch` nhận tin `platform=facebook_personal` (`fbUid`, `mid.$…`, `encryption` theo cờ `e2ee`); `/channel/v1/commands` nhận `channel=facebook_personal` — open-cake 25-KET-NOI-KENH §3a K2 <!-- [2026-11-26 05:40 PM Johnny Chu - Chu Hoàng Anh] KN-2 --> | ☐ |
 | S018-13 | W3 | **năng lực kênh đủ** (open-cake 25-KET-NOI-KENH §3b, hợp đồng 0.2) <!-- [2026-11-26 06:01 PM Johnny Chu - Chu Hoàng Anh] KN-4 -->: điền `sender.avatarRef`; `directory.sync` (`getAllFriends`, `getAllGroups`, `getGroupInfo`, `getGroupMembersInfo`) ⇒ touch `profile.updated` / `thread.updated` `backfill: true`; `contact.find` (`findUser`); trích dẫn / @nhắc; `message.revoke` (`undo`); `reaction.add`; báo `capabilities` theo tài khoản (FB thiếu gì thì không khai) | ☐ |
-| S018-12 | W4 | **bản gọn `zalo-hub-connector` cho Open CRM Tự cài** <!-- [2026-11-26 06:05 PM Johnny Chu - Chu Hoàng Anh] KN-3 -->: điểm vào riêng `src/connector/main.ts` + Dockerfile target `connector`, **chỉ** zca + fbchat-v2 + hàng gửi / chống trùng + API đăng nhập (QR, mật khẩu FB); **không** nạp trợ lý, agent, LLM, MCP, harness, bảng điều khiển, Hub sink. `CAKE_URL` + `CAKE_CONNECTOR_SECRET` ⇒ phát touch thẳng Cake (ký HMAC), `/channel/v1/commands` nhận chữ ký khoá nối — open-cake 25-KET-NOI-KENH §3a K4 | ☐ |
+| S018-12 | W4 | **bản gọn `zalo-hub-connector` cho Open CRM Tự cài** <!-- [2026-11-26 06:01 PM Johnny Chu - Chu Hoàng Anh] KN-3 -->: điểm vào riêng `src/connector/main.ts` + Dockerfile target `connector`, **chỉ** zca + fbchat-v2 + hàng gửi / chống trùng + API đăng nhập (QR, mật khẩu FB); **không** nạp trợ lý, agent, LLM, MCP, harness, bảng điều khiển, Hub sink. `CAKE_URL` + `CAKE_CONNECTOR_SECRET` ⇒ phát touch thẳng Cake (ký HMAC), `/channel/v1/commands` nhận chữ ký khoá nối — open-cake 25-KET-NOI-KENH §3a K4 | ☐ |
 
 ## Nhật ký
+
+- 2026-11-26 08:29 PM: <!-- [2026-11-26 08:29 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 --> **K1 + K2 có mã.** S018-6: migration `066_tenant_delivery_targets`, `setDeliveryTargets` / `tenantTargetsCake`, config_bundle `targets` (lạ ⇒ `ignored`). S018-5: `emitCakeTouch` ở 3 chỗ phát `inbound_forward`, không ném lỗi ra đường tin đến; gửi Hub kèm `X-BizCity-Account-Id`, `Idempotency-Key = docKey|version`, `traceparent`. S018-11: `buildFbTouch`, `handleFbInbound` hai đích độc lập (WP theo `accepts_platforms`, Cake theo `targets`). Test: `cake-touch-emit.test.ts` 5/5, `bizcity-touch.test.ts` 8/8, `fb-inbound.test.ts` 10/10, các bộ liên quan 164/164; tsc không lỗi mới (29 lỗi cũ trong test). Chạy cả bộ song song bị hết giờ ⇒ 4 file route đỏ do tải; chạy riêng đạt 30/30 cả nhánh lẫn main.
 
 - 2026-11-26: chủ — máy kết nối gọn nhưng **đủ năng lực kênh** (danh bạ, nhóm, tên, ảnh, mọi năng lực Zalo / FB) ⇒ thêm S018-13; S018-12 đóng gói gọn dùng chung mã kênh nên có đủ S018-13.
 

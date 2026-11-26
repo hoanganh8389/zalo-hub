@@ -91,6 +91,28 @@ describe("handleFbInbound (DB thật)", () => {
     assert.equal(await handleFbInbound(ACC.id, msg("mid.2")), "not_accepted");
   });
 
+  // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-11 — hai đích độc lập: WP theo accepts_platforms, Open CRM theo targets
+  it("site WP chưa nhận FB nhưng tenant bật cake ⇒ chỉ phát bizcity_touch facebook_personal", async () => {
+    await app.request("/wp/config", { method: "PUT", headers: hdr(KEY), body: JSON.stringify({ contract: "zalo-hub-bridge/1.3", version: 3, key_id: KEY, accounts: [], accepts_platforms: [], targets: ["cake"] }) });
+    const { handleFbInbound } = await import("./fb-inbound.js");
+    assert.equal(await handleFbInbound(ACC.id, msg("mid.4")), "forwarded");
+    const rows = (await outboxRows()).filter((r) => r.account_id === ACC.id && JSON.stringify(r.payload).includes("mid.4"));
+    assert.deepEqual(rows.map((r) => r.event), ["bizcity_touch"]);
+    const t = rows[0]!.payload as unknown as { channel: string; docKey: string; channelAccount: { externalAccountId: string } };
+    assert.equal(t.channel, "facebook_personal");
+    assert.equal(t.channelAccount.externalAccountId, ACC.fbUid);
+    assert.match(t.docKey, /^facebook_personal|/);
+  });
+
+  it("cả hai đích ⇒ inbound_forward cho WP + bizcity_touch cho Cake; phát lại ⇒ duplicate, không thêm", async () => {
+    await app.request("/wp/config", { method: "PUT", headers: hdr(KEY), body: JSON.stringify({ contract: "zalo-hub-bridge/1.3", version: 4, key_id: KEY, accounts: [], accepts_platforms: ["facebook_personal"], targets: ["wp", "cake"] }) });
+    const { handleFbInbound } = await import("./fb-inbound.js");
+    assert.equal(await handleFbInbound(ACC.id, msg("mid.5")), "forwarded");
+    assert.equal(await handleFbInbound(ACC.id, msg("mid.5")), "duplicate");
+    const rows = (await outboxRows()).filter((r) => r.account_id === ACC.id && JSON.stringify(r.payload).includes("mid.5"));
+    assert.deepEqual(rows.map((r) => r.event).sort(), ["bizcity_touch", "inbound_forward"]);
+  });
+
   it("số Zalo / nick lạ ⇒ no_account", async () => {
     const { handleFbInbound } = await import("./fb-inbound.js");
     assert.equal(await handleFbInbound("khong-co", msg("mid.3")), "no_account");

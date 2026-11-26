@@ -8,7 +8,10 @@ import { env } from "../config/env.js";
 import { createLogger } from "../shared/logger.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
 import { sendUsageRows } from "../brain-core/usage/batch-sender.js";
-import { getTenant } from "../tenant/tenant-store.js";
+import { getTenant, tenantTargetsCake } from "../tenant/tenant-store.js";
+import type { AccountConfig } from "../config/account-store.js";
+import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
+import { buildBizcityTouch, type TouchOrigin } from "./bizcity-touch.js";
 import type { DbExecutor } from "../db/index.js";
 import type { HubEvent } from "./events.js";
 import { HubClientError, postHubEvent, type HubClientOptions } from "./hub-client.js";
@@ -92,6 +95,21 @@ export async function enqueueHubEventTx(tx: DbExecutor, tenantId: number, accoun
   return enqueueOutbox(tenantId, accountId, event, tx);
 }
 
+/**
+ * [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-5 — phát bizcity_touch@1 SONG SONG inbound_forward khi tenant bật `cake` (D018-2); mặc định không làm gì.
+ * Không bao giờ ném lỗi ra đường tin đến: lỗi dựng / đọc tenant chỉ ghi log. Tin vọng của lệnh Cake (origin `cake`, D018-4) không vào đây.
+ */
+export async function emitCakeTouch(account: Pick<AccountConfig, "id" | "label" | "zaloUid">, msg: ParsedMessage, origin: TouchOrigin): Promise<number | null> {
+  try {
+    const keyId = tenantIdOf(account.id);
+    if (!hubSinkEnabled() || keyId <= 0 || !(await tenantTargetsCake(keyId))) return null;
+    return await emitHubEvent(account.id, { event: "bizcity_touch", ...buildBizcityTouch(account, msg, origin) });
+  } catch (err) {
+    log.warn({ err: err instanceof Error ? err.message : String(err), accountId: account.id }, "Không dựng được bizcity_touch - bỏ qua, inbound_forward vẫn đi");
+    return null;
+  }
+}
+
 /** Đánh thức worker outbox (sau commit của giao dịch đã xếp event) */
 export function kickOutbox(): void {
   void drainOutbox();
@@ -132,7 +150,7 @@ async function guiMot(row: OutboxRow): Promise<boolean> {
   }
   const post = deps.post ?? postHubEvent;
   try {
-    await post(row.payload, { keyId: tenant.keyId, clientInstanceId: tenant.clientInstanceId }, deps.clientOptions);
+    await post(row.payload, { keyId: tenant.keyId, clientInstanceId: tenant.clientInstanceId, accountId: row.accountId }, deps.clientOptions);
     await markOutboxSent(row.id);
     return true;
   } catch (err) {

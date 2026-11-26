@@ -35,7 +35,7 @@ import { recordSelfEcho } from "./self-echo-registry.js";
 import { resolveBatchStickers } from "./sticker-resolver.js";
 import { describeForHistory, parseIncomingMessage, type ParsedMessage } from "./zalo-message-parser.js";
 import { buildInboundForward } from "../hub-sink/inbound-forward.js";
-import { emitHubEvent, isHubAccount } from "../hub-sink/hub-sink.js";
+import { emitCakeTouch, emitHubEvent, isHubAccount } from "../hub-sink/hub-sink.js";
 import { ownSendInFlight, takeOutboundOrigin, whenOwnSendsSettle } from "../hub-sink/outbound-origin-registry.js";
 import { lyDoChanBot } from "./bot-gate.js";
 import { startTurnContext } from "../brain-core/context/prefetch.js";
@@ -109,11 +109,13 @@ export async function routeIncomingMessage(
           const sau = takeOutboundOrigin(acc.id, msg.msgId);
           if (sau !== "bot") {
             await emitHubEvent(acc.id, buildInboundForward(acc, msg, sau === "crm" ? "crm" : "native_zalo", "self", await groupNameForForward(acc.id, api, msg)));
+            await emitCakeTouch(acc, msg, sau === "crm" ? "crm" : "native_zalo"); // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-5
           }
         })
         .catch((err) => log.warn({ err: String(err) }, "Không xử lý được tiếng vọng đến sớm"));
     } else if (nguon !== "bot") {
       await emitHubEvent(config.id, buildInboundForward(config, msg, nguon === "crm" ? "crm" : "native_zalo", "self", await groupNameForForward(config.id, api, msg)));
+      await emitCakeTouch(config, msg, nguon === "crm" ? "crm" : "native_zalo"); // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-5
     }
   }
 
@@ -185,6 +187,7 @@ export async function routeIncomingMessage(
   // outbox trước, worker gửi sau, không chặn đường tin.
   if (!msg.isSelf && msg.threadId && isHubAccount(config.id)) {
     await emitHubEvent(config.id, buildInboundForward(config, msg, "customer", decision.respond ? "" : decision.reason, await groupNameForForward(config.id, api, msg)));
+    await emitCakeTouch(config, msg, "customer"); // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-5
   }
   // [2026-10-19 10:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 W3 — sổ ghi chép nhóm: đếm tin của nhóm ĐANG THEO DÕI (mọi tin, kể cả không @); đủ N / im 2 giờ ⇒ job ghi brief (không chặn tin)
   if (msg.isGroup && !msg.isSelf && msg.threadId) noteGroupMessage(config, msg.threadId);

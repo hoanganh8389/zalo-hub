@@ -92,6 +92,28 @@ describe("buildBizcityTouch", () => {
     assert.deepEqual(wire, body);
   });
 
+  it("Facebook cá nhân (fixture fb017 1.3) ⇒ facebook_personal, fbUid, mid; E2EE ⇒ encryption giải ở Cell; tin mình gửi ⇒ message.sent", async () => {
+    // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-11
+    const { readFileSync } = await import("node:fs");
+    const fx = JSON.parse(readFileSync("contracts/fixtures/fb017/inbound_forward.facebook.json", "utf8")) as { account: { id: string; label: string; fbUid: string }; event: never };
+    const b = t.buildFbTouch(fx.account, fx.event, { eventId: EV });
+    assert.deepEqual(b, {
+      contract: "bizcity_touch@1", eventId: EV, type: "message.received", occurredAt: "2025-11-24T16:00:00.000Z", source: "cell:zh-local-1",
+      docKey: "facebook_personal|100089000000001|100089000000777|mid.$cAAAfb017", version: 1, channel: "facebook_personal",
+      channelAccount: { externalAccountId: "100089000000001", kind: "personal" },
+      thread: { externalThreadId: "100089000000777", kind: "dm", anchor: null },
+      sender: { scope: "global", externalId: "100089000000777", displayName: null, avatarRef: null },
+      direction: "inbound", content: { type: "text", text: "Shop ơi còn size M không?", attachments: [] },
+      hints: { phone: null, email: null, privateReplyOf: null }, encryption: { e2ee: false, decryptedOnCell: false }, delivery: null, history: { backfill: false, cursor: null },
+    });
+    const e2 = t.buildFbTouch(fx.account, { ...(fx.event as object), e2ee: true } as never, { eventId: EV });
+    assert.deepEqual(e2.encryption, { e2ee: true, decryptedOnCell: true });
+    const mine = t.buildFbTouch(fx.account, { ...(fx.event as object), origin: "native_zalo", is_self: 1 } as never, { eventId: EV });
+    assert.deepEqual([mine.type, mine.direction, mine.sender.externalId], ["message.sent", "outbound", "100089000000001"]);
+    const img = t.buildFbTouch(fx.account, { ...(fx.event as object), message_type: "image", image_url: "https://scontent/x.jpg", message_text: "" } as never, { eventId: EV });
+    assert.deepEqual([img.content.type, img.content.attachments], ["image", [{ type: "image", ref: "https://scontent/x.jpg" }]]);
+  });
+
   it("eventId: ULID 26 ký tự Crockford, khác nhau mỗi lần dựng (outbox giữ nguyên khi gửi lại)", () => {
     const ids = new Set(Array.from({ length: 50 }, () => t.newEventId()));
     assert.equal(ids.size, 50);

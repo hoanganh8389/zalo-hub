@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { AccountConfig } from "../config/account-store.js";
 import { env } from "../config/env.js";
 import type { ParsedMessage } from "../zalo/zalo-message-parser.js";
+import type { InboundForwardEvent } from "./events.js";
 
 /**
  * [2026-11-26 03:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-4 — dựng `bizcity_touch@1` (Open Cake, hợp đồng chủ: open-cake docs/contracts/BIZCITY-TOUCH-v1.md)
@@ -19,7 +20,7 @@ export type BizcityTouchBody = {
   source: string;
   docKey: string;
   version: number;
-  channel: "zalo_personal";
+  channel: "zalo_personal" | "facebook_personal";
   channelAccount: { externalAccountId: string; kind: "personal" };
   thread: { externalThreadId: string; kind: "dm" | "group_thread"; anchor: null };
   sender: { scope: "global"; externalId: string; displayName: string | null; avatarRef: null };
@@ -30,7 +31,7 @@ export type BizcityTouchBody = {
     attachments: { type: "image" | "file" | "audio"; ref: string; name?: string }[];
   };
   hints: { phone: null; email: null; privateReplyOf: null; surrogate?: true };
-  encryption: { e2ee: false; decryptedOnCell: false };
+  encryption: { e2ee: boolean; decryptedOnCell: boolean };
   delivery: null;
   history: { backfill: false; cursor: null };
 };
@@ -48,6 +49,49 @@ export function newEventId(nowMs = Date.now(), rnd: Buffer = randomBytes(10)): s
 }
 
 const clean = (s: string) => s.replace(/\|/g, "_"); // docKey dùng `|` làm dấu ngăn
+
+/**
+ * [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-11 — Facebook cá nhân: dựng touch từ `inbound_forward` FB đã chuẩn hoá (`buildFbInboundForward`, chỉ chat 1-1).
+ * `externalAccountId` = `fbUid` của nick; tin E2EE được giải ở Cell (khoá không rời Cell) ⇒ `encryption {e2ee, decryptedOnCell}` theo cờ.
+ * Tệp của tin E2EE không có URL (đã thành nhãn "[Ảnh — mở Messenger để xem]") nên chỉ có chữ.
+ */
+export function buildFbTouch(
+  account: { id: string; label: string; fbUid?: string },
+  ev: InboundForwardEvent,
+  opts: { eventId?: string; nowMs?: number } = {},
+): BizcityTouchBody {
+  const ownUid = account.fbUid || account.id;
+  const inbound = ev.origin === "customer";
+  const e2ee = ev.e2ee === true;
+  const attachments: BizcityTouchBody["content"]["attachments"] = [
+    ...(ev.image_url ? [{ type: "image" as const, ref: ev.image_url }] : []),
+    ...(ev.file_url ? [{ type: "file" as const, ref: ev.file_url, ...(ev.file_name ? { name: ev.file_name } : {}) }] : []),
+  ];
+  const text = ev.message_text;
+  const type: BizcityTouchBody["content"]["type"] = ev.message_type === "image" ? "image" : ev.message_type === "file" ? "file" : text ? "text" : "none";
+  const atMs = ev.message_time > 0 ? ev.message_time * 1000 : (opts.nowMs ?? Date.now());
+  return {
+    contract: "bizcity_touch@1",
+    eventId: opts.eventId ?? newEventId(opts.nowMs),
+    type: inbound ? "message.received" : "message.sent",
+    occurredAt: new Date(atMs).toISOString(),
+    source: `cell:${env.CELL_ID}`,
+    docKey: `facebook_personal|${clean(ownUid)}|${clean(ev.thread_id)}|${clean(ev.message_id)}`,
+    version: 1,
+    channel: "facebook_personal",
+    channelAccount: { externalAccountId: ownUid, kind: "personal" },
+    thread: { externalThreadId: ev.thread_id, kind: "dm", anchor: null },
+    sender: inbound
+      ? { scope: "global", externalId: ev.from_user_id, displayName: ev.from_user_name || null, avatarRef: null }
+      : { scope: "global", externalId: ownUid, displayName: account.label || null, avatarRef: null },
+    direction: inbound ? "inbound" : "outbound",
+    content: { type, text: text ? text.slice(0, 20000) : null, attachments },
+    hints: { phone: null, email: null, privateReplyOf: null },
+    encryption: { e2ee, decryptedOnCell: e2ee },
+    delivery: null,
+    history: { backfill: false, cursor: null },
+  };
+}
 
 export function buildBizcityTouch(
   account: Pick<AccountConfig, "id" | "label" | "zaloUid">,
