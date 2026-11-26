@@ -90,8 +90,9 @@ export function buildFbInboundForward(
     thread_id: peer,
     is_group: false,
     from_user_id: laMinh ? peer : sender,
-    // Bridge không gửi tên người gửi ⇒ để trống, site giữ tên cũ / hiện uid (lấy hồ sơ để P2)
-    from_user_name: "",
+    // [2026-11-26 Johnny Chu - Chu Hoàng Anh] chạy thật: tin vào hộp thư hiện "Zalo 982373" vì tên để trống. Tin THƯỜNG có `threadName` (bridge điền từ bộ nhớ đệm thread);
+    // chat 1-1 ⇒ đó là tên người đối diện. Chỉ dùng cho tin ĐẾN (không phải tin mình gửi) và không E2EE (sự kiện E2EE không có trường này). Chưa có tên ⇒ rỗng, site tự đặt nhãn dự phòng.
+    from_user_name: !laMinh && !e2ee ? s(d.threadName).trim().slice(0, 120) : "",
     conversation_id: peer,
     message_id: msgId,
     message_text: text.trim() ? text : k.nhan,
