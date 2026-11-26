@@ -2,14 +2,17 @@
 // Mọi yêu cầu: Authorization: Bearer CAKE_CONNECTOR_KEY. POST có thân thêm X-Bizcity-Signature (HMAC thân bằng CAKE_CONNECTOR_SECRET, lệch ≤ 300 s) — cùng khuôn Cake ⇄ Hub.
 //   GET  /health                       trạng thái + số đang chạy
 //   GET  /accounts · POST /accounts    danh sách / thêm số (bước ③ của 4 bước)
-//   POST /accounts/:id/qr · GET …/qr   bắt đầu / xem QR đăng nhập
+//   POST /accounts/:id/qr · GET …/qr   bắt đầu / xem QR đăng nhập (Zalo)
+//   POST /accounts {label, platform:"facebook_personal"} · POST /accounts/:id/fb-login {action:start|submit|wait|cancel|cookies} · GET …/fb-login-status   Facebook cá nhân (W4b-2)
 //   POST /channel/v1/commands          bizcity_channel_command@1 0.2 — tài khoản = channelAccount.cellRef (Tự cài: id số trên máy kết nối)
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { getAccount, listAccounts } from "../config/account-store.js";
 import { directoryGuard, directorySync, findByPhone, revokeOrReact, sendLight, type CommandLike } from "../channel/command-ops.js";
+import { isFbAccountRunning } from "../facebook/fb-account-manager.js";
 import { createLogger } from "../shared/logger.js";
+import { fbLoginStep, fbLoginView, sendFb } from "./fb.js"; // [2026-11-26 10:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 W4b-2 — Facebook cá nhân
 import { addAccount, listRunning, qrStatus, runningApi, startQr } from "./accounts.js";
 import { CONNECTOR_TENANT, queueTouch, type CakeTarget } from "./cake-sink.js";
 
@@ -43,21 +46,40 @@ export function buildConnectorApp(t: Pick<CakeTarget, "key" | "secret">): Hono {
     await next();
   });
   app.get("/health", (c) => c.json({ ok: true, mode: "connector", accounts: listRunning() }));
-  app.get("/accounts", async (c) => c.json({ ok: true, accounts: (await listAccounts()).map((a) => ({ id: a.id, label: a.label, platform: a.platform, status: a.status, zaloUid: a.zaloUid || null, running: Boolean(runningApi(a.id)) })) }));
+  app.get("/accounts", async (c) => c.json({ ok: true, accounts: (await listAccounts()).map((a) => ({ id: a.id, label: a.label, platform: a.platform, status: a.status, zaloUid: a.zaloUid || null, fbUid: a.fbUid || null, running: a.platform === "facebook_personal" ? isFbAccountRunning(a.id) : Boolean(runningApi(a.id)) })) }));
   app.post("/accounts", async (c) => {
-    const b = (await c.req.json().catch(() => ({}))) as { label?: unknown };
-    const a = await addAccount(String(b.label ?? "Zalo"));
+    const b = (await c.req.json().catch(() => ({}))) as { label?: unknown; platform?: unknown };
+    const fb = b.platform === "facebook_personal";
+    const a = await addAccount(String(b.label ?? (fb ? "Facebook" : "Zalo")), fb ? "facebook_personal" : "zalo_personal");
     return c.json({ ok: true, account: { id: a.id, label: a.label } });
   });
   app.post("/accounts/:id/qr", async (c) => ((await getAccount(c.req.param("id"))) ? c.json({ ok: true, ...qrStatusOf(startQr(c.req.param("id")), c.req.param("id")) }) : bad(c, 404, "account_not_found", "Không có số này")));
   app.get("/accounts/:id/qr", (c) => c.json({ ok: true, ...qrStatus(c.req.param("id")) }));
+  app.post("/accounts/:id/fb-login", async (c) => {
+    const acc = await getAccount(c.req.param("id"));
+    if (!acc) return bad(c, 404, "account_not_found", "Không có số này");
+    const r = await fbLoginStep(acc, await c.req.json().catch(() => null));
+    return c.json(r.body, r.status as 200);
+  });
+  app.get("/accounts/:id/fb-login-status", async (c) => {
+    const acc = await getAccount(c.req.param("id"));
+    if (!acc) return bad(c, 404, "account_not_found", "Không có số này");
+    return c.json({ ok: true, login: fbLoginView(acc.id), account_status: acc.status });
+  });
   app.post("/channel/v1/commands", async (c) => {
     const p = Cmd.safeParse(await c.req.json().catch(() => null));
     if (!p.success) return bad(c, 400, "invalid_command", p.error.issues[0]?.path.join(".") ?? "thân sai");
     const cmd = p.data as unknown as CommandLike & { channelAccount: { cellRef: string } };
     const acc = await getAccount(cmd.channelAccount.cellRef);
     if (!acc) return bad(c, 404, "account_not_found", "Không có số này trên máy kết nối");
-    if (acc.platform === "facebook_personal") return bad(c, 400, "operation_unsupported", "Facebook cá nhân trên máy kết nối: đợt W4b");
+    if (acc.platform === "facebook_personal") {
+      // KN-CAP-2: Facebook cá nhân chỉ chữ 1-1 — không thu hồi / thả tim / đồng bộ danh bạ / tìm SĐT (Cake chỉ hiện nút theo capabilities)
+      if (cmd.operation === "account.test") return isFbAccountRunning(acc.id) ? c.json({ accepted: true }, 202) : bad(c, 409, "no_session", "Nick Facebook chưa kết nối — đăng nhập ở bước ③");
+      if (cmd.operation !== "message.send") return bad(c, 400, "operation_unsupported", `${cmd.operation} chưa hỗ trợ Facebook cá nhân`);
+      if (!cmd.target.externalThreadId) return bad(c, 400, "invalid_command", "message.send cần target.externalThreadId");
+      if (!isFbAccountRunning(acc.id)) return bad(c, 409, "no_session", "Nick Facebook chưa kết nối — đăng nhập ở bước ③");
+      bg("message.send", sendFb(acc, cmd)); return c.json({ accepted: true }, 202);
+    }
     const api = runningApi(acc.id);
     if (!api) return bad(c, 409, "no_session", "Số chưa đăng nhập — quét QR ở bước ③");
     const emit = queueTouch;

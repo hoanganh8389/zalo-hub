@@ -24,15 +24,12 @@ interface Running {
 
 const running = new Map<string, Running>();
 let deps: FbManagerDeps = macDinhFbDeps;
-// Mặc định: đường tin vào thật (017.5). Nạp trễ để module này không mở DB lúc import (luật test của repo).
-let onInbound: FbInboundHandler = (id, e) => {
-  void import("./fb-inbound.js")
-    .then((m) => m.handleFbInbound(id, e))
-    .then((kq) => dem(id, `inbound.${kq}`))
-    .catch((err) => { dem(id, "inbound.error"); deps.log("warn", id, `tin vào lỗi: ${(err as Error).message}`); });
-};
+// [2026-11-26 10:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 W4b-2 — module này KHÔNG còn biết đường tin vào nào (trước đây import động fb-inbound.js ⇒ kéo hub-sink + agent vào máy kết nối gọn).
+// Cell đăng ký handler ở fb-cell-wiring.ts; máy kết nối gọn đăng ký ở connector/fb.ts. Chưa đăng ký ⇒ chỉ đếm, không phát (không mất âm thầm: counts["inbound.unwired"]).
+let onInbound: FbInboundHandler = (id) => dem(id, "inbound.unwired");
 
-function dem(id: string, k: string): void {
+/** Đếm theo nick cho /wp/diagnostics (chỉ đếm, không nội dung) — nơi đăng ký handler dùng để ghi kết quả xử lý tin vào. */
+export function dem(id: string, k: string): void {
   const r = running.get(id);
   if (r) r.counts[k] = (r.counts[k] ?? 0) + 1;
 }

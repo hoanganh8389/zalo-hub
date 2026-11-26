@@ -3,10 +3,10 @@
 // @axis twin-agent-axis@1 seam fb-inbound
 import { getAccount } from "../config/account-store.js";
 import { env } from "../config/env.js";
-import { getDb, nowIso } from "../db/index.js";
 import { emitHubEvent } from "../hub-sink/hub-sink.js";
 import { hashIdentifier } from "../hub-sink/hub-client.js";
 import { takeOutboundOrigin, whenOwnSendsSettle } from "../hub-sink/outbound-origin-registry.js";
+import { claimFbInbound, donCu } from "./fb-seen.js";
 import { rememberFbThread } from "./fb-threads.js";
 import { createLogger } from "../shared/logger.js";
 import { tenantAcceptsPlatform, tenantTargetsCake } from "../tenant/tenant-store.js";
@@ -16,27 +16,8 @@ import { buildFbInboundForward } from "./fb-message-parser.js";
 import type { FbBridgeEvent } from "./fb-rpc-process.js";
 
 const log = createLogger("fb-inbound");
-const GIU_NGAY = 7;
-let lanDonCuoi = 0;
-
+export { claimFbInbound };
 export type FbInboundOutcome = "forwarded" | "duplicate" | "skipped" | "not_accepted" | "no_account";
-
-/** true = lần đầu thấy tin này. Bridge nối lại phát lại tin cũ ⇒ false (S5). */
-export async function claimFbInbound(tenantId: number, accountId: string, messageId: string): Promise<boolean> {
-  const db = getDb();
-  const sql = db.dialect === "sqlite"
-    ? "INSERT OR IGNORE INTO fb_inbound_seen (tenant_id, account_id, external_message_id, seen_at) VALUES (?, ?, ?, ?)"
-    : "INSERT IGNORE INTO fb_inbound_seen (tenant_id, account_id, external_message_id, seen_at) VALUES (?, ?, ?, ?)";
-  const r = await db.run(sql, [tenantId, accountId, messageId.slice(0, 191), nowIso()]);
-  return r.changes > 0;
-}
-
-async function donCu(): Promise<void> {
-  if (Date.now() - lanDonCuoi < 3_600_000) return;
-  lanDonCuoi = Date.now();
-  const truoc = new Date(Date.now() - GIU_NGAY * 86_400_000).toISOString();
-  await getDb().run("DELETE FROM fb_inbound_seen WHERE seen_at < ?", [truoc]).catch(() => undefined);
-}
 
 export async function handleFbInbound(accountId: string, e: FbBridgeEvent): Promise<FbInboundOutcome> {
   const acc = await getAccount(accountId);

@@ -173,6 +173,8 @@ void Promise.all([import("./jobs/job-store.js"), import("./jobs/quest-runner.js"
 // PHASE-0.85 §Z6 (S85-A10): đánh giá cảnh báo vận hành mỗi 5 phút - no-op êm khi chưa có tenant nào
 startAlertEvaluator();
 
+// [2026-11-26 10:34 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 W4b-2 — đường tin vào Facebook của Cell (trước đây fb-account-manager tự import động; giờ đăng ký ở đây, sớm hơn mọi lượt nối nick)
+void import("./facebook/fb-cell-wiring.js").then((m) => m.wireCellFbInbound()).catch((err) => logger.warn({ err }, "Facebook cá nhân: không đăng ký được đường tin vào"));
 startAllAccounts()
   // Scheduler cần account đã sẵn sàng để lấy api lúc dispatch - khởi động SAU,
   // không phải song song. SCHEDULER_ENABLED=false thì hàm này tự no-op.
