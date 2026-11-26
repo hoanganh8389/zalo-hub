@@ -1342,7 +1342,7 @@ Rà 29 tham số: tất cả đều đọc LẠI mỗi lần dùng (trong hàm h
 
 - ~~Gửi tin hàng loạt / campaign CRM: tỉ lệ khóa nick cao nhất~~ — <!-- [2026-10-28 02:11 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 D146-00 --> **đã mở lại 2026-10-28** (chủ: chủ số tự chịu rủi ro), xem `core/channel-gateway/docs/PHASE-0.146-GROUP-BROADCAST-SCHEDULE/`.
 - Tool chuyển tiền/thanh toán nối vào agent: rủi ro prompt injection
-- Kênh Facebook (fbchat-v2): chờ Zalo ổn định đã
+- ~~Kênh Facebook (fbchat-v2): chờ Zalo ổn định đã~~ — **đảo 2026-11-24 (chủ, Q017-1: làm ngay)**: Facebook cá nhân làm ở `src/facebook/`, mặc định tắt (`FB_PERSONAL_ENABLED`), bridge Go ở repo công khai `bizcity-fb-bridge`. Fanpage vẫn không đi đường này. Kế hoạch: `bizcity-twin-crm/docs/phases/PHASE-017-FACEBOOK-CA-NHAN-ZALO-HUB/`
 
 ### Dọn 5 mục treo về quan sát và test (2026-07-29)
 

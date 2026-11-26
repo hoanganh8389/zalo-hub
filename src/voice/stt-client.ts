@@ -71,7 +71,8 @@ export async function transcribeAudio(
   if (!isSttConfigured(cfg)) {
     throw new Error("Chưa cấu hình đủ base URL + model + API key cho Speech to Text");
   }
-  const url = `${cfg.baseUrl.replace(/\/+$/, "")}/v1/audio/transcriptions`;
+  // [2026-11-26 Johnny Chu - Chu Hoàng Anh] chấp nhận base URL nhập kèm /v1 (https://api.openai.com/v1) - trước đây thành /v1/v1/… (404)
+  const url = `${cfg.baseUrl.trim().replace(/\/+$/, "").replace(/\/v1$/i, "")}/v1/audio/transcriptions`;
 
   const form = new FormData();
   // `Blob` từ Buffer - Node có sẵn (global), không cần thư viện multipart thêm.

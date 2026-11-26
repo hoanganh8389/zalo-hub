@@ -1,5 +1,34 @@
 # zalo-hub (Libe-Zalo fork) — production image. Build context = this directory.
 # Compiles TypeScript (tsconfig.build.json) and the dashboard UI (web/dist), then runs plain `node`.
+
+# [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z11 — binary Facebook cá nhân (tiến trình con, JSON-RPC stdio), dựng từ repo công khai
+# bizcity-fb-bridge (AGPL-3.0, Q017-3) ghim đúng commit; repo đó ghim tiếp fbchat-v2 + mautrix-meta. Mã Cell không liên kết mã AGPL.
+# Chỉ chạy khi FB_PERSONAL_ENABLED=true (mặc định tắt). Đổi FB_BRIDGE_SHA chỉ sau khi spike S1–S7 PASS với bản mới.
+FROM golang:1.26-bookworm AS fbbridge
+ARG FB_BRIDGE_REPO=https://github.com/hoanganh8389/bizcity-fb-bridge.git
+ARG FB_BRIDGE_SHA=31753589bc0cc8c4acf7773c8fd8ef66854efe3f
+ARG FBCHAT_REPO=https://github.com/m008v/fbchat-v2.git
+ARG FBCHAT_SHA=ec26e54c550d99aab31c666e5e2865794527bdf2
+ARG META_SHA=cea2e38c9107be591bcd1b7a6562ccc72400ce23
+# fbchat-login dựng trên mautrix-meta MỚI HƠN (bản cea2e38 vỡ ở bước điền mã email khi chạy thật 2026-11-24; sửa ở upstream 2d88a3bcd).
+# Bridge nhận / gửi tin giữ bản fbchat-v2 đã thử; hai binary chỉ trao nhau cookie. Xem Dockerfile của bizcity-fb-bridge.
+ARG META_REPO=https://github.com/mautrix/meta.git
+ARG META_LOGIN_SHA=6dbec4640d7e5a5c802ad1ea71410d4c0e4e586f
+ENV GOTOOLCHAIN=auto CGO_ENABLED=0
+RUN git clone --quiet "$FB_BRIDGE_REPO" /fbb && git -C /fbb checkout --quiet "$FB_BRIDGE_SHA" \
+ && git clone --quiet "$FBCHAT_REPO" /src && git -C /src checkout --quiet "$FBCHAT_SHA" \
+ && git -C /src submodule update --init --quiet bridge-e2ee/meta \
+ && test "$(git -C /src/bridge-e2ee/meta rev-parse HEAD)" = "$META_SHA" \
+ && git clone --quiet "$META_REPO" /meta-login && git -C /meta-login checkout --quiet "$META_LOGIN_SHA" \
+ && mkdir -p /meta-login/cmd && cp -r /fbb/login /meta-login/cmd/fbchat-login \
+ && cd /src && for p in /fbb/patches/*.patch; do git apply --verbose "$p"; done
+# ↑ bản vá của bizcity-fb-bridge lên bridge fbchat-v2 (0001: deviceData "new" — nick mới tạo thiết bị E2EE trong bộ nhớ, không ghi file trần)
+WORKDIR /src/bridge-e2ee
+RUN go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-bridge-e2ee .
+WORKDIR /meta-login
+RUN go build -mod=mod -trimpath -ldflags "-s -w" -o /out/fbchat-login ./cmd/fbchat-login \
+ && printf 'bizcity-fb-bridge %s\nfbchat-v2 %s\nmautrix-meta (bridge) %s\nmautrix-meta (login) %s\n' "$FB_BRIDGE_SHA" "$FBCHAT_SHA" "$META_SHA" "$META_LOGIN_SHA" > /out/VERSIONS.txt
+
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
@@ -39,6 +68,11 @@ COPY --from=build /app/contracts/fixtures/catalog ./dist/contracts/fixtures/cata
 # [2026-10-17 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.117 S117-K2 — found live: src/executors/executor-registry.ts reads the executor registry from dist/contracts/executors at run time;
 # without this line the image loads 0 executors (readiness, per-person executor list, skill checker all see an empty registry)
 COPY --from=build /app/contracts/executors ./dist/contracts/executors
+# PHASE-017 Z11 — binary Go gọi thẳng HTTPS của Facebook: cần kho chứng chỉ gốc của hệ thống (node:*-slim không có ⇒ x509 "unknown authority",
+# bắt được khi chạy thử bước đăng nhập trong image 2026-11-24). Node không cần (mang sẵn kho riêng) nên trước đây Zalo không gặp.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+# PHASE-017 Z11 — FB_BRIDGE_BIN / FB_LOGIN_BIN mặc định trỏ vào đây (src/config/env.ts); VERSIONS.txt ghi SHA đã ghim
+COPY --from=fbbridge /out/ /app/bin/
 # R-BIZ-CENTRAL-BRAIN R-BCB-6/7: authorship notice + upstream MIT notices ship with every image
 COPY LICENSE NOTICE.md ./
 # Persistent data (SQLite, encrypted Zalo cookies, media, logs). A named volume mounted here inherits this ownership.

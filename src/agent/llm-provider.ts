@@ -1,5 +1,12 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { bizcityChatModelId } from "../brain-core/llm/chat-model-id.js";
+import {
+  isOpenAiDirect,
+  openAiBodyCompat,
+  openAiModelId,
+  openAiReasoningEffort,
+  openAiSupportsReasoning,
+} from "../brain-core/llm/openai-direct.js"; // [2026-11-26 Johnny Chu - Chu Hoàng Anh] gọi OpenAI trực tiếp (api.openai.com)
 import { cachedSupportsReasoning } from "../brain-core/platform/models-catalog.js";
 import { usageMetadataExtractor } from "../brain-core/usage/read-usage.js"; // [2026-10-13 07:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -14,6 +21,7 @@ import {
   reasoningProviderOptions,
   ROUTER_PROVIDER_OPTIONS_KEY,
   type ReasoningEffort,
+  type ReasoningOptions,
 } from "./reasoning-options.js";
 import { LoiCauHinhLlm } from "./llm-config-error.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
@@ -206,10 +214,13 @@ export function resolveLanguageModel(
         // của `openai-compatible` là đổi provider bằng env mà không sửa code -
         // LiteLLM/OpenRouter/vLLM đều đòi cờ này.
         includeUsage: true,
+        // [2026-11-26 Johnny Chu - Chu Hoàng Anh] OpenAI trực tiếp: max_tokens ⇒ max_completion_tokens (gpt-5.x / gpt-6.x / o-series từ chối max_tokens)
+        ...(isOpenAiDirect(settings.baseUrl) ? { transformRequestBody: openAiBodyCompat } : {}),
         // [2026-10-13 07:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G4) — tenant 0 (chủ cell) cũng đọc `usage.cost` THẬT của OpenRouter như lượt tenant (tenant-model.ts) ⇒ `cost_usd` trong sổ cái không còn luôn null
         metadataExtractor: usageMetadataExtractor,
       });
-      return provider(bizcityChatModelId(settings.model)); // :batch chỉ cho Batch API, cell gọi chat
+      const chatId = bizcityChatModelId(settings.model); // :batch chỉ cho Batch API, cell gọi chat
+      return provider(isOpenAiDirect(settings.baseUrl) ? openAiModelId(chatId) : chatId); // OpenAI viết id trần (không có "openai/")
     }
     case "anthropic": {
       // Gọi thẳng Anthropic thì header phiên vô nghĩa (không có router đọc),
@@ -282,8 +293,16 @@ export function resolveReasoningOptions(override?: ModelOverride) {
   // `doiProviderAnToan` như cũ: agent khai provider lệch mà không có khóa thì
   // override bị bỏ qua ở `resolveLanguageModel`, đọc thô ở đây sẽ dựng
   // `providerOptions` cho namespace của provider KHÔNG chạy.
-  const { provider } = modelHieuLuc(override);
-  const opts = reasoningProviderOptions(provider, resolveReasoningEffort(override));
+  const { provider, model } = modelHieuLuc(override);
+  const effort = resolveReasoningEffort(override);
+  let opts: ReasoningOptions | undefined;
+  if (provider === "openai-compatible" && isOpenAiDirect(baseUrlHieuLuc(override))) {
+    // OpenAI trực tiếp: model thường (gpt-4.1, gpt-4o) trả 400 với reasoning_effort ⇒ chỉ gửi cho model suy nghĩ, và chỉ low|medium|high
+    const e = openAiSupportsReasoning(model) ? openAiReasoningEffort(effort) : undefined;
+    opts = e ? { [ROUTER_PROVIDER_OPTIONS_KEY]: { reasoningEffort: e } } : undefined;
+  } else {
+    opts = reasoningProviderOptions(provider, effort);
+  }
   if ((override?.tenantId ?? 0) <= 0) return opts;
   // Tenant (A8.2): ưu tiên provider + model dự phòng + usage accounting của OpenRouter, spread vào body
   let extras: Record<string, unknown> = {};
@@ -375,5 +394,20 @@ function modelSupportsReasoning(override: ModelOverride): boolean | null {
   } catch {
     return null;
   }
-  return model ? cachedSupportsReasoning(model) : null;
+  if (!model) return null;
+  // Danh mục OpenRouter không biết id trần của OpenAI (trả null ⇒ "giữ mức"): ở chế độ trực tiếp tự quyết bằng id
+  if (isOpenAiDirect(baseUrlHieuLuc(override))) return openAiSupportsReasoning(model);
+  return cachedSupportsReasoning(model);
+}
+
+/**
+ * Base URL THẬT của lượt: agent có khoá riêng thì của chính nó; còn lại (kể cả tenant) là của trang Providers. Khớp với
+ * `resolveLanguageModel` / `chooseTenantModel`.
+ */
+function baseUrlHieuLuc(override?: ModelOverride): string | undefined {
+  if ((override?.tenantId ?? 0) <= 0) {
+    const rieng = override && taiCauHinhRieng(override);
+    if (rieng) return rieng.baseUrl;
+  }
+  return getEffectiveLlmSettings().baseUrl;
 }

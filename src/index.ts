@@ -85,6 +85,8 @@ function shutdown(signal: string): void {
   stopTokenLedgerWorker(); // [2026-10-13 02:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8
   stopDashboardServer();
   stopAllAccounts();
+  // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z4 — đóng bridge Facebook (tiến trình con) trước khi đóng DB
+  void import("./facebook/fb-account-manager.js").then((m) => m.stopAllFbAccounts()).catch(() => undefined);
   void closeDatabase().finally(() => process.exit(0));
 }
 
@@ -176,6 +178,8 @@ startAllAccounts()
   // không phải song song. SCHEDULER_ENABLED=false thì hàm này tự no-op.
   .then(async () => {
     await startScheduler();
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z4 — nick Facebook SAU Zalo, nền; FB_PERSONAL_ENABLED=false thì no-op, lỗi không chặn Zalo
+    void import("./facebook/fb-account-manager.js").then((m) => m.startAllFbAccounts()).catch((err) => logger.warn({ err }, "Facebook cá nhân: không khởi động được"));
     // [2026-10-28 06:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B8 — thông báo nhóm đang gửi dở lúc tắt: chạy tiếp (bước đã gửi không gửi lại); cần số đã chạy ⇒ SAU startAllAccounts
     void import("./broadcast/broadcast-runner.js").then((m) => m.resumeBroadcastRuns()).catch(() => undefined);
     // D-SCH-CELL-1: job lịch hẹn của chủ/nhân sự hiện lên Lịch/CRM website qua MCP booking.sync_job (no-op khi chưa nối Hub)

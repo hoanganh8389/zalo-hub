@@ -35,7 +35,7 @@ import { checkThreadJobCap } from "../../scheduler/scheduled-job-thread-cap.js";
 import { getAccountStats } from "../../server/overview-stats.js";
 import { startOfDayUtc } from "../../shared/zone-time.js";
 import { audit } from "../../tenant/audit-log.js";
-import { AGENT_FIXED, AGENT_LIMITS, STAFF_QUEST_KEY, limitWithOrigin, resolveAgentConfig, saveAgentConfigLayer, staffQuestWithOrigin, type AgentLimitKey } from "../../config/agent-config.js";
+import { AGENT_FIXED, AGENT_LIMITS, GROUP_BROADCAST_KEY, STAFF_QUEST_KEY, groupBroadcastWithOrigin, limitWithOrigin, resolveAgentConfig, saveAgentConfigLayer, staffQuestWithOrigin, type AgentLimitKey } from "../../config/agent-config.js";
 import { toolDecisionForTenant } from "../../agent/tools/tenant-tool-policy.js";
 import { planViewForTenant } from "../../agent/tools/tenant-plan-view.js";
 import { quotaReachedText } from "../../brain-core/entitlement/cap-reason-text.js";
@@ -671,12 +671,17 @@ export function agentConfigView(tenantId: number, accountId: string) {
   });
   const staffCell = staffQuestWithOrigin(null);
   const staffMine = staffQuestWithOrigin(accountId);
+  // [2026-11-25 Johnny Chu - Chu Hoàng Anh] PHASE-0.146 — the owner's mass-send switch + the real pace of this number (Open CRM "Sẵn sàng gửi"). Additive.
+  const bcCell = groupBroadcastWithOrigin(null);
+  const bcMine = groupBroadcastWithOrigin(accountId);
   return {
     ok: true,
     contract: "agent-config-view@1.0.0",
     agent_config: cfg.contract,
     limits,
-    switches: [{ key: STAFF_QUEST_KEY, label: "Nhân sự được giao việc nền nhiều bước", cell: { value: staffCell.value, origin: staffCell.origin }, identity: staffMine.origin === "identity" ? staffMine.value : null, effective: { value: staffMine.value, origin: staffMine.origin } }],
+    switches: [{ key: STAFF_QUEST_KEY, label: "Nhân sự được giao việc nền nhiều bước", cell: { value: staffCell.value, origin: staffCell.origin }, identity: staffMine.origin === "identity" ? staffMine.value : null, effective: { value: staffMine.value, origin: staffMine.origin } },
+      { key: GROUP_BROADCAST_KEY, label: "Gửi thông báo hàng loạt (chủ số tự chịu rủi ro Zalo hạn chế)", cell: { value: bcCell.value, origin: bcCell.origin }, identity: bcMine.origin === "identity" ? bcMine.value : null, effective: { value: bcMine.value, origin: bcMine.origin } }],
+    broadcast: { max_per_day: getTuningForAccount(accountId, "BROADCAST_MAX_PER_DAY"), gap_min_ms: getTuningForAccount(accountId, "BROADCAST_GAP_MIN_MS"), gap_max_ms: getTuningForAccount(accountId, "BROADCAST_GAP_MAX_MS") },
     purposes: Object.entries(cfg.purposes).map(([purpose, p]) => ({ purpose, model: p.model, origin: p.origin, locked: p.locked })),
     fixed: Object.entries(AGENT_FIXED).map(([key, f]) => ({ key, value: f.value, why: f.why })),
   };

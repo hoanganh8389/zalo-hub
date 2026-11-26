@@ -128,6 +128,11 @@ export function groupBroadcastDir(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "group-broadcast");
 }
 export const GROUP_BROADCAST_MANIFEST_CONTRACT = "phase-0.146/group-broadcast";
+// [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z10 — zalo-hub-bridge/1.3: Facebook cá nhân (platform, accepts_platforms); shared with Hub / site tests; own CHECKSUMS.json
+export function fb017Dir(): string {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "fb017");
+}
+export const FB017_MANIFEST_CONTRACT = "phase-017/fb-personal";
 
 // @axis twin-agent-axis@1 seam SEAM-1..7
 /** PHASE-0.87 (BC-0 / CL-0): fixtures of the Twin Agent Axis contracts, shared by cell, Hub and site tests (own CHECKSUMS.json). */
@@ -232,6 +237,7 @@ export function computeChecksums(dir = fixturesDir()): ChecksumManifest {
   if (path.resolve(dir) === s125Dir()) contract = S125_MANIFEST_CONTRACT; // [2026-10-19 11:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.125 Q0
   if (path.resolve(dir) === s130Dir()) contract = S130_MANIFEST_CONTRACT; // PHASE-0.130 W4
   if (path.resolve(dir) === s133Dir()) contract = S133_MANIFEST_CONTRACT; // [2026-10-24 06:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.133
+  if (path.resolve(dir) === fb017Dir()) contract = FB017_MANIFEST_CONTRACT; // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z10
   if (path.resolve(dir) === groupBroadcastDir()) contract = GROUP_BROADCAST_MANIFEST_CONTRACT; // [2026-10-28 07:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B1/L5
   if (path.resolve(dir) === s145Dir()) contract = S145_MANIFEST_CONTRACT; // [2026-10-27 09:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145
   if (path.resolve(dir) === s143Dir()) contract = S143_MANIFEST_CONTRACT; // [2026-10-27 10:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.143

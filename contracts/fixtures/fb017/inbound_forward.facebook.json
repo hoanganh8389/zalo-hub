@@ -1,0 +1,41 @@
+{
+  "contract": "zalo-hub-bridge/1.3",
+  "name": "inbound_forward.facebook",
+  "notes": "PHASE-017 Z5. cell -> Hub -> WP, same route and relay as inbound_forward (1.0). A Facebook personal message adds `platform: facebook_personal` and `e2ee`; Zalo messages never carry these keys. Sent only to a tenant whose config_bundle declared accepts_platforms containing facebook_personal (D017-5). P1: one-to-one only (group messages are dropped at the cell), no AI reply (`bot_skipped_reason: facebook_personal_manual`), `from_user_name` empty (the bridge does not send names). E2EE attachments are encrypted, so they arrive as a text label. A message the account itself typed on the phone has is_self=1 and origin native_zalo; a staff message sent from CRM and echoed back has origin crm. `bridge_input` is the bridge event (fbchat-v2 bridge-e2ee/bridge/events.go Message) the cell turns into `event`; ids of 16+ digits are strings.",
+  "bridge_input": {
+    "type": "message",
+    "data": { "id": "mid.$cAAAfb017", "threadId": "100089000000777", "threadType": 1, "senderId": "100089000000777", "text": "Shop ơi còn size M không?", "timestampMs": 1764000000123 }
+  },
+  "account": { "id": "1711111111113", "label": "Facebook bán hàng", "fbUid": "100089000000001" },
+  "event": {
+    "event": "inbound_forward",
+    "account_id": "1711111111113",
+    "bridge_instance_id": "zh-test-1",
+    "bridge_region": "vn",
+    "account_name": "Facebook bán hàng",
+    "kind": "personal",
+    "platform": "facebook_personal",
+    "e2ee": false,
+    "thread_kind": "user",
+    "thread_id": "100089000000777",
+    "is_group": false,
+    "from_user_id": "100089000000777",
+    "from_user_name": "",
+    "conversation_id": "100089000000777",
+    "message_id": "mid.$cAAAfb017",
+    "message_text": "Shop ơi còn size M không?",
+    "message_type": "text",
+    "message_time": 1764000000,
+    "image_url": "",
+    "file_url": "",
+    "file_name": "",
+    "quote_msg_id": "",
+    "quote_src": null,
+    "is_self": 0,
+    "mentions": [],
+    "mentions_me": 0,
+    "origin": "customer",
+    "trace_id": "",
+    "bot_skipped_reason": "facebook_personal_manual"
+  }
+}

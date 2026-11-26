@@ -19,6 +19,8 @@ export type TenantRow = {
   /** version của config_bundle đã áp dụng gần nhất (01 §5.5) */
   configVersion: number;
   configAppliedAt: string | null;
+  /** PHASE-017 D017-5 — nền tảng site đã khai nhận được (config_bundle 1.3). Rỗng = chỉ Zalo. */
+  acceptsPlatforms: string[];
   createdAt: string;
   updatedAt: string;
 };
@@ -30,6 +32,7 @@ type Row = {
   status: string;
   config_version: number;
   config_applied_at: string | null;
+  accepts_platforms?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -41,6 +44,7 @@ const toRow = (r: Row): TenantRow => ({
   status: (["active", "suspended", "deleted"].includes(r.status) ? r.status : "active") as TenantStatus,
   configVersion: Number(r.config_version),
   configAppliedAt: r.config_applied_at,
+  acceptsPlatforms: (r.accepts_platforms ?? "").split(",").map((x) => x.trim()).filter(Boolean),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -143,4 +147,19 @@ export async function advanceConfigVersion(keyId: number, version: number): Prom
     [version, nowIso(), nowIso(), keyId, version],
   );
   return r.changes > 0;
+}
+
+/**
+ * [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 D017-5 — ghi nền tảng site nhận được (từ config_bundle 1.3).
+ * Cell chỉ tạo nick / phát sự kiện Facebook cho tenant có `facebook_personal` ở đây: site cũ không biết trường
+ * `platform` sẽ ghi tin Facebook vào hộp thư Zalo.
+ */
+export async function setAcceptedPlatforms(keyId: number, platforms: readonly string[]): Promise<void> {
+  const v = [...new Set(platforms.map((p) => p.trim()).filter(Boolean))].sort().join(",");
+  await getDb().run("UPDATE tenants SET accepts_platforms = ?, updated_at = ? WHERE key_id = ?", [v, nowIso(), keyId]);
+}
+
+export async function tenantAcceptsPlatform(keyId: number, platform: string): Promise<boolean> {
+  if (platform === "zalo_personal") return true; // mọi site đều nhận Zalo
+  return (await getTenant(keyId))?.acceptsPlatforms.includes(platform) ?? false;
 }
