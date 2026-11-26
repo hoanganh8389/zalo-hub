@@ -7,7 +7,8 @@ import { captureAckReply } from "./owner-capture.js";
 describe("captureAckReply", () => {
   it("A1 a text file: short header + 'biên nhận và tóm tắt gửi ngay sau đây', no 'muốn em làm gì'", () => {
     const r = captureAckReply(["hop-dong-tour.docx"], "Ghi chú ngày 24/10/2026");
-    assert.equal(r, '📥 **Đã nhận** «hop-dong-tour.docx»\nEm đang lưu vào Bộ não thứ hai của Boss (sổ "Ghi chú ngày 24/10/2026") — Ghi sổ ✓ · Đọc · Vào kho; biên nhận và 📝 tóm tắt gửi ngay sau đây.'); // PHASE-0.137 S137-A12
+    // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — the capture sentences now say "Kho tri thức" (files go Vault-first, S149-C3)
+    assert.equal(r, '📥 **Đã nhận** «hop-dong-tour.docx»\nEm đang lưu vào Kho tri thức của Boss — Ghi sổ ✓ · Đọc · Vào kho; biên nhận và 📝 tóm tắt gửi ngay sau đây.'); // PHASE-0.137 S137-A12
     assert.doesNotMatch(r, /muốn em làm gì|biên nhận lưu sẽ báo|Em đã đưa/);
   });
   it("A2 many files are summarised in the header; no notebook ⇒ no bracket", () => {

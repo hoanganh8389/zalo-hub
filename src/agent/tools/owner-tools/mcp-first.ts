@@ -80,6 +80,8 @@ export type McpFirstOptions = {
   degradedNote?: string;
   /** [2026-10-11 11:24 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P20 — read ceiling of THIS call (Hub/relay cap it at 8 s); default READ_TIMEOUT_MS */
   timeoutMs?: number;
+  /** [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 — reshape the site's data before the model reads it (order / compact lines); absent ⇒ the data as sent */
+  shape?: (data: Record<string, unknown>) => Record<string, unknown>;
 };
 
 export async function mcpFirst(o: McpFirstOptions): Promise<string | KetQuaLoiTool> {
@@ -105,7 +107,7 @@ export async function mcpFirst(o: McpFirstOptions): Promise<string | KetQuaLoiTo
   if (out.kind === "ok") {
     recordMcpCall(axis, { tool: desc.name, ms, ok: true, degraded: false });
     // A read tool never asks for confirmation; if a site ever does, the model still gets the same instruction
-    return out.data.status === "needs_confirmation" ? needsConfirmationText(o.key, out.data) : mcpDataText(o.title, out.data);
+    return out.data.status === "needs_confirmation" ? needsConfirmationText(o.key, out.data) : mcpDataText(o.title, o.shape ? o.shape(out.data) : out.data);
   }
   // The site answered: a policy refusal or any other tool-level error is the answer - never the pack
   // ... except a retryable non-policy error (fixture bridge.tools_call.sales_summary fallback.when isError_retryable):

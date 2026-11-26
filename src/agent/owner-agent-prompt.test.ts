@@ -48,7 +48,7 @@ describe("buildSystemPrompt theo vai (BC-6)", () => {
     assert.ok(p.includes("Khối chủ tài khoản"));
     assert.ok(p.includes("Bạn có muốn mình tra sổ ghi chú để tìm thêm không?"));
     assert.ok(p.includes("notebook_remember"));
-    assert.ok(p.includes("đã lưu vào sổ ghi chú ngày dd/mm"));
+    assert.ok(p.includes("đã lưu vào Kho tri thức")); // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — files go Vault-first
     assert.ok(!p.includes(blocks.BASE_NOTEBOOK_RULE));
   });
 

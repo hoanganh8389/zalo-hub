@@ -3,6 +3,7 @@
  */
 // [2026-10-08 12:03 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-1 — kho thang tóm tắt theo tầng (doc 20 D94-30): một bảng, một hình, có as_of và bytes.
 import { getDb, nowIso } from "../db/index.js";
+import { upsertSql } from "../db/sql.js";
 import { tenantIdOf } from "../tenant/tenant-registry.js";
 
 export const MEMORY_SCOPES = ["client", "channel", "group", "thread", "person"] as const;
@@ -62,11 +63,15 @@ export async function bizcityPutSummary(accountId: string, scope: MemoryScope, s
     bytes: Buffer.byteLength(summary, "utf8"),
     updated_at: now,
   };
-  await getDb().run(
-    `INSERT INTO memory_summaries (tenant_id, account_id, scope, scope_key, summary, as_of, covers_to, bytes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (account_id, scope, scope_key) DO UPDATE SET tenant_id = excluded.tenant_id, summary = excluded.summary, as_of = excluded.as_of, covers_to = excluded.covers_to, bytes = excluded.bytes, updated_at = excluded.updated_at`,
-    [row.tenant_id, row.account_id, row.scope, row.scope_key, row.summary, row.as_of, row.covers_to, row.bytes, row.updated_at],
+  // [2026-11-14 09:53 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 HOTFIX — the raw SQLite "ON CONFLICT … DO UPDATE" failed on MariaDB (log 21:4x "near 'CONFLICT (account_i'"),
+  // so no memory summary was ever saved on the MySQL cell. One upsert through upsertSql (ON DUPLICATE KEY UPDATE on MySQL).
+  const db = getDb();
+  const COLS = ["tenant_id", "account_id", "scope", "scope_key", "summary", "as_of", "covers_to", "bytes", "updated_at"];
+  const sql = upsertSql(
+    { table: "memory_summaries", insert: COLS, conflict: ["account_id", "scope", "scope_key"], update: Object.fromEntries(["tenant_id", "summary", "as_of", "covers_to", "bytes", "updated_at"].map((c) => [c, `EXCLUDED.${c}`])) },
+    db.dialect,
   );
+  await db.run(sql, [row.tenant_id, row.account_id, row.scope, row.scope_key, row.summary, row.as_of, row.covers_to, row.bytes, row.updated_at]);
   return toRow(row);
 }
 

@@ -59,9 +59,7 @@ export const TOOL_SCOPE: Readonly<Record<string, ToolScope>> = {
   send_to_contact: { domain: "contacts", flows: ["owner_chat"], surfaces: ["zalo_personal"] },
   approve_outbound: { domain: "contacts", flows: ["owner_chat"], surfaces: ["zalo_personal"] },
   broadcast_control: { domain: "contacts", flows: ["owner_chat"], surfaces: ["zalo_personal"] }, // PHASE-0.146 S146-B7
-  save_contract_template: { domain: "contract", flows: ["owner_chat"], surfaces: ["zalo_personal"] },
-  list_contract_templates: { domain: "contract", flows: ["owner_chat"], surfaces: ["zalo_personal"] },
-  compose_contract: { domain: "contract", flows: ["owner_chat"], surfaces: ["zalo_personal"] },
+  // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed (chủ 14/11: Word = create_word_document only)
   group_brief: { domain: "zalo_group", flows: ["owner_chat","group"], surfaces: ["zalo_personal"] },
   group_save: { domain: "zalo_group", flows: ["owner_chat","group"], surfaces: ["zalo_personal"] },
   group_compile: { domain: "zalo_group", flows: ["owner_chat","group"], surfaces: ["zalo_personal"] },

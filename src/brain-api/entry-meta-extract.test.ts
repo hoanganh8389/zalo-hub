@@ -154,8 +154,10 @@ describe("read-at-save (S133-V3)", () => {
     const note = rig({ mime: "", linkFails: true });
     assert.deepEqual(await runEntryMetaJob(JOB, note.deps), { status: "skipped", ref: "TL-5", code: "not_file" });
     assert.equal(metaOf(note.journal).length, 0);
-    const voice = rig({ mime: "audio/mpeg" });
-    assert.deepEqual(await runEntryMetaJob(JOB, voice.deps), { status: "skipped", ref: "TL-5", code: "not_file" });
+    // [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 — a voice recording is no longer "not a file": it goes to STT (see the block below); a video says skipped ONCE instead of staying pending
+    const video = rig({ mime: "video/mp4" });
+    assert.deepEqual(await runEntryMetaJob(JOB, video.deps), { status: "skipped", ref: "TL-5", code: "video_not_read" });
+    assert.equal(((metaOf(video.journal).at(-1)!.meta as Record<string, unknown>).error as Record<string, unknown>).code, "video_not_read");
   });
 
   it("a thrown dependency ⇒ failed meta, never a throw", async () => {
@@ -163,5 +165,66 @@ describe("read-at-save (S133-V3)", () => {
     const out = await runEntryMetaJob({ ...JOB, title: "hd.pdf" }, { ...r.deps, generate: async () => { throw new Error("model down"); } });
     assert.deepEqual(out, { status: "failed", ref: "TL-5", code: "entry_meta_error" });
     assert.equal(((metaOf(r.journal)[0]!.meta as Record<string, unknown>).error as Record<string, unknown>).code, "entry_meta_error");
+  });
+});
+
+// [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 (doc 10 §3, Q149-3) — a voice recording: transcript with [m:ss] marks is the reading;
+// ≤ 30 min automatic, longer waits for a person's "Chép lời lại" (reread); STT unavailable ⇒ skipped with the 4 R-ERROR-UX fields.
+describe("voice recording ⇒ STT (S149-C4)", () => {
+  const TR = "[0:00] Bắt đầu họp giao ban.\n[10:00] Chốt gửi báo cáo thứ Năm.";
+  const file = async () => ({ data: Buffer.from("m4a"), fileName: "hop.m4a" });
+  it("≤ 30 min ⇒ transcribed: meta read.method stt, vault body = transcript, extraction audio_transcript", async () => {
+    const r = rig({ mime: "audio/mp4" });
+    let calls = 0;
+    const out = await runEntryMetaJob({ ...JOB, title: "hop.m4a" }, {
+      ...r.deps, downloadDoc: file, recordingSeconds: () => 760, generate: async () => FX.document_answer,
+      transcribe: async () => (calls++, { ok: true, text: TR, sec: 760, exact: true, segments: 2, failedSegments: 0 }),
+    });
+    assert.equal(out.status, "done");
+    assert.equal(calls, 1);
+    const meta = metaOf(r.journal).at(-1)!.meta as Record<string, unknown>;
+    assert.equal(meta.status, "done");
+    assert.deepEqual(meta.read, { status: "full", method: "stt", pages: 2, pages_read: 2, pages_failed: [] });
+    const [v] = vaultOf(r.journal);
+    assert.match(String(v!.body_md), /\[0:00\] Bắt đầu họp giao ban\./);
+    assert.match(String(v!.body_md), /\[10:00\] Chốt/);
+    assert.equal((v!.extraction as Record<string, unknown>).kind, "audio_transcript");
+  });
+  it("> 30 min ⇒ skipped stt_long (no STT call); the same file after a person's reread ⇒ transcribed", async () => {
+    const r = rig({ mime: "audio/mpeg" });
+    let calls = 0;
+    const deps = { ...r.deps, downloadDoc: file, recordingSeconds: () => 45 * 60, generate: async () => FX.document_answer, transcribe: async () => (calls++, { ok: true as const, text: TR, sec: 2700, exact: true, segments: 5, failedSegments: 1 }) };
+    const out = await runEntryMetaJob({ ...JOB, title: "hop.mp3" }, deps);
+    assert.deepEqual([out.status, out.code, calls], ["skipped", "stt_long", 0]);
+    const err = (metaOf(r.journal).at(-1)!.meta as Record<string, unknown>).error as Record<string, unknown>;
+    assert.match(String(err.message), /45:00/);
+    assert.match(String(err.hint), /^Bấm Chép lời lại/);
+    const rr = rig({ mime: "audio/mpeg", meta: { status: "pending", by: { op: "reread", at: "2026-10-24T10:59:00Z" } } });
+    const again = await runEntryMetaJob({ ...JOB, title: "hop.mp3" }, { ...deps, ...rr.deps, downloadDoc: file, recordingSeconds: () => 45 * 60, generate: async () => FX.document_answer, transcribe: deps.transcribe });
+    assert.equal(again.status, "done");
+    assert.equal(calls, 1);
+    assert.equal(((metaOf(rr.journal).at(-1)!.meta as Record<string, unknown>).read as Record<string, unknown>).status, "partial", "one segment not heard ⇒ partial");
+  });
+  it("STT off / not downloaded ⇒ a stated reason on the row, never pending", async () => {
+    const off = rig({ mime: "audio/ogg" });
+    const a = await runEntryMetaJob(JOB, { ...off.deps, downloadDoc: file, recordingSeconds: () => 30, transcribe: async () => ({ ok: false, code: "stt_off", message: "STT đang tắt.", sec: 30 }) });
+    assert.deepEqual([a.status, a.code], ["skipped", "stt_off"]);
+    assert.match(String(((metaOf(off.journal).at(-1)!.meta as Record<string, unknown>).error as Record<string, unknown>).hint), /^Bật/);
+    const nofile = rig({ mime: "audio/ogg" });
+    const b = await runEntryMetaJob(JOB, { ...nofile.deps, downloadDoc: async () => null });
+    assert.deepEqual([b.status, b.code], ["failed", "audio_download_failed"]);
+  });
+});
+
+// [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 — the private file store keeps .m4a as video/mp4: the extension decides, it is a recording, not a video
+describe("isRecordingFile (S149-C4)", async () => {
+  const { isRecordingFile } = await import("./entry-meta-extract.js");
+  it("audio/* · m4a as video/mp4 · ogg as application/ogg · no mime + recording ext ⇒ recording; a real video / a pdf ⇒ not", () => {
+    assert.equal(isRecordingFile("audio/mpeg", "x.bin"), true);
+    assert.equal(isRecordingFile("video/mp4", "hop.m4a"), true);
+    assert.equal(isRecordingFile("application/ogg", "a.opus"), true);
+    assert.equal(isRecordingFile("", "ghi-am.amr"), true);
+    assert.equal(isRecordingFile("video/mp4", "clip.mp4"), false);
+    assert.equal(isRecordingFile("application/pdf", "hd.pdf"), false);
   });
 });

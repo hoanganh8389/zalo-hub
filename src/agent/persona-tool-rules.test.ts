@@ -54,8 +54,9 @@ describe("toolPersonaSections", () => {
   // [2026-10-25 12:24 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.134 S134-B1 — "ghi nhớ" ⇒ sổ ngày; "lưu vào kho tri thức / thư mục" ⇒ không phải sổ ngày, và luật không nêu tên tool của site
   it("notebook_remember có ranh giới với Kho tri thức và không nêu tên tool vault của site", () => {
     const r = gop(["notebook_remember"]);
-    assert.match(r, /kho tri thức/);
-    assert.match(r, /KHÔNG phải sổ ngày/);
+    // [2026-11-13 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.148 S148-C15 — ghi nhớ = ghi chú .md trong Kho tri thức (không còn "sổ ngày")
+    assert.match(r, /ghi chú \.md trong Kho tri thức/);
+    assert.doesNotMatch(r, /sổ ngày/);
     assert.ok(!/vault[._]write/.test(r), "luật không được nêu tên tool site có thể vắng");
   });
 

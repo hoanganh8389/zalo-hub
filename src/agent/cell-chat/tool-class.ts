@@ -15,13 +15,14 @@ export type CellToolClass = "knowledge" | "action" | "builtin" | "harness" | "ba
 
 const HARNESS = new Set(["request_harness"]);
 const BACKGROUND = new Set(["request_deep_analysis", "schedule_task"]);
-const KNOWLEDGE = new Set(["list_contract_templates", "notebook_search", "read_document", "product_lookup", "biz_sales", "biz_orders", "biz_customer_find", "biz_stock", "biz_query", "astro_self", "profile_list", "list_threads", "read_thread", "get_group_info", "find_recipient"]);
+// [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed (chủ 14/11: Word = create_word_document only)
+const KNOWLEDGE = new Set(["notebook_search", "read_document", "product_lookup", "biz_sales", "biz_orders", "biz_customer_find", "biz_stock", "biz_query", "astro_self", "profile_list", "list_threads", "read_thread", "get_group_info", "find_recipient"]);
 const BUILTIN = new Set([
   "create_image", "create_voice", "create_music", "create_video", "create_word_document", "create_excel_file", "create_powerpoint_file",
   "create_markdown_file", "create_html_file", "create_csv_file", "create_text_file", "send_file", "send_sticker", "add_reaction", "tag_member",
   "web_search", "web_fetch", "read_image", "get_datetime", "document_ocr", "read_file", "scrape_social_data",
 ]);
-const ACTION = new Set(["save_contract_template", "compose_contract", "create_landing_page", "publish_landing_page", "update_live_page", "restore_landing_page", "update_theme_settings", "update_site_menu", "change_form_recipient", "create_website_account", "set_website_account_role", "notebook_remember", "journal_note", "save_memory", "profile_propose", "profile_set_policy", "send_product_card", "send_site_media", "undo_message", "create_poll", "lock_poll", "send_to_contact", "approve_outbound", "send_document", "send_documents", "learn_document", "meeting", "transcribe_recording"]);
+const ACTION = new Set(["create_landing_page", "publish_landing_page", "update_live_page", "restore_landing_page", "update_theme_settings", "update_site_menu", "change_form_recipient", "create_website_account", "set_website_account_role", "notebook_remember", "journal_note", "save_memory", "profile_propose", "profile_set_policy", "send_product_card", "send_site_media", "undo_message", "create_poll", "lock_poll", "send_to_contact", "approve_outbound", "send_document", "send_documents", "learn_document", "meeting", "transcribe_recording"]);
 /** a site MCP tool whose canonical name reads (`woo.orders_read`, `knowledge.search`, `crm.contacts_list`…) */
 const SITE_READ = /(^|[._])(list|get|search|read|find|query|status|lookup|recall|summary|stats?)([._]|$)/;
 

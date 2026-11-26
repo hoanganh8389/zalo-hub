@@ -12,6 +12,7 @@
 //   brief       chủ hoặc người được giao của nhóm: đọc tin nhóm ở site (MCP group.messages) ⇒ tư liệu cho model tóm tắt CÓ trích dẫn
 // Dữ liệu ở client (D124-1); cell không giữ chat. Lượt trong nhóm là lượt "khách" ⇒ gọi site bằng principal của CHỦ SỐ kèm
 // `requester_uid` = UID người đang ra lệnh; site tự xếp bậc lại (fail closed). Lệnh đổi cài đặt ghi đúng MỘT chỗ ở site (D124-12).
+// [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 (R-VAULT-FIRST) — user-facing "Bộ não thứ hai" ⇒ "Kho tri thức" in this file (files go Vault-first, S149-C3)
 import { tool } from "ai";
 import { z } from "zod";
 import { ThreadType } from "zca-js";
@@ -137,7 +138,7 @@ export function createGroupSaveTool(ctx: Ctx, deps: GroupSecretaryDeps = {}) {
   if (!coreToolsetOn()) return createGroupSaveToolOnly(ctx, deps);
   return tool({
     description:
-      "Thư ký nhóm Zalo - GHI (chủ hoặc người được giao của nhóm). action save (mặc định): LƯU TỆP trong nhóm vào Bộ não thứ hai của chủ — gọi mỗi khi được nhờ 'lưu'; trích dẫn một tin có tệp ⇒ lưu đúng tin đó, không thì tệp + ảnh trong `minutes` phút gần nhất. " +
+      "Thư ký nhóm Zalo - GHI (chủ hoặc người được giao của nhóm). action save (mặc định): LƯU TỆP trong nhóm vào Kho tri thức của chủ — gọi mỗi khi được nhờ 'lưu'; trích dẫn một tin có tệp ⇒ lưu đúng tin đó, không thì tệp + ảnh trong `minutes` phút gần nhất. " +
       "action compile: LÀM TÀI LIỆU (xlsx bảng / docx văn bản) từ hội thoại nhóm theo kỳ, có trang Nguồn; mỗi lần một phiên bản, \"cập nhật với tin mới\" ⇒ update=true cùng title. " +
       "action track: GHI MỘT VIỆC của nhóm (msg_ref + what) vào sổ Việc cần làm của chủ — CHỈ khi đã được xác nhận rõ ở tin này. Gõ trong nhóm thì là nhóm đó; nhắn riêng thì truyền group.",
     inputSchema: z.object({
@@ -174,7 +175,7 @@ function createGroupSaveToolOnly(ctx: Ctx, deps: GroupSecretaryDeps) {
   return tool({
     description:
       // [2026-10-23 09:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 — "nhắc lưu là lưu" again (chủ 21:3x): the call SAVES, it no longer only reports the auto-save status
-      "Thư ký nhóm Zalo - LƯU TỆP vào Bộ não thứ hai của chủ: GỌI mỗi khi chủ / người được giao nhờ 'lưu' tệp trong nhóm (kể cả khi nhóm đang tự lưu — lệnh này bắt cả tệp tự lưu bỏ sót, tệp đã lưu không lưu đôi). " +
+      "Thư ký nhóm Zalo - LƯU TỆP vào Kho tri thức của chủ: GỌI mỗi khi chủ / người được giao nhờ 'lưu' tệp trong nhóm (kể cả khi nhóm đang tự lưu — lệnh này bắt cả tệp tự lưu bỏ sót, tệp đã lưu không lưu đôi). " +
       "Trả lời (trích dẫn) một tin có tệp ⇒ lưu đúng tin đó; không trích dẫn ⇒ tệp + ảnh gửi trong `minutes` phút gần nhất (mặc định 30). Biên nhận mã TL- + link xem tệp đi vào chat riêng của chủ. Không tự trả lời 'sẽ tự lưu' khi chưa gọi công cụ này.",
     inputSchema: z.object({
       group: GROUP_ARG,
@@ -403,8 +404,8 @@ async function saveFiles(ctx: Ctx, input: Input, target: Target, site: Site, gro
     if (done.length) {
       // [2026-10-24 01:01 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 — owner 24/10 01:00: the group reply must look like the 1-1 receipt (✅ title + one line per file), not a model paragraph.
       const lines = done.map((i) => `- ${String(i.title)} (${String(i.doc_code)})`).join("\n");
-      return `Không có tệp MỚI cần lưu${quoted ? " trong tin được trích dẫn" : ` trong ${minutes} phút gần nhất`}: các tệp gần nhất của nhóm ĐÃ nằm trong Bộ não thứ hai của chủ. ` +
-        `Trả lời ĐÚNG khuôn sau, giữ nguyên xuống dòng và dấu gạch đầu dòng, không thêm lời dẫn hay lời kết:\n✅ Tệp đã được lưu sẵn trong Bộ não thứ hai (bản gốc chỉ chủ xem được):\n${lines}\nKHÔNG nói "sẽ tự lưu", KHÔNG bịa mã khác.`;
+      return `Không có tệp MỚI cần lưu${quoted ? " trong tin được trích dẫn" : ` trong ${minutes} phút gần nhất`}: các tệp gần nhất của nhóm ĐÃ nằm trong Kho tri thức của chủ. ` +
+        `Trả lời ĐÚNG khuôn sau, giữ nguyên xuống dòng và dấu gạch đầu dòng, không thêm lời dẫn hay lời kết:\n✅ Tệp đã được lưu sẵn trong Kho tri thức (bản gốc chỉ chủ xem được):\n${lines}\nKHÔNG nói "sẽ tự lưu", KHÔNG bịa mã khác.`;
     }
     return ketQuaLoi(`${quoted ? "Tin được trích dẫn không có tệp nào." : `Không thấy tệp / ảnh nào gửi trong ${minutes} phút gần nhất của nhóm.`} Nói thật một câu và gợi ý: trả lời (trích dẫn) đúng tin có tệp rồi nhắn "lưu".`);
   }
@@ -416,8 +417,8 @@ async function saveFiles(ctx: Ctx, input: Input, target: Target, site: Site, gro
   // [2026-10-23 10:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 (chủ 22:3x) — the TL- receipt is now posted IN this group (deliver_group); only the map link goes to the owner's 1-1
   // [2026-10-24 01:01 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 — same fixed shape as the 1-1 receipt: ⏳ header + one line per file; the TL- receipt follows in the group
   const names = files.map((x) => `- ${x}`).join("\n");
-  return `Website ĐÃ NHẬN lưu ${n} tệp${list} vào Bộ não thứ hai của chủ; đang lưu bản gốc ở nền. Biên nhận có mã TL- hiện NGAY TRONG NHÓM này sau ít giây; link xem tệp (Bản đồ não) gửi vào chat riêng của chủ. ` +
-    `Trả lời ĐÚNG khuôn sau, giữ nguyên xuống dòng, không thêm lời dẫn hay lời kết:\n⏳ Đang lưu ${n} tài liệu vào Bộ não thứ hai (bản gốc chỉ chủ xem được):\n${names || "- (tệp vừa gửi)"}\nBiên nhận mã TL- hiện ngay sau trong nhóm.\nKHÔNG bịa mã TL-, KHÔNG nói "không lưu được".`;
+  return `Website ĐÃ NHẬN lưu ${n} tệp${list} vào Kho tri thức của chủ; đang lưu bản gốc ở nền. Biên nhận có mã TL- hiện NGAY TRONG NHÓM này sau ít giây; link xem tệp (Bản đồ não) gửi vào chat riêng của chủ. ` +
+    `Trả lời ĐÚNG khuôn sau, giữ nguyên xuống dòng, không thêm lời dẫn hay lời kết:\n⏳ Đang lưu ${n} tài liệu vào Kho tri thức (bản gốc chỉ chủ xem được):\n${names || "- (tệp vừa gửi)"}\nBiên nhận mã TL- hiện ngay sau trong nhóm.\nKHÔNG bịa mã TL-, KHÔNG nói "không lưu được".`;
 }
 
 /** Window of "lưu" without a quoted message (minutes back) — the site caps it (SAVE_WINDOW_MAX). */

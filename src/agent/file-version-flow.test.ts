@@ -39,7 +39,7 @@ describe("runVersionFlow", () => {
     const s = setup();
     assert.match((await runVersionFlow("gửi lại bản v1", s.deps))!.reply, /Em gửi lại bản v1/);
     assert.deepEqual(s.delivered, ["bao-cao.xlsx"]);
-    assert.match((await runVersionFlow("gửi bản v2", s.deps))!.reply, /quá hạn lưu .* Zalo Second Brain/);
+    assert.match((await runVersionFlow("gửi bản v2", s.deps))!.reply, /quá hạn lưu .* Kho tri thức/);
     assert.match((await runVersionFlow("gửi bản v9", s.deps))!.reply, /chỉ có các bản v1, v2/);
   });
   it("F3 'sửa từ bản v1, thêm cột quý' re-delivers v1 and hands the edit on (followUp)", async () => {
