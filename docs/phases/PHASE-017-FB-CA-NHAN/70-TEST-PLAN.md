@@ -57,5 +57,41 @@ Lệnh kiểm tự động: `node --import tsx --import ./scripts/test-preload.m
 ## 6. Còn nợ
 
 - S2 E2EE; S5 khi rớt mạng.
-- Open CRM: "Chưa rõ đã gửi" khi `delivery: unknown`; lọc hộp thư theo nền tảng; câu gỡ nick Facebook còn nói "SĐT / quét QR"; phản hồi tạo nick trả `bot.mode: auto` dù Cell giữ manual.
-- E1: chủ đăng nhập nick phụ trên giao diện và nhắn hai chiều.
+- Open CRM: "Chưa rõ đã gửi" khi `delivery: unknown`; lọc hộp thư theo nền tảng; phản hồi tạo nick trả `bot.mode: auto` dù Cell giữ manual.
+- **Nick phụ không có số điện thoại**: Facebook từ chối đăng nhập mật khẩu từ IP máy chủ ("Invalid username or password" ở bước nhập thông tin, không bao giờ tới bước xác thực). Cần đường dự phòng (cookie phiên cho người dùng Open CRM, đổi quyết định Q017-2) hoặc dùng nick có số điện thoại / xác thực.
+- Tên người gửi (PR #9 lấy `threadName` của bridge) và nhãn "Facebook ######" khi chưa có tên: chưa kiểm sau khi cập nhật Cell.
+- Kiểm tin **ra** từ Open CRM tới Facebook trên production (đã gửi thử trong CRM, chưa xác nhận bên Facebook nhận).
+- Hub: `bizcity_llm_usage_dims` chưa khai trong `global_tables` của `wp-content/db.php` (đọc báo cáo trên blog nằm shard khác có thể lỗi bảng không tồn tại).
+
+## 7. Chạy thật trên production, 2026-11-26
+
+Chuỗi: Open CRM (tranghana.vn) → Zalo Brain → Hub → Cell `zh-hn-1` (VPS) → bridge fbchat-v2. Nick thử là nick phụ; không ghi email / mật khẩu vào tệp.
+
+| Ca | Kết quả |
+|---|---|
+| Tạo nick từ Open CRM, Hub ghi sổ, Cell nhận | ✅ sau khi sửa cột `platform` của Hub (xem dưới) |
+| Đăng nhập nick có SĐT: duyệt trên điện thoại → "Đã đăng nhập" | ✅ |
+| Tin Facebook vào hộp thư Open CRM | ✅ |
+| Đăng nhập nick không SĐT | ❌ Facebook: "Invalid username or password. Enter your Facebook credentials…" (chuỗi sau "Enter your…" chỉ là câu hướng dẫn của mautrix-meta; phản hồi thật là "Invalid username or password") |
+| Xoá nick từ Open CRM | sửa: hộp thư `facebook_personal` được purge (zalo-brain #11) |
+
+**Lỗi đã gặp và cách xử lý**
+
+| Gặp | Nguyên nhân | Xử lý |
+|---|---|---|
+| Open CRM: "Zalo Brain chưa hỗ trợ Facebook cá nhân" | REST `crm-phones/providers` thiếu `facebook_personal_allowed`: file `plugins/bizcity-zalo-personal/.../class-zalo-bridge-rest.php` trên site còn bản cũ | up bản `main`; kiểm bằng `grep -c facebook_personal_allowed` (cẩn thận `find` còn trả cả bản trong `bps-backup/autorestore`) |
+| `managed_registry_write_failed` khi tạo nick | Hub schema ghi 3.11.0 nhưng bảng `bizcity_zca_managed_accounts` **thiếu cột `platform`** (3.11.0 chỉ dựa `dbDelta`, không alter bảng có sẵn) ⇒ INSERT lỗi | `ALTER TABLE` tay + Hub PR #4 (`migrate_3_11_0`, schema 3.11.1, plugin 1.3.5). Bảng là **global** (`db.php`, DB `huongnguyen2`) nên `wp db query` đúng DB |
+| "Facebook hỏi lại email / mật khẩu" không rõ lý do | `trangThaiTuBuoc` bỏ `step.instructions` | PR #8: thông báo kèm "Facebook nói: …" (che email / số / cookie) + log `warn` |
+| Tin Facebook hiện "Zalo 982373", không tên | `from_user_name` luôn rỗng; adapter Facebook kế thừa nhãn dự phòng của Zalo | Cell PR #9 dùng `threadName` của bridge (tin đến, 1-1, không E2EE); zalo-brain PR #9 nhãn "Facebook ######" |
+| Huy hiệu chưa đọc không giảm khi mở hội thoại | backend chỉ đặt `unread_count = 0` khi nhân viên trả lời | zalo-brain PR #10 `POST conversations/{id}/read` + Open CRM PR #9 gọi khi mở hội thoại (không dừng đồng hồ SLA) |
+| Cả trang trắng, React error #31 | server trả `{error:{code,message}}` (500) và `errText()` trả đối tượng đó | Open CRM PR #10: `errText()` luôn trả chuỗi |
+| "Xoá nick" báo `purge_failed` | `purge_managed_personal_inbox()` chỉ nhận `zalo_personal` | zalo-brain PR #11 nhận cả `facebook_personal` |
+
+**Bài học vận hành**
+
+- Nguồn chân lý là GitHub `main`: VPS chạy `cap-nhat.sh` rồi `swap-cell-image.sh`; lần đầu chuyển từ tarball sang git, script liệt kê file khác `main` và hỏi trước khi ghi đè (mã chạy thật mà chưa vào git đã được đưa vào `main` ở PR #7 sau khi đối chiếu SHA-256 từng file).
+- Log của Cell nằm trong volume Docker (`docker exec zalo-hub ls /data/logs`), **không** phải `data/logs` trên host (bản cũ). `docker logs` chỉ hiện mức `info` trở lên; tiến trình `fb-login` ở mức `debug` chỉ vào file. Không `grep "facebook"` bừa trong file log: nó kéo theo hội thoại khách.
+- Cell đọc `/config/.env` (không qua biến môi trường container): kiểm cờ bằng `docker exec zalo-hub grep -c '^FB_PERSONAL_ENABLED=true$' /config/.env` và so giờ container khởi động với giờ sửa file. `/wp/health` cổng 3901 cần xác thực.
+- Hub chọn Cell theo `bridge_instance_id`: đối chiếu `SELECT bridge_instance_id … WHERE platform='facebook_personal'` với `CELL_ID` của Cell.
+- Phiên bản schema lưu trong option không chứng minh cột tồn tại: kiểm `SHOW COLUMNS`.
+- Người dùng hay dán lệnh kèm dấu nhắc `[root@…]#` hoặc dán hai lần: mỗi khối một lệnh, nhắc chỉ dán dòng lệnh.
