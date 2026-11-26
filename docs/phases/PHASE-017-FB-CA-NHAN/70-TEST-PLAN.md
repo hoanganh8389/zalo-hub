@@ -58,7 +58,7 @@ Lệnh kiểm tự động: `node --import tsx --import ./scripts/test-preload.m
 
 - S2 E2EE; S5 khi rớt mạng.
 - Open CRM: "Chưa rõ đã gửi" khi `delivery: unknown`; lọc hộp thư theo nền tảng; phản hồi tạo nick trả `bot.mode: auto` dù Cell giữ manual.
-- **Nick phụ không có số điện thoại**: Facebook từ chối đăng nhập mật khẩu từ IP máy chủ ("Invalid username or password" ở bước nhập thông tin, không bao giờ tới bước xác thực). Cần đường dự phòng (cookie phiên cho người dùng Open CRM, đổi quyết định Q017-2) hoặc dùng nick có số điện thoại / xác thực.
+- **Nick phụ không có số điện thoại**: Facebook từ chối đăng nhập mật khẩu từ IP máy chủ ("Invalid username or password" ở bước nhập thông tin, không bao giờ tới bước xác thực). **Dùng được bằng cookie phiên do quản trị Cell nạp** (xem dưới). Đường cookie cho người dùng Open CRM (đổi quyết định Q017-2) chủ chưa chốt.
 - Tên người gửi (PR #9 lấy `threadName` của bridge) và nhãn "Facebook ######" khi chưa có tên: chưa kiểm sau khi cập nhật Cell.
 - Kiểm tin **ra** từ Open CRM tới Facebook trên production (đã gửi thử trong CRM, chưa xác nhận bên Facebook nhận).
 - Hub: `bizcity_llm_usage_dims` chưa khai trong `global_tables` của `wp-content/db.php` (đọc báo cáo trên blog nằm shard khác có thể lỗi bảng không tồn tại).
@@ -72,7 +72,8 @@ Chuỗi: Open CRM (tranghana.vn) → Zalo Brain → Hub → Cell `zh-hn-1` (VPS)
 | Tạo nick từ Open CRM, Hub ghi sổ, Cell nhận | ✅ sau khi sửa cột `platform` của Hub (xem dưới) |
 | Đăng nhập nick có SĐT: duyệt trên điện thoại → "Đã đăng nhập" | ✅ |
 | Tin Facebook vào hộp thư Open CRM | ✅ |
-| Đăng nhập nick không SĐT | ❌ Facebook: "Invalid username or password. Enter your Facebook credentials…" (chuỗi sau "Enter your…" chỉ là câu hướng dẫn của mautrix-meta; phản hồi thật là "Invalid username or password") |
+| Đăng nhập nick không SĐT bằng mật khẩu | ❌ Facebook: "Invalid username or password. Enter your Facebook credentials…" (chuỗi sau "Enter your…" chỉ là câu hướng dẫn của mautrix-meta; phản hồi thật là "Invalid username or password"); vẫn ❌ sau khi cắt khoảng trắng email (zalo-hub #10) |
+| Nick không SĐT bằng **cookie phiên** (quản trị Cell nạp) | ✅ thẻ "Đã kết nối Messenger", tên thật lấy từ Facebook |
 | Xoá nick từ Open CRM | sửa: hộp thư `facebook_personal` được purge (zalo-brain #11) |
 
 **Lỗi đã gặp và cách xử lý**
@@ -86,6 +87,15 @@ Chuỗi: Open CRM (tranghana.vn) → Zalo Brain → Hub → Cell `zh-hn-1` (VPS)
 | Huy hiệu chưa đọc không giảm khi mở hội thoại | backend chỉ đặt `unread_count = 0` khi nhân viên trả lời | zalo-brain PR #10 `POST conversations/{id}/read` + Open CRM PR #9 gọi khi mở hội thoại (không dừng đồng hồ SLA) |
 | Cả trang trắng, React error #31 | server trả `{error:{code,message}}` (500) và `errText()` trả đối tượng đó | Open CRM PR #10: `errText()` luôn trả chuỗi |
 | "Xoá nick" báo `purge_failed` | `purge_managed_personal_inbox()` chỉ nhận `zalo_personal` | zalo-brain PR #11 nhận cả `facebook_personal` |
+
+**Nạp cookie phiên cho nick mật khẩu bị từ chối** (đã chạy thật 2026-11-26; script có sẵn trong image ở `/app/dist/scripts/fb-import-cookies.js`)
+
+1. Trong Open CRM tạo nick Facebook như thường (đăng nhập sẽ lỗi, không sao): Cell có sẵn tài khoản; ghi mã số trên thẻ.
+2. Lấy `c_user`, `xs`, `fr`, `datr` từ trình duyệt đã đăng nhập (F12 → Application → Cookies → facebook.com, cột **Value**). `c_user` phải là dãy chữ số, giá trị trong JSON dùng dấu nháy thẳng.
+3. Nạp qua stdin, nhập ẩn, không để file: `read -rs -p "Dán JSON cookie: " C; echo; printf %s "$C" | docker exec -i zalo-hub node dist/scripts/fb-import-cookies.js <mã>; unset C`.
+4. `bash scripts/swap-cell-image.sh --no-build` để Cell nối Messenger bằng phiên mới; thẻ chuyển "Đã kết nối Messenger".
+
+Lỗi hay gặp: `c_user phải là uid số` (chép nhầm tên cột, nháy cong, ký tự lạ); chạy với mã giữ chỗ chưa thay; `cat > file` rồi bấm `Ctrl+C` thay vì `Ctrl+D` làm file rỗng. Cookie có quyền như mật khẩu: không dán vào chat, không để file. Facebook có thể giữ tài khoản (checkpoint) khi phiên đổi IP: dừng, xử lý trên điện thoại, không thử lặp.
 
 **Bài học vận hành**
 
