@@ -70,6 +70,16 @@ export function staffQuestWithOrigin(accountId: string | null): { value: boolean
   return { value: false, origin: "default" };
 }
 export const staffQuestOn = (accountId: string | null): boolean => staffQuestWithOrigin(accountId).value;
+/** [2026-11-25 Johnny Chu - Chu Hoàng Anh] PHASE-0.146 — tuning key of the per-number mass-send switch (written by PATCH /wp/brain/agent-config). */
+export const GROUP_BROADCAST_KEY = "GROUP_BROADCAST";
+/** Layers number > cell (Cấu hình page) > env / default (off, D146-00) — the value the runner gets from getTuningForAccount. */
+export function groupBroadcastWithOrigin(accountId: string | null): { value: boolean; origin: Origin } {
+  const acc = accountId ? asBool(readAccountSetting(accountId, PREFIX + GROUP_BROADCAST_KEY)) : null;
+  if (acc !== null) return { value: acc, origin: "identity" };
+  const cell = asBool(readSetting(PREFIX + GROUP_BROADCAST_KEY));
+  if (cell !== null) return { value: cell, origin: "cell" };
+  return { value: Boolean(getCellTuning("GROUP_BROADCAST")), origin: asBool(process.env[GROUP_BROADCAST_KEY]) === null ? "default" : "env" };
+}
 
 // [2026-10-22 04:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 doc 65 — agent-config@1.1: G-5 `models.by_worker` (worker id ⇒ model tier, JSON setting QUEST_MODELS_BY_WORKER, layers
 // number > cell > env > registry default) and G-6 `think` (wide · fanout · min_sources — tuning rows of the "quest" group). Both additive: a 1.0 reader ignores them.
@@ -203,6 +213,17 @@ export async function saveAgentConfigLayer(layer: "cell" | "tenant" | "identity"
     if (value === null) await (layer === "identity" ? deleteAccountSetting(accountId!, k) : deleteSetting(k));
     else if (layer === "identity") await writeAccountSetting(accountId!, who!.tenantId, k, value === 1 ? "true" : "false");
     else await writeSetting(k, value === 1 ? "true" : "false");
+    return { ok: true, value };
+  }
+  // [2026-11-25 Johnny Chu - Chu Hoàng Anh] PHASE-0.146 D146-00 — the number owner switches mass-send ("Thông báo nhóm") on / off for THEIR number from
+  // Open CRM (owner 2026-11-25: "Chủ số tự bật trong Open CRM"). Same boolean storage as the staff switch, on the tuning row the runner already reads
+  // (getTuningForAccount(id, "GROUP_BROADCAST")). The cell-wide default stays on the cell's Cấu hình page; only the number layer is written here.
+  if (key === GROUP_BROADCAST_KEY) {
+    if (layer !== "identity") return { ok: false, code: "locked", key };
+    if (!accountId) return { ok: false, code: "account_missing", key };
+    if (value !== null && value !== 0 && value !== 1) return { ok: false, code: "out_of_range", key };
+    if (value === null) await deleteAccountSetting(accountId, PREFIX + GROUP_BROADCAST_KEY);
+    else await writeAccountSetting(accountId, who!.tenantId, PREFIX + GROUP_BROADCAST_KEY, value === 1 ? "true" : "false");
     return { ok: true, value };
   }
   if (!(key in AGENT_LIMITS)) return { ok: false, code: "unknown_key", key };
