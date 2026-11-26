@@ -534,7 +534,9 @@ describe("PHASE-0.120 contract-flow — §12 cell giữ trọn vòng", () => {
     assert.doesNotMatch(r!.reply, /lỗi hệ thống/);
 
     const none = await setup({ scenario: { values: () => ({}) } });
-    assert.match((await runContractFlow("gửi lại file cho anh xem", none.deps))!.reply, /chưa soạn file nào/);
+    // [2026-11-14 07:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 / AF-12 — nothing of the contract flow to resend ⇒ the turn goes to the model (was the fixed "chưa soạn file nào")
+    assert.equal(await runContractFlow("gửi lại file cho anh xem", none.deps), undefined);
+    assert.equal(await runContractFlow("gửi anh file đó", none.deps), undefined, "ca thật 14/11: a file just FOUND in the Vault is the model's job (send_document)");
     assert.equal(await runContractFlow("gửi file cho anh Truyền", none.deps), undefined);
   });
 

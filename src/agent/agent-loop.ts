@@ -90,7 +90,7 @@ import type { TurnContextResult } from "./turn-context/types.js";
 import { idleNotice, isIdleGap, lastJobRefOf, lastMessageOf, sessionIdleHours, sessionRolloverOn } from "./intake/session-gate.js"; // [2026-10-21 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B24
 import { cellCommandOf } from "./intake/cell-command.js"; // [2026-10-22 01:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 W0 S128-B2
 import { ledgerOnlySentence, buildJobRequest, deliverableMissing, formatQuestion, jobRequestXml, peekSlotAsk, rememberSlotAsk, resolveFormatReply, resolveSwitchReply, singleToolOnly, skillSingleTool, skillSlotOf, SWITCH_OPTIONS, switchQuestion, takeSlotAsk, type SlotAsk } from "./intake/job-request.js"; // [2026-10-21 09:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-B10/B23
-import { isContractRequest, runContractFlow, type ContractDeps } from "./contract-flow.js"; // [2026-10-18 15:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 doc 82
+import { type ContractDeps } from "./contract-flow.js"; // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — the contract FLOW no longer runs (only its deps shape is reused for the file-version flow) // [2026-10-18 15:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 doc 82
 import { listTemplates, readTemplateFile, saveTemplate } from "../contract-templates/template-store.js";
 import { saveGeneratedMeta, sha256 } from "../contract-templates/generated-meta.js";
 import { deliverFile } from "./tools/deliver-generated-file.js";
@@ -147,6 +147,7 @@ import { skillIsMultiStep } from "../jobs/quest-context.js"; // [2026-10-20 PHAS
 import { FILE_TOOL_KEYS, fileMadeIn, requestedFileAction, requestedFilePrompt, smallWinOn, stripFileDenial } from "../jobs/small-win.js";
 import { clearFilePending, markFilePending } from "./pending-files.js"; // [2026-10-24 09:37 PM Johnny Chu - Chu Hoàng Anh] W6-23 — file still being built after the answer // [2026-10-24 10:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.130 W6-18 SW-5 (pure, env only)
 import { flowOfTurn, ROLE_DOMAINS, roleDomains, skillOutOfFrame, toolScopeOn } from "./tools/tool-scope.js"; // [2026-10-27 12:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.141 S141-B11
+import { renderOwnerNotesBlock } from "./owner-notes-block.js"; // [2026-11-14 10:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B8
 import { formatSaid, noFileAsked } from "./intake/job-request.js"; // W6-18 · S141-B2
 // [2026-10-24 06:07 PM Johnny Chu - Chu Hoàng Anh] R-DIRECT-FIRST (supreme) — the planner door's "direct_first" reason + the built-in skill's steps as the turn's hint
 import { directFirstOnly, suggestFormat } from "./intake/job-request.js";
@@ -703,6 +704,9 @@ export async function runAgentTurn({
     const dr = await readPack<DocIndexItem>(tenantId, account.id, "doc_index", { role: axis.role, modes: axis.modes, userHash: axis.userHash }).catch(() => null);
     if (dr?.ok) {
       docRegistrySection = renderRegistryBlock(dr.items, routeQuery);
+      // [2026-11-14 10:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B8 — the thin memory layer: ≤ 5 "ghi nhớ" notes of this person (05 Ghi chú, JE- codes), chosen by code, before the register
+      const notesBlock = renderOwnerNotesBlock(dr.items, routeQuery, new Date());
+      if (notesBlock) docRegistrySection = docRegistrySection ? `${notesBlock}\n${docRegistrySection}` : notesBlock;
       docRegistryDocs = dr.items.filter((r) => r.row === "doc").length;
       recordPackRead(axis, { kind: "doc_index", version: dr.pack.version, as_of: dr.pack.asOf });
     }
@@ -1600,7 +1604,8 @@ export async function runAgentTurn({
   const taoContractDeps = (): ContractDeps | undefined => {
     if (isolated || laBuoc || (latest.text ?? "").trim() === "") return undefined;
     // [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — cổng theo VAI (chủ/nhân sự, kênh 1-1), KHÔNG theo việc tool compose_contract có trong bộ tool của lượt hay không: luồng này tự dựng file bằng mã, không gọi tool; thử thật: tool bị lọc ⇒ luồng im lặng, model tự bịa kế hoạch
-    if (!axis || axis.role !== "owner" || latest.isGroup || axis.toolsOff?.includes("compose_contract")) return undefined;
+    // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — compose_contract no longer exists: an old "off" entry for it must not switch off the file-version flow that reuses these deps
+    if (!axis || axis.role !== "owner" || latest.isGroup) return undefined;
     const llm = makeSmallLlm(resolveModel(modelOverride, { accountId: account.id, threadId: latest.threadId, contextEpoch }), (st) => moiBuoc.push(st), abortSignal);
     return {
       now: new Date(),
@@ -1709,16 +1714,16 @@ export async function runAgentTurn({
     };
   };
   try {
-    // [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — chủ chỉ gửi tệp ⇒ câu cố định của cell (đã lưu Zalo Second Brain → gợi ý việc), không để model đọc lại lịch sử rồi làm lại việc cũ
-    if (axis?.captureAck && !isolated) {
-      // [2026-10-18 06:16 PM Johnny Chu - Chu Hoàng Anh] doc 82 §13 FV-11 — file trùng tên một tài liệu đang làm nhưng byte khác mọi bản ⇒ hỏi "bản anh/chị tự sửa từ vN?"
-      let hoiSuaTay = "";
-      try {
     // [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L2 (Q153-L1) — owner / staff sent ONLY a link (or answered the link question): the cell's own sentence, no model
     if (axis?.linkReply && !isolated) {
       log.info({ chars: axis.linkReply.length }, "Cell tự trả lời tin chỉ có link (câu hỏi / đã nhận link)");
       return { text: axis.linkReply, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, steps: 0, model: "cell-flow", costUsd: 0, cachedTokens: 0, reasoningTokens: 0 }, replyKind: "agent", reasoningEffort: effortLuot };
     }
+    // [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — chủ chỉ gửi tệp ⇒ câu cố định của cell (đã lưu Zalo Second Brain → gợi ý việc), không để model đọc lại lịch sử rồi làm lại việc cũ
+    if (axis?.captureAck && !isolated) {
+      // [2026-10-18 06:16 PM Johnny Chu - Chu Hoàng Anh] doc 82 §13 FV-11 — file trùng tên một tài liệu đang làm nhưng byte khác mọi bản ⇒ hỏi "bản anh/chị tự sửa từ vN?"
+      let hoiSuaTay = "";
+      try {
         const vs = versionStoreFor(account.id);
         for (const name of axis.captureAck.names) {
           const doc = listStoredDocuments(account.id, latest.threadId).filter((x) => x.fileName === name).sort((a, b) => b.savedAt - a.savedAt)[0];
@@ -1767,7 +1772,6 @@ export async function runAgentTurn({
     // câu GỘP "soạn hợp đồng … rồi gửi cho chị X": ghi mốc bàn giao TRƯỚC khi file được tạo (luồng hợp đồng bên dưới hoặc lượt agent thường)
     if (flowDeps) noteHandoff(latest.text ?? "", flowDeps);
     const contractDeps = taoContractDeps();
-    if (!contractDeps && isContractRequest(latest.text ?? "")) log.warn({ isolated, role: axis?.role ?? null, hasText: (latest.text ?? "").trim() !== "" }, "Lệnh soạn hợp đồng nhưng luồng hợp đồng không chạy (cổng vai/cô lập)");
     // [2026-10-18 05:17 PM Johnny Chu - Chu Hoàng Anh] doc 82 §13 FV-8 — "lịch sử sửa / gửi bản v2 / sửa từ bản v2 …": cell trả lời bằng mã (mọi loại file cell tạo); "sửa từ bản vN <yêu cầu>" nối tiếp luồng soạn lại
     if (contractDeps) {
       const vf = await runVersionFlow(latest.text ?? "", {
@@ -1780,31 +1784,22 @@ export async function runAgentTurn({
         deliver: contractDeps.deliver,
         log: (msg, data) => log.info(data ?? {}, msg),
       });
-      if (vf) {
-        const tiep = vf.followUp ? await runContractFlow(vf.followUp, contractDeps) : undefined;
+      // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 (chủ 14/11: "bỏ các tool hợp đồng, tạo Word chỉ một tool create_word_document; giữ phiên bản v2, v3, v4…") — "sửa từ bản vN <yêu cầu>": the version file is
+      // delivered by code (the newest chat file), then the MODEL does the edit with create_word_document (was: the contract flow rewrote it before the model)
+      if (vf?.followUp) log.info({ followUp: true }, "Cell giao bản phiên bản làm gốc - lượt sửa giao cho model");
+      if (vf && !vf.followUp) {
         const u = sumUsage(moiBuoc);
-        log.info({ followUp: !!vf.followUp }, "Cell tự trả lời lệnh phiên bản file (không gọi model chính)");
+        log.info({ followUp: false }, "Cell tự trả lời lệnh phiên bản file (không gọi model chính)");
         return {
-          text: tiep ? `${vf.reply}\n\n${tiep.reply}` : vf.reply,
+          text: vf.reply,
           usage: { inputTokens: u.prompt_tokens, outputTokens: u.completion_tokens, totalTokens: u.prompt_tokens + u.completion_tokens, steps: 0, model: "cell-flow", ...phiCuaLuot() },
           replyKind: "agent",
           reasoningEffort: effortLuot,
         };
       }
     }
-    const ct = contractDeps ? await runContractFlow(latest.text ?? "", contractDeps) : undefined;
-    if (ct) {
-      const flowDeps2 = await taoFlowDeps();
-      const ban = flowDeps2 ? await runHandoff(flowDeps2) : undefined; // file vừa dựng + lệnh "rồi gửi cho X" cùng câu ⇒ nối luôn nháp gửi
-      const u = sumUsage(moiBuoc);
-      log.info({ chars: ct.reply.length, handoff: !!ban }, "Cell tự trả lời luồng soạn hợp đồng (không gọi model chính)");
-      return {
-        text: ban ? `${ct.reply}\n\n${ban.reply}` : ct.reply,
-        usage: { inputTokens: u.prompt_tokens, outputTokens: u.completion_tokens, totalTokens: u.prompt_tokens + u.completion_tokens, steps: 0, model: "cell-flow", ...phiCuaLuot() },
-        replyKind: "agent",
-        reasoningEffort: effortLuot,
-      };
-    }
+    // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — the contract flow (code answering BEFORE the model: "soạn hợp đồng…", "gửi (lại) file…") is gone: it took turns from send_document /
+    // create_word_document (ca thật 14/11 19:03 "gửi anh file đó" ⇒ "chưa soạn file nào"). One agent loop answers (AF-12).
     // [2026-10-18 07:41 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — "tạo ảnh / tờ rơi / poster / thiệp …", "sửa ảnh: …": CELL gọi create_image bằng mã (model chỉ viết prompt, không tool)
     const veAnh = !isolated && !laBuoc && (latest.text ?? "").trim() !== "" ? layToolGui().create_image : undefined;
     if (veAnh?.execute) {
@@ -2378,7 +2373,7 @@ export async function runAgentTurn({
       // came after it. The two file notes now go to every role that asked for a file.
       {
         // [2026-10-24 12:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.130 W6-22 (owner 12:3x, sample answer of another bot) — a request that names a file: the ANSWER is the product the owner reads first
-        if (fileAsked && traLoiTruoc()) ghiChuChon += `[KẾT QUẢ CẦN CÓ FILE ${fileAsked.toUpperCase()} — TRẢ LỜI TRƯỚC, FILE SAU. Lượt này KHÔNG có tool tạo file: viết câu trả lời ĐẦY ĐỦ ngay trong chat, trình bày Markdown đẹp (tiêu đề lớn, các phần có tiêu đề, gạch đầu dòng, số liệu in đậm); yêu cầu "tự phản biện N lần" thì viết rõ từng vòng (sai lầm thường gặp → phản biện → chốt giải pháp). Cuối câu trả lời thêm mục «File ${fileAsked} em gửi ngay sau đây» liệt kê các sheet / phần của file. Ngay sau câu trả lời này em dựng file ${fileAsked} TỪ CHÍNH nội dung đó và gửi — không nói "chưa gửi được file", không nói "file ở trên".]\n`;
+        if (fileAsked && traLoiTruoc()) ghiChuChon += `[KẾT QUẢ CẦN CÓ FILE ${fileAsked.toUpperCase()} — TRẢ LỜI TRƯỚC, FILE SAU. Lượt này KHÔNG có tool tạo file: viết câu trả lời ĐẦY ĐỦ ngay trong chat, trình bày Markdown đẹp (tiêu đề lớn, các phần có tiêu đề, gạch đầu dòng, số liệu in đậm); yêu cầu "tự phản biện N lần" thì viết rõ từng vòng (sai lầm thường gặp → phản biện → chốt giải pháp). Cuối câu trả lời thêm mục «File ${fileAsked} em gửi ngay sau đây» liệt kê các sheet / phần của file. Ngay sau câu trả lời này em dựng file ${fileAsked} TỪ CHÍNH nội dung đó và gửi — không nói "chưa gửi được file", không nói "công cụ tạo file không được bật", không nói "chưa thể đính kèm", không nói "file ở trên".]\n`; // [2026-11-14 07:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — ca 19:52 "công cụ … không được bật" while the file came after
         else if (fileAsked) ghiChuChon += `[KẾT QUẢ CẦN CÓ FILE ${fileAsked.toUpperCase()}. Thứ tự: (1) câu trả lời ĐẦY ĐỦ ngay trong chat, trình bày Markdown đẹp: tiêu đề lớn, các phần có tiêu đề, gạch đầu dòng, số liệu in đậm; yêu cầu "tự phản biện N lần" thì viết rõ từng vòng (sai lầm thường gặp → phản biện → chốt giải pháp); (2) gọi tool tạo file ${fileAsked} SAU KHI đã có nội dung, file dựng từ chính nội dung đó; (3) cuối câu trả lời có mục «Cấu trúc file» liệt kê các sheet / phần trong file. Không nói "chưa gửi được file" khi chưa thử gọi tool.]\n`;
       }
       // "đã tạo … chưa?" (hỏi tình trạng) không bao giờ chạy tool tạo; trừ khi đang chờ câu trả lời của một câu cell vừa hỏi
@@ -2658,6 +2653,11 @@ export async function runAgentTurn({
       log.info({ chars: ban.reply.length }, "Cell nối nháp gửi file vừa tạo (bàn giao sau khi tạo)");
     }
   } catch (err) {
+    log.warn({ err: forLog((err as { message?: unknown } | null)?.message, 200) }, "Bàn giao sau khi tạo lỗi - bỏ qua");
+  }
+  // [2026-10-22 05:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S127-SK4 / SK5 (Q-SK-5) — one small line by code: the skill this answer followed, or the skill being rebuilt; "" otherwise
+  const skillNote = degenerate.replaced ? "" : skillReplyNote(skillProbe);
+  if (skillNote) finalText = `${finalText}\n\n${skillNote}`;
   // [2026-11-22 08:48 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L4 — the answer used web pages of the Kho ⇒ their source lines, written by code (the model never writes a URL)
   if (!degenerate.replaced && axis?.webSources?.length) {
     const { withWebSources } = await import("../link-learn/web-cite.js");
@@ -2667,11 +2667,6 @@ export async function runAgentTurn({
       log.info({ sources: axis.webSources.length, refs: axis.webSources.map((s) => s.ref), path: "final" }, "Cell nối nguồn trang web đã đọc vào câu trả lời");
     }
   }
-    log.warn({ err: forLog((err as { message?: unknown } | null)?.message, 200) }, "Bàn giao sau khi tạo lỗi - bỏ qua");
-  }
-  // [2026-10-22 05:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 S127-SK4 / SK5 (Q-SK-5) — one small line by code: the skill this answer followed, or the skill being rebuilt; "" otherwise
-  const skillNote = degenerate.replaced ? "" : skillReplyNote(skillProbe);
-  if (skillNote) finalText = `${finalText}\n\n${skillNote}`;
   // [2026-10-23 12:15 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.127 S127-FB4 (RF-5): the turn did the broken step ⇒ settle it in the job (accepted by the owner), the DAG goes on
   if (tiepViec && !degenerate.replaced) {
     try {

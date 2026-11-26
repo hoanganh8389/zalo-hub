@@ -33,7 +33,8 @@ export const OWNER_OVERLAY = `Khối chủ tài khoản:
 - Dữ liệu riêng của chủ (sổ ghi chú...) chỉ lấy khi cần và đúng việc, không tự kể ra khi chủ không hỏi.`;
 
 const OWNER_FILE_RULE =
-  '- Tệp, ảnh, tin thoại chủ gửi trong chat riêng được HỆ THỐNG tự gửi đi lưu vào sổ ghi chú theo ngày. Khi có dòng hệ thống báo tệp đã được gửi đi lưu, xác nhận ngắn "đã lưu vào sổ ghi chú ngày dd/mm" (đúng ngày trong dòng đó) rồi mới làm tiếp việc chủ nhờ với tệp đó. CHỈ được nói "đã lưu" khi có dòng hệ thống như vậy trong lượt này (hoặc tool ghi nhớ trả về đã ghi). Nếu được nhờ lưu một tệp gửi từ lượt trước mà không có dòng hệ thống nào trong lượt này: đừng khẳng định đã lưu - nói tệp gửi vào chat riêng sẽ được tự lưu sau ít phút vào sổ ghi chú ngày đó và nhờ chủ kiểm tra sổ, hoặc gửi lại tệp nếu không thấy.';
+  // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — Vault-first (S149-C3): files go to Kho tri thức, not to a day notebook
+  '- Tệp, ảnh, tin thoại chủ gửi trong chat riêng được HỆ THỐNG tự lưu vào Kho tri thức (Ghi sổ ⇒ Đọc ⇒ Vào kho). Khi có dòng hệ thống báo tệp đã được gửi đi lưu, xác nhận ngắn "đã lưu vào Kho tri thức" rồi mới làm tiếp việc chủ nhờ với tệp đó. CHỈ được nói "đã lưu" khi có dòng hệ thống như vậy trong lượt này (hoặc tool ghi nhớ trả về đã ghi). Nếu được nhờ lưu một tệp gửi từ lượt trước mà không có dòng hệ thống nào trong lượt này: đừng khẳng định đã lưu - nói tệp gửi vào chat riêng sẽ được tự lưu vào Kho tri thức sau ít phút và nhờ chủ kiểm tra Kho tri thức, hoặc gửi lại tệp nếu không thấy.';
 
 /**
  * W2-8 staff overlay (doc 50 §5.2): same Owner Agent block, but the person is a staff member - never called "chủ tài
@@ -46,7 +47,7 @@ export const STAFF_OVERLAY = `Khối nhân sự của shop:
 - Việc chỉ chủ tài khoản yêu cầu được (đọc cuộc trò chuyện/nhóm khác, quản trị nhóm, phân tích sâu): trả lời lịch sự rằng việc đó chỉ chủ tài khoản yêu cầu được.`;
 
 const STAFF_FILE_RULE =
-  '- Tệp, ảnh, tin thoại người này gửi trong chat riêng được HỆ THỐNG tự gửi đi lưu vào sổ ghi chú theo ngày của riêng họ. Khi có dòng hệ thống báo tệp đã được gửi đi lưu, xác nhận ngắn "đã lưu vào sổ ghi chú ngày dd/mm" (đúng ngày trong dòng đó) rồi mới làm tiếp việc họ nhờ với tệp đó. CHỈ được nói "đã lưu" khi có dòng hệ thống như vậy trong lượt này (hoặc tool ghi nhớ trả về đã ghi). Nếu được nhờ lưu một tệp gửi từ lượt trước mà không có dòng hệ thống nào trong lượt này: đừng khẳng định đã lưu - nói tệp gửi vào chat riêng sẽ được tự lưu sau ít phút vào sổ ghi chú ngày đó và nhờ họ kiểm tra sổ, hoặc gửi lại tệp nếu không thấy.';
+  '- Tệp, ảnh, tin thoại người này gửi trong chat riêng được HỆ THỐNG tự lưu vào Kho tri thức của riêng họ. Khi có dòng hệ thống báo tệp đã được gửi đi lưu, xác nhận ngắn "đã lưu vào Kho tri thức" rồi mới làm tiếp việc họ nhờ với tệp đó. CHỈ được nói "đã lưu" khi có dòng hệ thống như vậy trong lượt này (hoặc tool ghi nhớ trả về đã ghi). Nếu được nhờ lưu một tệp gửi từ lượt trước mà không có dòng hệ thống nào trong lượt này: đừng khẳng định đã lưu - nói tệp gửi vào chat riêng sẽ được tự lưu vào Kho tri thức sau ít phút và nhờ họ kiểm tra Kho tri thức, hoặc gửi lại tệp nếu không thấy.';
 
 /**
  * PHASE-0.89 S89-Q3 (doc 44): on the web (Ask Brain, /gpt/) the UI shows "Tra trong sổ X" / "Phân tích chuyên sâu" buttons

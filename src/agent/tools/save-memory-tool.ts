@@ -18,6 +18,8 @@ import { recordMcpCall, type ToolAxisScope, type TurnAxis } from "../turn-axis.j
 import { coDauHieuMaOtp } from "../../shared/secret-pattern-guard.js";
 import type { ToolContext } from "./index.js";
 import { ketQuaLoi } from "./tool-failure-result.js";
+import { rememberInVault, type VaultRemember } from "./remember-in-vault.js";
+import { askedToRemember } from "../intake/remember-ask.js";
 
 /**
  * Memory lớp 3 (tương đương tool `bio` của ChatGPT): agent tự quyết lưu fact
@@ -191,7 +193,18 @@ export function createSaveMemoryTool({ account, message, axis, isolated }: ToolC
         }
         // PHASE-0.94 S94-MEM-8: ghi về client trước (R-M595-5); không được thì giữ ở cell, chờ đẩy
         // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1 — chỉ khi người dùng chủ động bảo nhớ; tự nhận ra ⇒ chỉ ở cell, không đẩy
-        const chuDong = nguon === "nguoi_dung_yeu_cau";
+        // [2026-11-14 10:08 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B7 — the person's own words count too: "hãy nhớ / ghi nhớ / note lại" in the message is an explicit ask even when the model said tu_nhan_ra
+        const chuDong = nguon === "nguoi_dung_yeu_cau" || askedToRemember(message.text);
+        // [2026-11-14 10:08 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B7 — owner / staff asked to keep it ⇒ also a .md note in 05 Ghi chú of their Kho tri thức (one door with notebook_remember); customers stay in the cell
+        const vault: VaultRemember = chuDong ? await rememberInVault(axis as TurnAxis | undefined, { text: content }).catch(() => "unavailable" as const) : "not_owner";
+        const inVault = vault === "queued" || vault === "duplicate" || vault === "already";
+        // [2026-11-14 10:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B8 — the Vault note IS the memory (it reaches later turns through the <ghi_nho_cua_chu> block):
+        // no second copy in the cell's facts nor in the site's memory.save, so one thing the owner said shows once, with its JE- code
+        if (inVault) {
+          const said = content.replace(/\s+/g, " ").trim();
+          const quote = said.length > 80 ? `${said.slice(0, 79)}…` : said;
+          return `Đã lưu ghi chú vào Kho tri thức (05 Ghi chú). Trả lời đúng một câu: "✅ Đã lưu ghi chú vào Kho tri thức (05 Ghi chú): “${quote}”. Anh nhắn 'mở bản đồ não' để xem lại." KHÔNG thêm mã sổ tự bịa.`;
+        }
         const viaSite = chuDong ? await bizcitySaveMemoryViaSite(axis, isolated === true, { content, about, contact: contactOf(subjectId) }, account).catch(() => "failed" as const) : "cell_only";
         // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-S94-MEM-8 — cell CHƯA có `memory.recall` để đọc lại từ site ⇒ vẫn giữ một bản ở cell
         // (pending_push = 0 khi site đã nhận) để lượt sau còn thấy; bỏ bản này khi recall có (0.91 M-5 bước 5-2).
@@ -203,6 +216,7 @@ export function createSaveMemoryTool({ account, message, axis, isolated }: ToolC
           learnedInGroup: message.isGroup,
           pendingPush: chuDong && about === "sender" && viaSite !== "saved",
         });
+        // [2026-11-14 10:33 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B7 — the receipt for a Vault note is the FIXED sentence above (one wording for one door)
         if (viaSite === "saved") return `Đã ghi nhớ (lưu ở website của cửa hàng): ${content}`;
         // KHÔNG phải lỗi: điều cần nhớ vẫn đang nằm trong trí nhớ, đúng như model
         // muốn. Nhưng phải nói rõ là không ghi thêm bản nào, kẻo model tưởng hỏng
@@ -257,6 +271,9 @@ export function createSaveMemoryTool({ account, message, axis, isolated }: ToolC
       // [2026-10-08 02:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.94-Q-MEM-1 — đính chính luôn về website (thay điều cũ); site chưa nhận ⇒ chờ đẩy
       const viaSite = await bizcitySaveMemoryViaSite(axis, isolated === true, { content, about, replaces: kq.noiDungCu, contact: contactOf(subjectId) }, account).catch(() => "failed" as const);
       if (viaSite !== "saved" && about === "sender") await markMemoryFactPendingPush(account.id, subjectId, content).catch(() => false);
+      // [2026-11-14 10:08 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B7 — an asked-for correction is kept in the Kho tri thức too (a new note; the earlier note stays as history)
+      const fix = askedToRemember(message.text) ? await rememberInVault(axis as TurnAxis | undefined, { text: `${content} (đính chính, thay cho: ${kq.noiDungCu})` }).catch(() => "unavailable" as const) : "not_owner";
+      if (fix === "queued" || fix === "duplicate") return `Đã sửa lại: "${kq.noiDungCu}" -> "${content}" (đã ghi đính chính vào Kho tri thức, 05 Ghi chú)`;
       return `Đã sửa lại: "${kq.noiDungCu}" -> "${content}"`;
     },
   });

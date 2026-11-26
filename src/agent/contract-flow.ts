@@ -300,7 +300,10 @@ const GENERATED = /(?:^|[/_-])(?:doc-)?gen\d+--/;
 async function resendToOwner(fileName: string | undefined, d: ContractDeps): Promise<ContractResult> {
   const docs = d.chatDocs().sort((a, b) => b.savedAt - a.savedAt);
   const pick = (fileName ? docs.find((x) => x.fileName === fileName) : undefined) ?? docs.find((x) => GENERATED.test(x.relPath) && d.now.getTime() - x.savedAt <= 60 * 60_000);
-  if (!pick) return fileName ? { reply: copy.cantOpenCopy(fileName) } : { reply: copy.noFileToResendCopy() };
+  // [2026-11-14 07:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 / R-ASSISTANT-FIRST AF-12 (ca thật 19:02–19:04: "tìm file bản vẽ vogt" ⇒ TL-7302, rồi "gửi anh file đó" ⇒ code trả
+  // "Em chưa soạn file nào…") — no contract session file and no file the cell just made ⇒ the turn goes to the MODEL (it knows the file just found and has send_document);
+  // a code step never answers for the model. With a contract session the old resend stays.
+  if (!pick) return fileName ? { reply: copy.cantOpenCopy(fileName) } : undefined;
   const data = d.loadDoc(pick.relPath);
   if (!data) return { reply: copy.cantOpenCopy(pick.fileName) };
   try {

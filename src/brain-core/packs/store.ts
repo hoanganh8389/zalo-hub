@@ -137,7 +137,9 @@ export type DocIndexSkillItem = { row: "skill"; ref: string; name: string; ver: 
 export type DocIndexJobItem = {
   row: "job"; ref: string; entry_id: number; goal: string; status: string; steps: [number, number]; output_refs: string[]; skill?: string; updated_at?: string;
 };
-export type DocIndexItem = DocIndexDocItem | DocIndexShelfItem | DocIndexMetaItem | DocIndexJobItem | DocIndexNotebookItem | DocIndexSheetItem | DocIndexSkillItem;
+/** [2026-11-14 10:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B8 — one "ghi nhớ" note of the person (site shelf row note, ≤ 20 newest, outside the doc budget; never in a customer pack) */
+export type DocIndexNoteItem = { row: "note"; code: string; entry_id: number; title: string; text: string; saved_at: string };
+export type DocIndexItem = DocIndexDocItem | DocIndexShelfItem | DocIndexMetaItem | DocIndexJobItem | DocIndexNotebookItem | DocIndexSheetItem | DocIndexSkillItem | DocIndexNoteItem;
 
 /** [2026-10-20 06:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.124 G0 — một dòng nhóm của gói `group_index` (group-index@1). Không UID, không nội dung tin, không nhãn người. */
 export type GroupIndexGroupItem = {

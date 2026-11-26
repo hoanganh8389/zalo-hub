@@ -124,7 +124,8 @@ describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
     assert.ok(caps.every((c) => c.user_hash === HASH && c.contract === "owner-capture@1.0.0"));
     assert.equal(last?.axis?.role, "owner");
     // PHASE-0.99 S99-P44/P45 — tên sổ tất định "Ghi chú ngày dd/mm/yyyy", không chỉ "ngày dd/mm" như trước
-    assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào sổ "Ghi chú ngày \d{2}\/\d{2}\/\d{4}"/);
+    // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — the capture sentences now say "Kho tri thức" (files go Vault-first, S149-C3)
+    assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào Kho tri thức\./);
 
     await run(ownerBatch()); // batch journal / retry
     assert.equal((await rows("owner_capture")).filter((c) => c.kind === "file").length, 1, "không nhân đôi");
@@ -133,7 +134,7 @@ describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
   it("S99-P44 §1.3 doc 90: dòng 'đã lưu' còn thấy được ở LƯỢT SAU qua lịch sử thật, không chỉ system prompt của đúng lượt file vừa tới", async () => {
     // Lượt A: gửi file, ghi lại được persist bền (captureHistoryLine) vào conversation history thật qua DB.
     await run(ownerBatch());
-    assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào sổ "Ghi chú ngày/);
+    assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào Kho tri thức/); // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — the capture sentences now say "Kho tri thức" (files go Vault-first, S149-C3)
 
     // Lượt B: KHÔNG kèm file (đúng ca ảnh: "Học và lưu giúp anh" ở lượt sau, không gửi lại file) ⇒ axis.captureNote
     // của riêng lượt B phải rỗng (không có gì mới để báo). Đọc THẲNG từ DB qua getRecentMessages (đường runAgentTurn
@@ -143,7 +144,7 @@ describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
     assert.equal(last?.axis?.captureNote ?? "", "", "lượt không có file mới thì không có gì mới để báo");
     const history = await historyStore.getRecentMessages(ACC, OWNER);
     const daLuuTrongHistory = history.some(
-      (h) => h.role === "assistant" && /\[Hệ thống: đã lưu .* vào sổ "Ghi chú ngày/.test(h.content),
+      (h) => h.role === "assistant" && /\[Hệ thống: đã lưu .* vào Kho tri thức\./.test(h.content), // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — the capture sentences now say "Kho tri thức" (files go Vault-first, S149-C3)
     );
     assert.ok(daLuuTrongHistory, "lượt sau vẫn phải đọc lại được bằng chứng đã lưu từ lịch sử thật, không chỉ từ ký ức một lượt");
   });
@@ -154,7 +155,7 @@ describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
     try {
       await run(ownerBatch());
       assert.equal((await rows("owner_capture")).filter((c) => c.kind === "file").length, 0);
-      assert.match(last?.axis?.captureNote ?? "", /tính năng tự lưu vào sổ ghi chú đang TẮT/);
+      assert.match(last?.axis?.captureNote ?? "", /tính năng tự lưu vào Kho tri thức đang TẮT/);
       assert.match(last?.axis?.captureNote ?? "", /CHƯA được tự lưu/);
       assert.match(last?.axis?.captureNote ?? "", /Bot Studio/);
     } finally {
@@ -166,7 +167,7 @@ describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
     process.env.CAPTURE_STATUS_NOTE = "off";
     try {
       await run(ownerBatch());
-      assert.match(last?.axis?.captureNote ?? "", /đã được gửi đi lưu vào sổ ghi chú ngày \d{2}\/\d{2}\./);
+      assert.match(last?.axis?.captureNote ?? "", /\(ngày \d{2}\/\d{2}\) đã được gửi đi lưu vào Kho tri thức\./); // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — the capture sentences now say "Kho tri thức" (files go Vault-first, S149-C3)
       assert.ok(!(last?.axis?.captureNote ?? "").includes('"Ghi chú ngày'));
     } finally {
       delete process.env.CAPTURE_STATUS_NOTE;
@@ -183,7 +184,8 @@ describe("processBatch · Owner Agent (PHASE-0.87 wave 1)", () => {
   it("BC-14: lượt chủ có notebook_remember ⇒ outbox {kind:remember}; lượt khách KHÔNG có tool của chủ trong schema", async () => {
     await run([tin({ msgId: "msg-9", text: "ghi nhớ giúp: thứ 6 giao 20 hộp cho chị Lan" })]);
     assert.ok(toolKeys.includes("notebook_remember") && toolKeys.includes("notebook_search"));
-    assert.match(String(remember), /^Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2}\. Trả lời đúng một câu: "✅ Đã ghi vào sổ ghi chú ngày \d{2}\/\d{2} \(Bộ não thứ hai\): “.+”\. Anh nhắn 'mở bản đồ não' để xem lại\." KHÔNG thêm mã sổ tự bịa\.$/);
+    // [2026-11-13 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.148 S148-C15 — ghi nhớ ⇒ ghi chú .md trong Kho tri thức
+    assert.match(String(remember), /^Đã lưu ghi chú vào Kho tri thức ngày \d{2}\/\d{2}\. Trả lời đúng một câu: "✅ Đã lưu ghi chú vào Kho tri thức ngày \d{2}\/\d{2}: “.+”\. Anh nhắn 'mở bản đồ não' để xem lại\." KHÔNG thêm mã sổ tự bịa\.$/);
     const rem = (await rows("owner_capture")).filter((c) => c.kind === "remember");
     assert.equal(rem.length, 1);
     assert.equal(rem[0]!.items[0].text, "Thứ 6 giao 20 hộp cho chị Lan");

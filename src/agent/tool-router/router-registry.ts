@@ -14,4 +14,4 @@ export function executorsForRouter(): Executor[] {
  * Luồng riêng đã chạy TRƯỚC bộ chọn và sở hữu các việc này (gửi thay, soạn hợp đồng, vẽ ảnh, tra danh bạ): bộ chọn không chọn lại chúng,
  * tránh một yêu cầu bị làm hai lần. Thêm tool mới thì KHÔNG cần sửa ở đây.
  */
-export const ROUTER_EXCLUDE: ReadonlySet<string> = new Set(["send_to_contact", "find_recipient", "compose_contract", "save_contract_template", "create_image"]);
+export const ROUTER_EXCLUDE: ReadonlySet<string> = new Set(["send_to_contact", "find_recipient", "create_image"]) /* [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed (chủ 14/11: Word = create_word_document only) */;

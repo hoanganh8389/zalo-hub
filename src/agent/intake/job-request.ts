@@ -8,6 +8,7 @@
 // Điền ô (D127-14), đợt 1 MỘT ô: việc nhiều bước có bước tài liệu mà lời không nói định dạng và không kèm tệp ⇒ hỏi một câu, lựa chọn 1 = đề xuất
 // (R-ASK-SUGGEST), "ok" / "1" = đề xuất, 0 = thôi; tối đa 2 vòng rồi dùng đề xuất. Mã quyết, không gọi model.
 
+import { memoOnly } from "./remember-ask.js";
 import { heuristicIntent } from "../tool-router/intent.js";
 import type { ToolEntry } from "../tool-router/tool-index.js";
 
@@ -126,8 +127,18 @@ export function noFileAsked(text: string): boolean {
 /** the format the owner SAID, or null (null too when the owner said NO file — S141-B2) */
 export function formatSaid(text: string): string | null {
   if (noFileAsked(text)) return null;
-  return FORMATS.find((f) => f.re.test(text))?.value ?? null;
+  // [2026-11-14 10:18 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B7 (ca thật 22:15 "hãy ghi nhớ việc phải xây dựng slide, tài liệu triển khai kế toán" ⇒ the note was saved AND the
+  // SW-5 wrap-up built a .pptx) — a memo's words are what to KEEP, not a file to make; "… rồi làm slide luôn" still asks for the file
+  if (memoOnly(text)) return null;
+  // [2026-11-14 07:52 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 (ca thật 19:50 "soạn hợp đồng thuê văn phòng cho công ty A" ⇒ dự thảo dài trong chat, không có tệp — the contract
+  // flow that built the Word by code is gone) — a formal PAPER that is MADE is a Word file by default, so the SW-5 wrap-up asks the model for create_word_document after the answer
+  return FORMATS.find((f) => f.re.test(text))?.value ?? (PAPER_MADE_RE.test(text.normalize("NFC")) ? "Word" : null);
 }
+/** soạn / làm / viết / lập / tạo / dựng / thảo (+ lại, giúp, cho anh, một, bản …) + a formal paper. "báo cáo" / "kế hoạch" are left out (often a table ⇒ Excel). */
+export const PAPER_MADE_RE = new RegExp(
+  String.raw`${W0}(?:soạn|làm|viết|lập|tạo|dựng|thảo)(?:\s+(?:lại|giúp|giùm|hộ|cho|anh|chị|em|mình|tôi|một|1|bản|cái|mẫu))*\s+(?:hợp đồng|phụ lục(?:\s+hợp đồng)?|công văn|biên bản|tờ trình|quyết định|thông báo|giấy mời|thư mời|đơn|đề xuất|thỏa thuận|thoả thuận|cam kết|giấy ủy quyền|giấy uỷ quyền)${W1}`,
+  "iu",
+);
 
 /** the suggested format (option 1): numbers / money / list ⇒ Excel, else Word */
 export function suggestFormat(text: string): "Word" | "Excel" {

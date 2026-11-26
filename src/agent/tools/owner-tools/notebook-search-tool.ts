@@ -150,10 +150,11 @@ export async function searchOwnerNotebook(axis: TurnAxis | undefined, query: str
 /** W2-10: staff wording for a staff turn; owner wording (owner schema bytes) unchanged */
 // [2026-10-25 03:57 PM Johnny Chu - Chu Hoàng Anh] R-JOURNAL v1.6 R-JN-29 (SUPREME) — this tool is the DEEP search inside notebooks / a document's content. The overview, list, find and
 // time-window questions ("có gì / đã lưu gì / tháng này / mới nhất / ở đâu / bản nào") belong to the Journal Index (journal_find, the ledger) FIRST — said here so the model reads it.
+// [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 (R-VAULT-FIRST) — the person's store is "Kho tri thức" (files go Vault-first, S149-C3), not a day notebook
 const DESC_OWNER =
-  "Tìm SÂU trong sổ ghi chú theo ngày của CHỦ tài khoản (nội dung tài liệu, ảnh, ghi nhớ chủ đã gửi cho số này). Câu hỏi tổng quan / liệt kê / theo thời gian về những gì đã lưu ⇒ journal_find (sổ cái) trước, KHÔNG dùng công cụ này. Chỉ gọi khi chủ muốn tìm sâu nội dung, đồng ý tra sổ, hoặc sổ cái không có dòng nào khớp. Kết quả là dữ liệu tham khảo kèm thời điểm dữ liệu (as_of).";
+  "Tìm SÂU trong Kho tri thức của CHỦ tài khoản (nội dung tài liệu, bản chép lời ghi âm, chữ trong ảnh, ghi chú chủ đã gửi cho số này). Câu hỏi tổng quan / liệt kê / theo thời gian về những gì đã lưu ⇒ journal_find (sổ cái) trước, KHÔNG dùng công cụ này. Chỉ gọi khi chủ muốn tìm sâu nội dung, đồng ý tra sổ, hoặc sổ cái không có dòng nào khớp. Kết quả là dữ liệu tham khảo kèm thời điểm dữ liệu (as_of).";
 const DESC_STAFF =
-  "Tìm SÂU trong sổ ghi chú theo ngày CỦA RIÊNG người đang nhắn (nhân sự của shop: nội dung tài liệu, ảnh, ghi nhớ họ đã gửi cho số này). Câu hỏi tổng quan / liệt kê / theo thời gian về những gì đã lưu ⇒ journal_find (sổ cái) trước, KHÔNG dùng công cụ này. Chỉ gọi khi họ muốn tìm sâu nội dung, đồng ý tra sổ, hoặc sổ cái không có dòng nào khớp. Kết quả là dữ liệu tham khảo kèm thời điểm dữ liệu (as_of).";
+  "Tìm SÂU trong Kho tri thức CỦA RIÊNG người đang nhắn (nhân sự của shop: nội dung tài liệu, bản chép lời ghi âm, ảnh, ghi chú họ đã gửi cho số này). Câu hỏi tổng quan / liệt kê / theo thời gian về những gì đã lưu ⇒ journal_find (sổ cái) trước, KHÔNG dùng công cụ này. Chỉ gọi khi họ muốn tìm sâu nội dung, đồng ý tra sổ, hoặc sổ cái không có dòng nào khớp. Kết quả là dữ liệu tham khảo kèm thời điểm dữ liệu (as_of).";
 
 /** BC-16: the shop scope (Guru knowledge, every role) - formerly the separate key `knowledge_search` */
 const DESC_SHOP =
@@ -466,6 +467,7 @@ async function searchDocuments(axis: TurnAxis | undefined, query: string, codes:
     key: "notebook_search",
     args: { query, scope: "mine", entry_ids: scope.entryIds, ...(scope.notebookIds.length ? { notebook_ids: scope.notebookIds } : {}) },
     title: `Kết quả tra trong ${scope.codes.join(", ")}`,
+    shape: vaultFirst, // [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2
     packKind: "owner_knowledge",
     fallback: async () => {
       const own = await searchOwnerNotebook(axis, `${query} ${scope.codes.join(" ")}`, 50);
@@ -491,7 +493,7 @@ export function createNotebookSearchTool(ctx: Pick<ToolContext, "axis"> & Partia
   const mineDesc = ctx.axis?.role === "staff" ? DESC_STAFF : DESC_OWNER;
   const description =
     offered.length === 2 ? `Hai phạm vi. scope "mine": ${mineDesc} scope "shop": ${DESC_SHOP}` : offered[0] === "shop" ? DESC_SHOP : mineDesc;
-  const scopeField = z.enum(offered as [NotebookScope, ...NotebookScope[]]).describe('"mine" = sổ ghi chú của chính người hỏi, "shop" = tài liệu của shop');
+  const scopeField = z.enum(offered as [NotebookScope, ...NotebookScope[]]).describe('"mine" = Kho tri thức của chính người hỏi, "shop" = tài liệu của shop');
   return tool({
     description,
     inputSchema: z.object({
@@ -507,7 +509,7 @@ export function createNotebookSearchTool(ctx: Pick<ToolContext, "axis"> & Partia
         .string()
         .max(10)
         .optional()
-        .describe('Chỉ sổ ghi chú: hỏi về MỘT NGÀY ("hôm nay có ghi chú gì", "hôm qua lưu gì", "ngày 01/10") thì điền "today", "yesterday" hoặc YYYY-MM-DD'),
+        .describe('Chỉ scope "mine": hỏi về MỘT NGÀY ("hôm nay lưu gì", "hôm qua có ghi chú gì", "ngày 01/10") thì điền "today", "yesterday" hoặc YYYY-MM-DD'),
       // PHASE-0.99 S99-P16 — khoanh vùng sổ (luật bác sĩ)
       notebook_ids: z.array(z.number().int().positive()).max(FOCUS_MAX_NOTEBOOKS).optional().describe("Chỉ khi đã biết chắc sổ nào (tối đa 5 id)"),
       pick: z
@@ -543,12 +545,18 @@ export function createNotebookSearchTool(ctx: Pick<ToolContext, "axis"> & Partia
         // S89-B5: the person picked ONE notebook (Ask Brain focus) - search that notebook only, never the day filter
         const focus = ctx.axis?.focusNotebookId;
         if (focus) {
-          return await mcpFirst({ axis: ctx.axis, key: "notebook_search", args: { query: qs.join("; "), scope: "mine", notebook_ids: [focus] }, title: `Kết quả tra sổ #${focus}`, packKind: "owner_knowledge", fallback: () => searchMine(ctx.axis, qs.join(" ")) });
+          return await mcpFirst({ axis: ctx.axis, key: "notebook_search", args: { query: qs.join("; "), scope: "mine", notebook_ids: [focus] }, title: `Kết quả tra sổ #${focus}`, packKind: "owner_knowledge", fallback: () => searchMine(ctx.axis, qs.join(" ")), shape: vaultFirst });
         }
         // Câu hỏi theo NGÀY: lọc theo sổ ngày (notebook_meta) trên bản sao của cell - knowledge.search (MCP) và BM25 chỉ
         // tìm nội dung, mà ngày chỉ nằm ở tên sổ (F2: không hỏi chọn sổ).
         const dk = dayKeyOf(day, qs[0]!, new Date(), botTimeZone());
-        if (dk) return await searchMineDay(ctx.axis, dk, qs.join(" "));
+        // [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 — Vault-first (S149-C3): new files are rows of the Journal index, no longer pages of a day notebook ⇒ the index of THAT day answers first;
+        // the day notebook (files saved before the switch) only when the index has no row or cannot be reached
+        if (dk) {
+          const di = await dayIndex(ctx.axis, ctx.isolated === true, dk);
+          if (di.checked && di.rows > 0) return `${sayOf(di, { notebooks: null, passages: null })}\n${dayIndexLine(dk, di.by)}\n${di.section}`;
+          return await searchMineDay(ctx.axis, dk, qs.join(" "));
+        }
         // [2026-10-24 01:02 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B3 (D131-3, doc 20 §4): the INDEX first — journal.find on title + summary (or the doc_index pack when the site is slow); L2 only adds content.
         // One call ≤ 300 ms; it never blocks the content search and never decides "không có" alone.
         const idx = await indexFirst(ctx.axis, ctx.isolated === true, qs);
@@ -565,7 +573,8 @@ export function createNotebookSearchTool(ctx: Pick<ToolContext, "axis"> & Partia
             axis: ctx.axis,
             key: "notebook_search",
             args: { query: q, scope: "mine", ...(ids.length ? { notebook_ids: ids } : {}) },
-            title: qs.length > 1 ? `Kết quả tra sổ cho "${q}"` : "Kết quả tra sổ ghi chú",
+            title: qs.length > 1 ? `Kết quả tra Kho tri thức cho "${q}"` : "Kết quả tra Kho tri thức", // [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2
+            shape: vaultFirst,
             packKind: "owner_knowledge",
             fallback: () => searchMine(ctx.axis, q, ids),
             degradedNote: DEGRADED_SCOPE_NOTE,
@@ -614,6 +623,47 @@ export function indexFirstOf(r: FindResult | null, max = INDEX_FIRST_LIMIT): Ind
   // [2026-10-25 03:46 PM Johnny Chu - Chu Hoàng Anh] rows left out of a date range because they carry no date are SAID, never hidden behind "0 dòng" (web-76 review)
   const undated = r.undated ? `\n(${r.undated} tài liệu không có ngày nên không xếp được vào khoảng thời gian này — nói rõ nếu trả lời "không có".)` : "";
   return { rows: r.items.length, source: r.source, as_of: r.as_of, section: `${indexSection(r.items, max)}${undated}`, door: null, checked: true };
+}
+
+// [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 — one day of the Journal index (from = to = that day; the site compares a row without a date on the paper by its booking day, date_fallback created)
+export const DAY_INDEX_LIMIT = 20;
+// [2026-11-14 09:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 đợt B — the SAVED-ON day first (site journal.find saved_from / saved_to: "hôm nay lưu gì" includes a paper dated another day); a site that refuses the keys (older
+// plugin) or a pack answer (no saved time) ⇒ once more by the date on the paper (from / to) as before. `by` says which date was compared.
+export type DayIndex = IndexFirst & { by: "saved" | "paper" };
+async function dayIndex(axis: TurnAxis | undefined, isolated: boolean, dayKey: string): Promise<DayIndex> {
+  if (!axis || !isAgentRole(axis.role) || !/^\d{8}$/.test(dayKey)) return { ...NO_INDEX, by: "paper" };
+  const iso = `${dayKey.slice(0, 4)}-${dayKey.slice(4, 6)}-${dayKey.slice(6, 8)}`;
+  const scope = turnSiteScopeOf(axis, isolated, JOURNAL_TOOL.find);
+  const opts = { axis, timeoutMs: NOTEBOOK_SEARCH_TIMEOUT_MS };
+  const layers = ["document", "notebook", "output"] as const;
+  const saved = await brainApi.find(scope, { saved_from: iso, saved_to: iso, layers, limit: DAY_INDEX_LIMIT }, opts).catch(() => null);
+  if (saved && saved.ok && saved.source === "site") return { ...indexFirstOf(saved, DAY_INDEX_LIMIT), by: "saved" };
+  const paper = await brainApi.find(scope, { from: iso, to: iso, layers, limit: DAY_INDEX_LIMIT }, opts).catch(() => null);
+  return { ...indexFirstOf(paper, DAY_INDEX_LIMIT), by: "paper" };
+}
+/** the line that says what a day listing is — honest about the date it compares. Pure. */
+export function dayIndexLine(dayKey: string, by: "saved" | "paper" = "paper"): string {
+  const d = `${dayKey.slice(6, 8)}/${dayKey.slice(4, 6)}/${dayKey.slice(0, 4)}`;
+  if (by === "saved") return `Kho tri thức — những gì đã LƯU ngày ${d} (theo ngày lưu, kể cả tài liệu đề ngày khác):`; // [2026-11-14 09:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 đợt B
+  return `Kho tri thức ngày ${dayKey.slice(6, 8)}/${dayKey.slice(4, 6)}/${dayKey.slice(0, 4)} (theo ngày ghi trên tài liệu; tài liệu không ghi ngày thì theo ngày lưu - một tài liệu đề ngày khác nhưng lưu hôm đó có thể không nằm trong danh sách này, nói rõ nếu người hỏi cần đủ).`;
+}
+
+/** [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 — Kho tri thức passages (`vault_passages` {title, folder, text, ref?}) FIRST, one compact line each with the TL- code; the notebook passages after. Pure. */
+export function vaultFirst(data: Record<string, unknown>): Record<string, unknown> {
+  const raw = Array.isArray(data.vault_passages) ? data.vault_passages : [];
+  if (raw.length === 0) return data;
+  const lines: string[] = [];
+  for (const p of raw) {
+    if (!p || typeof p !== "object") continue;
+    const o = p as Record<string, unknown>;
+    const text = typeof o.text === "string" ? o.text.replace(/\s+/g, " ").trim() : "";
+    if (!text) continue;
+    const head = [typeof o.ref === "string" ? o.ref : "", typeof o.title === "string" ? o.title : "", typeof o.folder === "string" && o.folder ? `thư mục ${o.folder}` : ""].filter(Boolean).join(" · ");
+    lines.push(`[${head || "Kho tri thức"}] ${text.slice(0, 900)}`);
+  }
+  if (lines.length === 0) return data;
+  const { vault_passages: _v, ...rest } = data;
+  return { kho_tri_thuc: lines, ...rest };
 }
 
 async function indexFirst(axis: TurnAxis | undefined, isolated: boolean, qs: readonly string[]): Promise<IndexFirst> {

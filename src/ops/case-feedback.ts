@@ -48,7 +48,7 @@ export const CASE_EVIDENCE_TOOLS: Readonly<Record<string, readonly string[]>> = 
   "B145-27": ["schedule_task"],
   "B145-28": ["schedule_task"],
   "B145-29": ["schedule_task"],
-  "B145-30": ["compose_contract", "list_contract_templates"],
+  "B145-30": ["create_word_document"], // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed (chủ 14/11: Word = create_word_document only)
   "B145-31": ["schedule_task", "book_record"],
   "B145-32": ["journal_find", "book_export"],
   "B145-34": ["send_vault_media"], // tool lands with S145-G5

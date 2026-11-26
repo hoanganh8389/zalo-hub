@@ -128,9 +128,7 @@ export const TOOL_AUDIENCE: Readonly<Record<string, ToolAudienceRow>> = {
   approve_outbound: row(OWN, "action", "free"),
   broadcast_control: row(OWN, "action", "free"), // PHASE-0.146 S146-B7: dừng / tiếp / huỷ thông báo hàng loạt - chỉ chủ, chat riêng
   // [2026-10-17 11:08 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 CT1/CT2: hợp đồng mẫu - chỉ chủ; compose_contract chỉ gửi file cho CHỦ xem (gửi khách là send_to_contact của 0.120)
-  save_contract_template: row(OWN, "action", "free"),
-  list_contract_templates: row(OWN, "text", "free"),
-  compose_contract: row(OWN, "file", "free"),
+  // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed (chủ 14/11: Word = create_word_document only)
   kick_member: row(OWN, "action", "free"),
   transfer_group_owner: row(OWN, "action", "free"),
   set_group_deputy: row(OWN, "action", "free"),

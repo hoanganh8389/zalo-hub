@@ -8,6 +8,7 @@
 //   3. một hàng sổ `document.file.send` (R-EXEC-4).
 // Model chỉ đưa MÃ, không bao giờ đưa URL; link ký không bao giờ nằm trong câu trả về cho model (không dán ra chat được).
 // Gửi cho NGƯỜI KHÁC không đi đường này: send_document rồi send_to_contact (0.120: nháp + duyệt + chặn gửi lạnh).
+// [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 (R-VAULT-FIRST) — user-facing "Bộ não thứ hai" ⇒ "Kho tri thức" in this file (files go Vault-first, S149-C3)
 import { tool } from "ai";
 import { z } from "zod";
 import { callSiteTool, turnSiteScopeOf } from "../../../brain-core/mcp/site-tools.js";
@@ -70,7 +71,7 @@ export function createSendDocumentTool(ctx: Ctx, deps: SendDocumentDeps = {}) {
         const to = axis.contact?.person_ref ?? axis.contact?.platform_ref ?? "";
         if (axis.role === "staff" && to) await ev.bizcityRecordDelivery(scope, { versionRef: version, recipientRef: to, sha256: sha });
       }).catch(() => false);
-      return `${got.note} Đây là bản gốc tài liệu ${code} lấy lại từ Bộ não thứ hai.`;
+      return `${got.note} Đây là bản gốc tài liệu ${code} lấy lại từ Kho tri thức.`;
     },
   });
 }

@@ -2,6 +2,7 @@
  * Bizcity Central Brain - giao kết quả việc nền của site vào chat 1-1 của đúng người đã giao (job_result, AX-2.4 / AX-2.5).
  * Copyright (c) 2026 Chu Hoàng Anh (Johnny Chu), registered No. 8877/2026/QTG. See NOTICE.md for authorship scope; LICENSE for terms.
  */
+// [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 (R-VAULT-FIRST) — user-facing "Bộ não thứ hai" ⇒ "Kho tri thức" in this file (files go Vault-first, S149-C3)
 import { ThreadType, type API } from "zca-js";
 import { bizcitySendImageOrLink, MEDIA_OUT_MAX_SEND } from "../agent/tools/site-media.js"; // PHASE-0.98 S98-M4
 import { guiFileKemCaption } from "../agent/tools/send-attachment-with-caption.js";
@@ -338,7 +339,7 @@ export function bizcityIsPanelTicketUrl(url: string): boolean {
 export function groupSavedPrivateText(groupName: string, receipt: string, url: string, until: string): string {
   const name = groupName.replace(/\s+/g, " ").trim().slice(0, 80);
   return [
-    name ? `📁 Nhóm "${name}" vừa có tài liệu được lưu vào Bộ não thứ hai của Boss:` : "📁 Một nhóm Zalo vừa có tài liệu được lưu vào Bộ não thứ hai của Boss:",
+    name ? `📁 Nhóm "${name}" vừa có tài liệu được lưu vào Kho tri thức của Boss:` : "📁 Một nhóm Zalo vừa có tài liệu được lưu vào Kho tri thức của Boss:",
     receipt.trim(),
     "",
     `Boss bấm link này để mở xem Second Brain nhé${until ? ` (hết hạn ${until}, chỉ dùng một lần)` : " (chỉ dùng một lần)"}:`,
@@ -493,7 +494,7 @@ export async function bizcityDeliverJobResult(letter: ChannelJobInbound, home: A
       if (gr.deliveredText) {
         await appendMessage(accountId, gid, { role: "assistant", content: gr.deliveredText }).catch(() => {});
         const mapLink = await bizcitySendReceiptPanelLink(job, who, target, deps, { name: String(job.deliver_group.name ?? ""), receipt: bizcityJobResultText(job) });
-        log.info({ ...trace, accountId, role: who.role, via: "group", mapLink }, "Đã giao biên nhận Bộ não thứ hai vào nhóm (link Bản đồ não vào chat riêng của chủ)");
+        log.info({ ...trace, accountId, role: who.role, via: "group", mapLink }, "Đã giao biên nhận Kho tri thức vào nhóm (link Bản đồ não vào chat riêng của chủ)");
         return { delivered: true, via: "group" };
       }
       log.warn({ ...trace, accountId, err: gr.error instanceof Error ? gr.error.message : String(gr.error ?? "") }, "Gửi biên nhận vào nhóm lỗi - gửi vào chat riêng");

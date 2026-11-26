@@ -106,6 +106,9 @@ export type FindQuery = {
   output_id?: string;
   from?: string;
   to?: string;
+  /** [2026-11-14 09:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 đợt B — the day a row was SAVED (YYYY-MM-DD), not the date on the paper (from / to) */
+  saved_from?: string;
+  saved_to?: string;
   limit?: number;
   offset?: number;
   // [2026-10-24 06:02 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-Mb (journal.find v2, doc 81 §4) — absent ⇒ the v1 call, byte for byte

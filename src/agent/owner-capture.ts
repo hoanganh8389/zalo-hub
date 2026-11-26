@@ -260,15 +260,17 @@ export function captureNotebookName(now: Date, timeZone: string): string {
 
 /** Honest counterpart: the file(s) could NOT be queued, so the model must not say "đã lưu" */
 export function captureFailedNoteLine(count: number): string {
-  return `Hệ thống: ${count} tệp vừa gửi CHƯA được gửi đi lưu vào sổ ghi chú (lỗi hệ thống). TUYỆT ĐỐI không nói "đã lưu" cho tệp đó; hãy nói thật là chưa lưu được và nhờ gửi lại sau.`;
+  // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 (R-VAULT-FIRST: files go to the Vault, the user-facing word is "Kho tri thức")
+  return `Hệ thống: ${count} tệp vừa gửi CHƯA được gửi đi lưu vào Kho tri thức (lỗi hệ thống). TUYỆT ĐỐI không nói "đã lưu" cho tệp đó; hãy nói thật là chưa lưu được và nhờ gửi lại sau.`;
 }
 
 /** Line the turn gives the model after BC-13 queued files (the agent confirms in its own words) */
 export function captureNoteLine(count: number, day: string, role: TurnRole = "owner"): string {
   if (role === "staff") {
-    return `Hệ thống: ${count} tệp người này vừa gửi đã được gửi đi lưu vào sổ ghi chú ngày ${day} của riêng họ. Hãy xác nhận ngắn gọn "đã lưu vào sổ ghi chú ngày ${day}" trong câu trả lời.`;
+    // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — Vault-first (S149-C3): the files go to Kho tri thức, not to a day notebook
+    return `Hệ thống: ${count} tệp người này vừa gửi (ngày ${day}) đã được gửi đi lưu vào Kho tri thức của riêng họ. Hãy xác nhận ngắn gọn "đã lưu vào Kho tri thức" trong câu trả lời.`;
   }
-  return `Hệ thống: ${count} tệp chủ tài khoản vừa gửi đã được gửi đi lưu vào sổ ghi chú ngày ${day}. Hãy xác nhận ngắn gọn "đã lưu vào sổ ghi chú ngày ${day}" trong câu trả lời.`;
+  return `Hệ thống: ${count} tệp chủ tài khoản vừa gửi (ngày ${day}) đã được gửi đi lưu vào Kho tri thức. Hãy xác nhận ngắn gọn "đã lưu vào Kho tri thức" trong câu trả lời.`;
 }
 
 /**
@@ -278,16 +280,18 @@ export function captureNoteLine(count: number, day: string, role: TurnRole = "ow
  *
  * [2026-10-13 Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P45.
  */
-export function captureNoteLineNamed(count: number, notebookName: string, role: TurnRole = "owner"): string {
+export function captureNoteLineNamed(count: number, _notebookName: string, role: TurnRole = "owner"): string {
+  // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — the day-notebook name is no longer said: files go Vault-first (S149-C3); the receipt carries the TL- codes to find them again
   if (role === "staff") {
-    return `Hệ thống: ${count} tệp người này vừa gửi đã được gửi đi lưu vào sổ "${notebookName}" của riêng họ. Hãy xác nhận ngắn gọn đã lưu vào sổ "${notebookName}" trong câu trả lời, có thể gợi ý lần sau hỏi lại bằng câu "tra sổ ${notebookName}".`;
+    return `Hệ thống: ${count} tệp người này vừa gửi đã được gửi đi lưu vào Kho tri thức của riêng họ. Hãy xác nhận ngắn gọn đã lưu vào Kho tri thức trong câu trả lời, có thể gợi ý lần sau tìm lại bằng tên tệp hoặc mã TL- trong biên nhận.`;
   }
   // [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — chủ góp ý: câu trả lời khi nhận file phải MỞ ĐẦU bằng "đã lưu vào Zalo Second Brain", rồi mới gợi ý làm gì với file; không tự bịa kế hoạch/giao hàng.
-  return `Hệ thống: ${count} tệp chủ tài khoản vừa gửi đã được gửi đi lưu vào sổ "${notebookName}" của Zalo Second Brain (bộ não thứ hai). Trả lời ĐÚNG hai phần, ngắn, tự nhiên: (1) mở đầu báo đã đưa tệp vào Zalo Second Brain - bộ não thứ hai, sổ "${notebookName}" (biên nhận chi tiết sẽ có ngay sau đó, đừng tự liệt kê mã hay kết quả lưu); (2) rồi hỏi Boss muốn làm gì với tệp này, gợi ý 2-3 việc hợp với tên/loại tệp (ví dụ tóm tắt, soạn bản mới theo mẫu này; KHÔNG gợi ý gửi cho ai đó). TUYỆT ĐỐI không tự hứa tạo file/Excel/checklist hay thời gian hoàn thành, không bịa nội dung tệp - chưa đọc thì chưa nói gì về nội dung; có thể nhắc lần sau hỏi lại bằng câu "tra sổ ${notebookName}".`;
+  return `Hệ thống: ${count} tệp chủ tài khoản vừa gửi đã được gửi đi lưu vào Kho tri thức. Trả lời ĐÚNG hai phần, ngắn, tự nhiên: (1) mở đầu báo đã đưa tệp vào Kho tri thức (biên nhận chi tiết sẽ có ngay sau đó, đừng tự liệt kê mã hay kết quả lưu); (2) rồi hỏi Boss muốn làm gì với tệp này, gợi ý 2-3 việc hợp với tên/loại tệp (ví dụ tóm tắt, soạn bản mới theo mẫu này; KHÔNG gợi ý gửi cho ai đó). TUYỆT ĐỐI không tự hứa tạo file/Excel/checklist hay thời gian hoàn thành, không bịa nội dung tệp - chưa đọc thì chưa nói gì về nội dung; có thể nhắc lần sau tìm lại bằng tên tệp hoặc mã TL- trong biên nhận.`;
 }
 
 /** [2026-10-18 Johnny Chu - Chu Hoàng Anh] PHASE-0.120 — câu cell trả lời chủ khi chỉ gửi tệp: báo đã đưa vào Zalo Second Brain TRƯỚC, rồi gợi ý việc tiếp theo. Thuần hàm. */
-export function captureAckReply(names: readonly string[], notebook: string, extra: { images?: number; overflow?: number } = {}): string {
+export function captureAckReply(names: readonly string[], _notebook: string, extra: { images?: number; overflow?: number } = {}): string {
+  // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — "Em đang lưu vào Kho tri thức của Boss": the day-notebook name ("sổ Ghi chú ngày …") is gone, files go Vault-first (S149-C3)
   // [2026-10-27 09:38 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-B6 — one sentence for the WHOLE batch, photos included ("… và 2 ảnh"); messages the batcher cap dropped are said
   // honestly ("còn N tin em chưa nhận"). No images / no overflow ⇒ the text is byte-identical to before.
   const images = Math.max(0, Math.floor(extra.images ?? 0));
@@ -301,13 +305,13 @@ export function captureAckReply(names: readonly string[], notebook: string, extr
   const auto = exts.some((e) => AUTO_SUMMARY_EXTS.has(e));
   // [2026-10-25 01:22 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 S137-A12 (D137-2/10) — the receipt speaks the four step words of the one file bar (Ghi sổ · Đọc · Vào kho); the Bảng nhanh / TwinChat bar shows the same
   if (auto) {
-    return [`📥 **Đã nhận** ${list}`, `Em đang lưu vào Bộ não thứ hai của Boss${notebook ? ` (sổ "${notebook}")` : ""} — Ghi sổ ✓ · Đọc · Vào kho; biên nhận và 📝 tóm tắt gửi ngay sau đây.`].join("\n");
+    return [`📥 **Đã nhận** ${list}`, `Em đang lưu vào Kho tri thức của Boss — Ghi sổ ✓ · Đọc · Vào kho; biên nhận và 📝 tóm tắt gửi ngay sau đây.`].join("\n");
   }
   const hints: string[] = ["tóm tắt nội dung"];
   if (exts.some((e) => e === "docx" || e === "doc")) hints.push("soạn văn bản/hợp đồng mới theo mẫu này");
   if (exts.some((e) => e === "xlsx" || e === "xls" || e === "csv")) hints.push("đọc và tính số liệu trong bảng");
   // [2026-10-28 04:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 (chủ 28/10: "bỏ gợi ý muốn gửi cho ai đó") — no "gửi cho ai đó" suggestion on a receipt
-  return [`📥 **Đã nhận** ${list}`, `Em đang lưu vào Bộ não thứ hai của Boss${notebook ? ` (sổ "${notebook}")` : ""} — biên nhận gửi ngay sau đây.`, "", `Boss muốn em làm gì với tệp này? Ví dụ: ${hints.join(", ")}.`].join("\n");
+  return [`📥 **Đã nhận** ${list}`, `Em đang lưu vào Kho tri thức của Boss — biên nhận gửi ngay sau đây.`, "", `Boss muốn em làm gì với tệp này? Ví dụ: ${hints.join(", ")}.`].join("\n");
 }
 
 /** [2026-10-24 10:22 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.128 — đuôi file chữ mà cell tự tóm tắt (khớp BizCity_Zalo_Personal_Knowledge_Capture::SUMMARIZE_EXT ở site). */
@@ -321,8 +325,9 @@ export const AUTO_SUMMARY_EXTS: ReadonlySet<string> = new Set(["docx", "pdf", "x
  *
  * [2026-10-13 Johnny Chu - Chu Hoàng Anh] PHASE-0.99 S99-P44 §1.3 doc 90.
  */
-export function captureHistoryLine(count: number, notebookName: string): string {
-  return `[Hệ thống: đã lưu ${count} tệp vào sổ "${notebookName}". Có thể hỏi lại bằng câu: "tra sổ ${notebookName}".]`;
+export function captureHistoryLine(count: number, _notebookName: string): string {
+  // [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — files go Vault-first (S149-C3): the history line names Kho tri thức, not a day notebook
+  return `[Hệ thống: đã lưu ${count} tệp vào Kho tri thức. Có thể tìm lại bằng tên tệp hoặc mã TL- trong biên nhận.]`;
 }
 
 /**
@@ -334,8 +339,8 @@ export function captureHistoryLine(count: number, notebookName: string): string 
  */
 export function captureFilesOffLine(role: TurnRole = "owner"): string {
   if (role === "staff") {
-    return 'Hệ thống: người này vừa gửi tệp/ảnh/tin thoại, nhưng tính năng tự lưu vào sổ ghi chú đang TẮT cho họ. Nói thật là tệp NÀY CHƯA được tự lưu (đừng nói "đã lưu" hay bịa lý do khác); muốn bật, nhờ chủ tài khoản vào Bot Studio → số này → khối Owner Agent → bật "Lưu tệp vào sổ ghi chú" cho nhân sự này.';
+    return 'Hệ thống: người này vừa gửi tệp/ảnh/tin thoại, nhưng tính năng tự lưu vào Kho tri thức đang TẮT cho họ. Nói thật là tệp NÀY CHƯA được tự lưu (đừng nói "đã lưu" hay bịa lý do khác); muốn bật, nhờ chủ tài khoản vào Bot Studio → số này → khối Owner Agent → bật "Lưu tệp vào sổ ghi chú" cho nhân sự này.';
   }
-  return 'Hệ thống: chủ tài khoản vừa gửi tệp/ảnh/tin thoại, nhưng tính năng tự lưu vào sổ ghi chú đang TẮT cho số này. Nói thật là tệp NÀY CHƯA được tự lưu (đừng nói "đã lưu" hay bịa lý do khác); muốn bật, vào Bot Studio → số này → khối Owner Agent → bật "Lưu tệp vào sổ ghi chú".';
+  return 'Hệ thống: chủ tài khoản vừa gửi tệp/ảnh/tin thoại, nhưng tính năng tự lưu vào Kho tri thức đang TẮT cho số này. Nói thật là tệp NÀY CHƯA được tự lưu (đừng nói "đã lưu" hay bịa lý do khác); muốn bật, vào Bot Studio → số này → khối Owner Agent → bật "Lưu tệp vào sổ ghi chú".';
 }
 

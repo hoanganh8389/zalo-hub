@@ -93,7 +93,10 @@ describe("PHASE-0.116 executor-registry@1", () => {
   const defs = TOOL_DEFINITIONS as unknown as { key: string; group: "read" | "action" | "journal"; mode?: string; ownerOnly?: boolean; runsInScheduledTurn?: boolean }[];
   /** tool bọc: một tool của cell điều khiển NHIỀU executor (đọc / soạn / duyệt qua Composio) */
   // [2026-10-17 11:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.118 S118-L12: create_landing_page is the one door of two site executors (cf7.form.create builds the form, wp.landing.draft builds the page)
-  const WRAPPER_TOOLS = new Set(["connected_apps_read", "connected_apps_draft", "connected_apps_approve", "create_landing_page"]);
+  // [2026-11-14 07:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-9 nhóm 7 — biz_query (CORE_TOOLSET) is ONE door of the four biz_* executors (each keeps its own mode; the kind is
+  // gated per mode inside the tool via coreMergedOk) ⇒ a wrapper here, and C5 compares modes per kind, not for the host
+  const MERGED_HOSTS = new Set(["biz_query"]);
+  const WRAPPER_TOOLS = new Set(["connected_apps_read", "connected_apps_draft", "connected_apps_approve", "create_landing_page", ...MERGED_HOSTS]);
   const claimsOf = (tool: string): Executor[] => executors.filter((e) => e.cell_tools.includes(tool));
 
   it("C1 mọi tool gốc của cell có executor nhận; chỉ tool bọc được nhiều executor nhận; không executor nhận tool không tồn tại", () => {
@@ -128,7 +131,7 @@ describe("PHASE-0.116 executor-registry@1", () => {
   });
 
   it("C5 mode của tool = mode của executor (tool không mode ⇒ executor không mode)", () => {
-    for (const d of defs) for (const e of claimsOf(d.key)) assert.equal(e.mode, d.mode, `${d.key} ↔ ${e.id}`);
+    for (const d of defs) for (const e of claimsOf(d.key)) if (!MERGED_HOSTS.has(d.key)) assert.equal(e.mode, d.mode, `${d.key} ↔ ${e.id}`);
   });
 
   it("C6 bảng điểm: tool trong TASK_TOOLS ⇒ executor có nhãn điểm khớp taskLabelOf; executor có nhãn ⇒ có tool / op nằm trong TASK_TOOLS; mọi mục TASK_TOOLS có executor", () => {
