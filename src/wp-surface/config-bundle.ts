@@ -6,7 +6,7 @@ import { getTuning, setAccountTuning } from "../config/runtime-tuning-settings.j
 import { TUNING_DEFS, type TuningKey } from "../config/tuning-definitions.js";
 import { REACTION_ICON_KEYS } from "../zalo/reaction-icons.js";
 import { listAccountIdsOfTenant } from "../tenant/tenant-registry.js";
-import { advanceConfigVersion, getTenant, setAcceptedPlatforms } from "../tenant/tenant-store.js";
+import { DELIVERY_TARGETS, advanceConfigVersion, getTenant, setAcceptedPlatforms, setDeliveryTargets } from "../tenant/tenant-store.js";
 import { readSetting } from "../config/settings-cache.js";
 import { getDb } from "../db/index.js";
 import { setBinding } from "../brain-core/knowledge/store.js";
@@ -109,6 +109,8 @@ export const configBundleSchema = z.object({
   tuning: z.record(z.string(), z.unknown()).optional(),
   // PHASE-017 D017-5: nền tảng site ghi được vào hộp thư. Vắng = giữ nguyên lần khai trước; [] = chỉ Zalo.
   accepts_platforms: z.array(z.string().max(32)).max(10).optional(),
+  // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-6 (D018-2): đích phát tin. Vắng = giữ lần khai trước; ["wp"] = tắt Cake; có "cake" ⇒ phát thêm bizcity_touch@1.
+  targets: z.array(z.string().max(16)).max(4).optional(),
 });
 
 export type ConfigBundle = z.infer<typeof configBundleSchema>;
@@ -468,6 +470,12 @@ export async function applyConfigBundle(keyId: number, bundle: ConfigBundle): Pr
     const biet = bundle.accepts_platforms.filter((p) => (ACCOUNT_PLATFORMS as readonly string[]).includes(p));
     for (const p of bundle.accepts_platforms) if (!biet.includes(p)) ignored.add(`accepts_platforms:${p}`);
     await setAcceptedPlatforms(keyId, biet);
+  }
+
+  if (bundle.targets) {
+    const biet = bundle.targets.filter((t) => (DELIVERY_TARGETS as readonly string[]).includes(t));
+    for (const t of bundle.targets) if (!biet.includes(t)) ignored.add(`targets:${t}`);
+    await setDeliveryTargets(keyId, biet);
   }
 
   await advanceConfigVersion(keyId, bundle.version);

@@ -35,7 +35,9 @@ export type HubEventName =
   /** [2026-10-13 01:22 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8 - ledger-close@1: chốt ngày theo tenant, CÙNG lô `/zalo-hub/usage` với llm_usage */
   | "ledger_close"
   /** [2026-10-17 02:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.117 S117-J3 - route riêng `/zalo-hub/job-event` (Hub chuyển về event stream của site), không đi `/inbound` */
-  | "job_event";
+  | "job_event"
+  /** [2026-11-26 03:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-3 - bizcity_touch@1 cho Open Cake: route riêng `/zalo-hub/touch` (Hub ký rồi chuyển sang Cake), KHÔNG đi `/inbound` */
+  | "bizcity_touch";
 
 export type InboundForwardEvent = {
   event: "inbound_forward";
@@ -306,7 +308,8 @@ export type HubEvent =
   /** [2026-10-13 01:22 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8 - lô `/zalo-hub/usage`, không đi `/inbound` */
   | LedgerCloseEvent
   /** [2026-10-17 02:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.117 S117-J3 */
-  | JobEvent;
+  | JobEvent
+  | BizcityTouchEvent;
 
 /** Khoá idempotency của `bot_reply` (01 §6) */
 export function botReplyIdempotencyKey(keyId: number, accountId: string, turnId: number, part: number): string {
@@ -340,6 +343,11 @@ export type DeepAnalysisJobEvent = {
  * `seq` grows per Job (R-JOB-9): the site folds events by seq, ignores a seq it already applied, asks `GET /wp/jobs/:id` on a gap.
  * `kind: completed` carries the full `job-result@1` snapshot so a lost older event never loses the result.
  */
+/**
+ * [2026-11-26 03:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-3 - thân là `BizcityTouchBody` (bizcity-touch.ts); `event` chỉ để outbox / route biết loại, bị bỏ khi gửi (wireBody).
+ */
+export type BizcityTouchEvent = { event: "bizcity_touch" } & import("./bizcity-touch.js").BizcityTouchWire;
+
 export type JobEvent = {
   event: "job_event";
   /** 1.1.0 only when the event carries `quest` (PHASE-0.125): every other event keeps its exact 1.0.0 bytes */

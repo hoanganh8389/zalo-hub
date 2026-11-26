@@ -101,7 +101,8 @@ import { MEETING_TABLES, MYSQL_MEETING, SQLITE_MEETING } from "./meeting-schema.
 import { DOC_READS_TABLES, MYSQL_DOC_READS, SQLITE_DOC_READS } from "./doc-reads-schema.js"; // [2026-10-25 09:42 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 S140-B8/B31 — migration 061
 import { GURU_DAY_COUNTERS_TABLES, MYSQL_GURU_DAY_COUNTERS, SQLITE_GURU_DAY_COUNTERS } from "./guru-day-counters-schema.js"; // [2026-10-27 Johnny Chu - Chu Hoàng Anh] PHASE-0.144 S144-CELL1 — migration 062
 import { BROADCAST_TABLES, MYSQL_BROADCAST, SQLITE_BROADCAST, SQLITE_SCHEDULED_JOBS_BROADCAST_COLUMN } from "./broadcast-schema.js"; // [2026-10-28 05:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.146 S146-B2 — migration 063
-import { MYSQL_FB_PERSONAL, SQLITE_FB_PERSONAL_COLUMNS, SQLITE_FB_PERSONAL_INDEX } from "./fb-personal-schema.js"; // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z1 — migration 064
+import { MYSQL_FB_PERSONAL, SQLITE_FB_PERSONAL_COLUMNS, SQLITE_FB_PERSONAL_INDEX } from "./fb-personal-schema.js";
+import { MYSQL_CAKE_TARGETS, SQLITE_CAKE_TARGETS_COLUMN } from "./cake-targets-schema.js"; // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-6 — migration 066 // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z1 — migration 064
 import { FB_INBOUND_SEEN_TABLES, MYSQL_FB_INBOUND_SEEN, SQLITE_FB_INBOUND_SEEN } from "./fb-inbound-seen-schema.js"; // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z5 — migration 065
 
 /**
@@ -823,6 +824,16 @@ export const MIGRATIONS: MigrationStep[] = [
     },
     mysql: async (x) => {
       for (const sql of MYSQL_FB_INBOUND_SEEN) await x.exec(sql);
+    },
+  },
+  {
+    // [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-6 — tenants.delivery_targets (rỗng = chỉ WP như cũ; `cake` ⇒ phát thêm bizcity_touch@1)
+    name: "066_tenant_delivery_targets",
+    sqlite: (raw) => {
+      addColumnIfMissing(raw, ...SQLITE_CAKE_TARGETS_COLUMN);
+    },
+    mysql: async (x) => {
+      for (const sql of MYSQL_CAKE_TARGETS) await x.exec(sql);
     },
   },
 ];

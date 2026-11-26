@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { ThreadType, type Mention } from "zca-js";
 import { getTuningForAccount } from "../../config/runtime-tuning-settings.js";
 import { appendMessage } from "../../conversation/history-store.js";
@@ -28,7 +28,7 @@ import { wpRuntime } from "../runtime.js";
 
 const log = createLogger("wp-outbound");
 
-type OutboundBody = {
+export type OutboundBody = {
   account_id?: string | number;
   recipient?: string;
   text?: string;
@@ -39,6 +39,8 @@ type OutboundBody = {
   quote?: unknown;
   idempotency_key?: string;
   purpose?: string; // [2026-10-27 11:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.145 S145-U6 — "owner_files" ⇒ no manual-reply pause
+  /** [2026-11-26 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-7 — "cake" khi lệnh đến từ Open CRM (ghi nguồn gốc tin = cake). Site WP không gửi trường này. */
+  origin?: string;
 };
 
 type Attachment = { url: string; name: string };
@@ -102,10 +104,10 @@ function trichMsgId(response: unknown): string {
   return m === undefined || m === null ? "" : String(m);
 }
 
-export const outboundRoutes = new Hono<WpEnv>()
-  .post("/outbound", async (c) => {
+/** [2026-11-26 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-7 — lõi của POST /wp/outbound, tách ra để /wp/channel/v1/commands (Open CRM) dùng CHUNG: cùng chống trùng, hàng gửi, ghi nguồn gốc, tự pause. */
+export async function performOutbound(c: Context<WpEnv>, body: OutboundBody): Promise<Response> {
     const t = c.get("tenant");
-    const body = ((await c.req.json().catch(() => null)) ?? {}) as OutboundBody;
+    const origin = body.origin === "cake" ? "cake" : "crm";
     const accountId = String(body.account_id ?? "").trim();
     const recipient = typeof body.recipient === "string" ? body.recipient.trim() : "";
     const text = typeof body.text === "string" ? body.text : "";
@@ -127,6 +129,7 @@ export const outboundRoutes = new Hono<WpEnv>()
     if (acc.platform === "facebook_personal") {
       const { sendFbOutbound } = await import("../../facebook/fb-outbound.js");
       const r = await sendFbOutbound({ tenantId: t.keyId, account: acc, recipient, text, attachmentCount: attachments.length, threadKind: String(body.thread_kind ?? "user").toLowerCase(), idempotencyKey, replyToId: quote ? String((quote as { msgId?: unknown }).msgId ?? "") || undefined : undefined });
+      if (origin === "cake") for (const id of [(r.body as { message_id?: unknown }).message_id].filter(Boolean)) recordOutboundOrigin(acc.id, String(id), "cake");
       return c.json(r.body, r.status as 200);
     }
     const api = wpRuntime().getRunningAccountApi(acc.id);
@@ -173,7 +176,7 @@ export const outboundRoutes = new Hono<WpEnv>()
         const id = trichMsgId(r);
         if (id) sentIds.push(id);
       }
-      for (const id of sentIds) recordOutboundOrigin(acc.id, id, "crm");
+      for (const id of sentIds) recordOutboundOrigin(acc.id, id, origin);
       xongGui();
       xongGui = null;
       // Tin nhân viên vào LỊCH SỬ của tenant (origin=crm): tin của chính nick không bao
@@ -237,11 +240,14 @@ export const outboundRoutes = new Hono<WpEnv>()
       // gửi hỏng giữa chừng: phần ĐÃ gửi vẫn vọng về - ghi `crm` cho chúng rồi nhả, để echo
       // không đợi hết 30 s và không bị gán `native_zalo`
       if (xongGui) {
-        for (const id of sentIds) recordOutboundOrigin(acc.id, id, "crm");
+        for (const id of sentIds) recordOutboundOrigin(acc.id, id, origin);
         xongGui();
       }
     }
-  })
+}
+
+export const outboundRoutes = new Hono<WpEnv>()
+  .post("/outbound", async (c) => performOutbound(c, ((await c.req.json().catch(() => null)) ?? {}) as OutboundBody))
 
   .post("/friend-request", async (c) => {
     const body = ((await c.req.json().catch(() => null)) ?? {}) as { account_id?: string; user_id?: string; msg?: string };
