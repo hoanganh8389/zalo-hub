@@ -82,6 +82,11 @@ export function chuanHoaLuaChon(fields: FbLoginField[], input: Record<string, st
   return { input: out, sai };
 }
 
+/** Email / SĐT người dùng gõ: bỏ ký tự vô hình (zero-width, BOM) và khoảng trắng hai đầu. KHÔNG dùng cho mật khẩu. */
+export function chuanHoaDinhDanh(s: string): string {
+  return s.replace(/[​-‍﻿]/g, "").trim();
+}
+
 export function trangThaiTuLoi(e: unknown): FbLoginView {
   const err = e instanceof FbRpcError ? e : new FbRpcError(String(e), "REMOTE");
   if (err.code === "CHECKPOINT") {
@@ -118,7 +123,9 @@ export class FbLoginFlow {
         const { tuDien, hoi } = tachO(r.step.fields);
         if (!tuDien.length || hoi.length || (this.daDienMatKhau && tuDien.some((f) => f.type === "password"))) break;
         const input: Record<string, string> = {};
-        for (const f of tuDien) input[f.id] = f.type === "password" ? cred.password : cred.identifier;
+        // [2026-11-26] email / SĐT: trình duyệt hay tự điền thừa khoảng trắng hoặc ký tự vô hình; Facebook báo "Invalid username" nếu lệch một ký tự. Mật khẩu giữ nguyên (có thể có khoảng trắng thật).
+        const dinhDanh = chuanHoaDinhDanh(cred.identifier);
+        for (const f of tuDien) input[f.id] = f.type === "password" ? cred.password : dinhDanh;
         if (tuDien.some((f) => f.type === "password")) this.daDienMatKhau = true;
         r = await this.proc.call<RpcResult>("loginSubmit", { input });
       }
