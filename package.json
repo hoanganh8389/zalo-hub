@@ -46,6 +46,7 @@
     "dev": "tsx watch src/index.ts",
     "dev:web": "vite web",
     "start": "tsx src/index.ts",
+    "start:connector": "tsx src/connector/main.ts",
     "zalo-login": "tsx scripts/login-account.ts",
     "fb:spike": "tsx scripts/fb-spike.ts",
     "fb:selfcheck": "tsx scripts/fb-selfcheck.ts",

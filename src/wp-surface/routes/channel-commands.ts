@@ -6,22 +6,22 @@
 //   contact.find ⇒ lookupPhoneOnZalo (trần / ngày + đệm sẵn có) ⇒ profile.updated có hints.phone
 //   account.test ⇒ phiên còn sống ⇒ 202. Trả 202 ngay khi nhận; việc gửi chạy nền, kết quả về Cake bằng bizcity_touch@1 qua outbox (có thử lại).
 import { Hono, type Context } from "hono";
-import { ThreadType } from "zca-js";
 import { z } from "zod";
 import type { AccountConfig } from "../../config/account-store.js";
 import { emitHubEvent } from "../../hub-sink/hub-sink.js";
-import { buildDeliveryTouch, buildProfileTouch, buildRevokeTouch, buildThreadInfoTouch } from "../../hub-sink/bizcity-touch.js";
-import { lookupPhoneOnZalo, zaloFinder } from "../../outreach/phone-lookup.js";
+import { buildDeliveryTouch, type BizcityTouchWire } from "../../hub-sink/bizcity-touch.js";
 import { createLogger } from "../../shared/logger.js";
-import { waitForCliMsgId } from "../../zalo/self-echo-registry.js";
-import { REACTION_ICONS } from "../../zalo/reaction-icons.js";
+// [2026-11-26 09:27 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 K4 — phần thực hiện lệnh dùng chung với máy kết nối gọn (KN-CAP-1)
+import { chanOf, directoryGuard, directorySync, findByPhone, kindOf as kindOfApi, own, resetDirectoryGuard, revokeOrReact } from "../../channel/command-ops.js";
 import { fail } from "../errors.js";
 import { accountOfTenant, notFoundAccount, type WpEnv } from "../middleware.js";
 import { wpRuntime } from "../runtime.js";
-import { runZaloAction } from "../zalo-actions.js";
 import { performOutbound } from "./outbound.js";
 
 const log = createLogger("channel-commands");
+const emit = (accountId: string, touch: BizcityTouchWire) => emitHubEvent(accountId, { event: "bizcity_touch", ...touch });
+export const resetCakeDirectoryGuard = resetDirectoryGuard;
+const kindOf = (acc: AccountConfig, threadId: string) => kindOfApi(wpRuntime().getRunningAccountApi(acc.id), acc, threadId);
 
 /** Phần cell cần của bizcity_channel_command@1 (khuôn đầy đủ do Cake kiểm trước khi gửi; cell kiểm lại những gì nó dùng). */
 const CommandSchema = z.object({
@@ -35,20 +35,6 @@ const CommandSchema = z.object({
 }).passthrough();
 type Command = z.infer<typeof CommandSchema>;
 
-const own = (acc: AccountConfig) => ({ ownUid: (acc.platform === "facebook_personal" ? acc.fbUid : acc.zaloUid) || acc.id, label: acc.label });
-const chanOf = (acc: AccountConfig) => (acc.platform === "facebook_personal" ? "facebook_personal" : "zalo_personal") as "zalo_personal" | "facebook_personal";
-const EMOJI_KEY = Object.fromEntries(Object.entries(REACTION_ICONS).map(([k, v]) => [v.emoji, k]));
-const DIRECTORY_MIN_MS = 24 * 3_600_000;
-const lastDirectory = new Map<string, number>();
-export const resetCakeDirectoryGuard = () => lastDirectory.clear();
-
-/** Nhóm hay 1-1: Cake không gửi loại hội thoại trong lệnh ⇒ id nhóm Zalo nằm trong danh sách nhóm của nick. */
-async function kindOf(acc: AccountConfig, threadId: string): Promise<"dm" | "group_thread"> {
-  const api = wpRuntime().getRunningAccountApi(acc.id);
-  if (!api || acc.platform === "facebook_personal") return "dm";
-  try { return Object.keys((await api.getAllGroups())?.gridVerMap ?? {}).includes(threadId) ? "group_thread" : "dm"; } catch { return "dm"; }
-}
-
 async function doSend(c: Context<WpEnv>, acc: AccountConfig, cmd: Command): Promise<void> {
   const threadId = cmd.target.externalThreadId!;
   const kind = await kindOf(acc, threadId);
@@ -59,50 +45,7 @@ async function doSend(c: Context<WpEnv>, acc: AccountConfig, cmd: Command): Prom
   const j = (await res.json().catch(() => ({}))) as { ok?: boolean; message_id?: string | null; code?: string; error?: string };
   if (j.code === "idempotency_in_progress") return; // lần trước còn đang gửi ⇒ nó tự báo
   const r = j.ok ? { status: "sent" as const, msgId: j.message_id ?? null } : { status: "failed" as const, errorCode: String(j.code ?? j.error ?? res.status) };
-  await emitHubEvent(acc.id, { event: "bizcity_touch", ...buildDeliveryTouch(chanOf(acc), own(acc), threadId, kind, cmd.idempotencyKey, r) });
-}
-
-async function doRevokeOrReact(acc: AccountConfig, cmd: Command): Promise<void> {
-  const api = wpRuntime().getRunningAccountApi(acc.id);
-  if (!api) return;
-  const threadId = cmd.target.externalThreadId!, msgId = cmd.target.externalMessageId!;
-  const kind = await kindOf(acc, threadId);
-  const target = { threadId, kind: kind === "group_thread" ? ThreadType.Group : ThreadType.User };
-  if (cmd.operation === "reaction.add") {
-    await runZaloAction(api, "react", { reaction: EMOJI_KEY[cmd.options.reaction ?? ""] ?? "heart", msg_id: msgId, cli_msg_id: "" }, target);
-    return;
-  }
-  const cli = await waitForCliMsgId(acc.id, msgId, 5_000);
-  if (!cli) { log.warn({ accountId: acc.id }, "Không có cliMsgId của tin cần thu hồi (tin cũ / mất tiếng vọng) - không thu hồi được"); return; }
-  await runZaloAction(api, "undo", { msg_id: msgId, cli_msg_id: cli }, target);
-  await emitHubEvent(acc.id, { event: "bizcity_touch", ...buildRevokeTouch(chanOf(acc), own(acc), threadId, kind, msgId) });
-}
-
-async function doDirectory(acc: AccountConfig): Promise<void> {
-  const api = wpRuntime().getRunningAccountApi(acc.id);
-  if (!api) return;
-  const o = own(acc);
-  const friends = await api.getAllFriends();
-  for (const u of (Array.isArray(friends) ? friends : []).slice(0, 5000)) {
-    const uid = String(u.userId ?? "");
-    if (!/^\d{3,32}$/.test(uid)) continue;
-    await emitHubEvent(acc.id, { event: "bizcity_touch", ...buildProfileTouch("zalo_personal", o, { uid, name: String(u.displayName || u.zaloName || ""), avatar: String(u.avatar ?? "") || null }) });
-  }
-  const ids = Object.keys((await api.getAllGroups())?.gridVerMap ?? {}).slice(0, 1000);
-  for (let i = 0; i < ids.length; i += 50) {
-    const info = await api.getGroupInfo(ids.slice(i, i + 50));
-    for (const [gid, g] of Object.entries(info?.gridInfoMap ?? {}) as [string, { name?: unknown; avt?: unknown; fullAvt?: unknown; totalMember?: unknown }][]) {
-      await emitHubEvent(acc.id, { event: "bizcity_touch", ...buildThreadInfoTouch("zalo_personal", o, { gid, name: String(g?.name ?? ""), avatar: String(g?.fullAvt || g?.avt || "") || null, members: Number(g?.totalMember ?? 0) || null }) });
-    }
-  }
-}
-
-async function doFind(acc: AccountConfig, phone: string): Promise<void> {
-  const api = wpRuntime().getRunningAccountApi(acc.id);
-  if (!api) return;
-  const r = await lookupPhoneOnZalo({ accountId: acc.id, phoneDigits: phone.replace(/\D/g, ""), now: new Date() }, zaloFinder(api));
-  if (r.status !== "found") { log.info({ accountId: acc.id, status: r.status }, "Tìm theo SĐT cho Open CRM không ra người"); return; }
-  await emitHubEvent(acc.id, { event: "bizcity_touch", ...buildProfileTouch("zalo_personal", own(acc), { uid: r.hit.uid, name: r.hit.name, phone }) });
+  await emit(acc.id, buildDeliveryTouch(chanOf(acc), own(acc), threadId, kind, cmd.idempotencyKey, r));
 }
 
 const runInBackground = (what: string, accountId: string, p: Promise<void>) => void p.catch((err) => log.warn({ accountId, what, err: err instanceof Error ? err.message : String(err) }, "Lệnh Open CRM lỗi khi chạy nền"));
@@ -129,18 +72,17 @@ export const channelCommandRoutes = new Hono<WpEnv>().post("/channel/v1/commands
     case "message.revoke":
     case "reaction.add":
       if (!cmd.target.externalThreadId || !cmd.target.externalMessageId) return fail(c, 400, "invalid_command", `${cmd.operation} cần externalThreadId + externalMessageId`);
-      runInBackground(cmd.operation, acc.id, doRevokeOrReact(acc, cmd));
+      runInBackground(cmd.operation, acc.id, revokeOrReact(wpRuntime().getRunningAccountApi(acc.id)!, acc, cmd, emit));
       return c.json({ accepted: true }, 202);
     case "directory.sync": {
-      const last = lastDirectory.get(acc.id) ?? 0;
-      if (Date.now() - last < DIRECTORY_MIN_MS) return fail(c, 429, "too_soon", "Mỗi số đồng bộ danh bạ tối đa 1 lần / ngày", new Date(last + DIRECTORY_MIN_MS).toISOString());
-      lastDirectory.set(acc.id, Date.now());
-      runInBackground("directory.sync", acc.id, doDirectory(acc));
+      const g = directoryGuard(acc.id);
+      if (!g.ok) return fail(c, 429, "too_soon", "Mỗi số đồng bộ danh bạ tối đa 1 lần / ngày", g.retryAt);
+      runInBackground("directory.sync", acc.id, directorySync(wpRuntime().getRunningAccountApi(acc.id)!, acc, emit));
       return c.json({ accepted: true }, 202);
     }
     case "contact.find":
       if (!cmd.options.phone) return fail(c, 400, "invalid_command", "contact.find cần options.phone");
-      runInBackground("contact.find", acc.id, doFind(acc, cmd.options.phone));
+      runInBackground("contact.find", acc.id, findByPhone(wpRuntime().getRunningAccountApi(acc.id)!, acc, cmd.options.phone, emit));
       return c.json({ accepted: true }, 202);
     default:
       return fail(c, 400, "operation_unsupported", `${cmd.operation} chưa làm ở cell (PHASE-018)`);
