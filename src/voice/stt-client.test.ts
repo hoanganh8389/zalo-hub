@@ -110,3 +110,17 @@ describe("transcribeAudio - gợi ý ngôn ngữ", () => {
   it("STT_LANGUAGE=auto -> không gửi language", async () => assert.equal(await doc("auto"), null));
   it("STT_LANGUAGE=en -> gửi en", async () => assert.equal(await doc("en"), "en"));
 });
+
+describe("transcribeAudio - base URL", () => {
+  it("base URL nhập kèm /v1 (https://api.openai.com/v1) vẫn gọi đúng một /v1/audio/transcriptions", async () => {
+    for (const base of ["https://api.openai.com/v1", "https://api.openai.com/v1/", "https://api.openai.com"]) {
+      let url = "";
+      const fetchFn = (async (u: Parameters<typeof fetch>[0]) => {
+        url = String(u);
+        return new Response(JSON.stringify({ text: "ok" }), { headers: { "content-type": "application/json" } });
+      }) as unknown as typeof fetch;
+      await transcribeAudio(Buffer.from([1]), "v.m4a", { ...CFG, baseUrl: base, model: "gpt-4o-mini-transcribe" }, fetchFn);
+      assert.equal(url, "https://api.openai.com/v1/audio/transcriptions", base);
+    }
+  });
+});

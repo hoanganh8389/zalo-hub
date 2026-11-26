@@ -4,7 +4,7 @@ import { readSetting, writeSetting } from "../../config/settings-cache.js";
 import { PROVIDER_PLANE_CONTRACT } from "../entitlement/schema.js";
 import { brainLogger } from "../log.js";
 // [2026-10-13 06:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B43 — cấu hình theo mục đích thuộc cell (Q107-44)
-import { PURPOSE_READ_ALIAS, configSource, readCellLlmConfig } from "../../llm-gateway/cell-llm-config.js";
+import { PURPOSE_READ_ALIAS, activeCellPurposes, configSource, readCellLlmConfig } from "../../llm-gateway/cell-llm-config.js";
 
 const log = brainLogger("platform-config");
 
@@ -93,7 +93,7 @@ export function getPlatformConfig(): PlatformConfig | null {
     updated_at: pulled?.updated_at ?? cell.updated_at,
     tenant_default_persona: pulled?.tenant_default_persona ?? null,
     ...(pulled ?? {}),
-    purposes: cell.purposes as PlatformConfig["purposes"],
+    purposes: activeCellPurposes(cell) as PlatformConfig["purposes"], // [2026-11-26] theo provider_mode: openrouter ⇒ purposes, openai ⇒ openai_purposes
     provider_prefs: cell.provider_prefs,
   } as PlatformConfig;
   return eff;
