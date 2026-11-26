@@ -31,3 +31,10 @@ test("tên quá dài bị cắt 120 ký tự", () => {
   const ev = base({ id: "mid.5", threadId: 100000000000777, threadName: "x".repeat(300), threadType: 1, senderId: 100000000000777, text: "a", timestampMs: 1764000000123 });
   assert.equal(ev?.from_user_name.length, 120);
 });
+
+import { chuanHoaDinhDanh } from "./fb-login-flow.js";
+test("email / SĐT: bỏ khoảng trắng và ký tự vô hình hai đầu, giữ nguyên phần giữa", () => {
+  assert.equal(chuanHoaDinhDanh("  abc@gmail.com ​"), "abc@gmail.com");
+  assert.equal(chuanHoaDinhDanh("﻿0912 345 678"), "0912 345 678");
+  assert.equal(chuanHoaDinhDanh("a.b@x.vn"), "a.b@x.vn");
+});
