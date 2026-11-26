@@ -3,6 +3,7 @@
 // hoặc duyệt trên điện thoại. Mật khẩu chỉ nằm trong bộ nhớ của lượt này, xoá ngay sau bước đầu.
 // @axis twin-agent-axis@1 seam fb-login-flow
 import { FbRpcError, FbRpcProcess } from "./fb-rpc-process.js";
+import { cheDong } from "./fb-redact.js";
 
 export type FbLoginStatus = "waiting_approval" | "need_code" | "success" | "checkpoint" | "error";
 
@@ -34,6 +35,19 @@ export function tachO(fields: FbLoginField[] = []): { tuDien: FbLoginField[]; ho
   return { tuDien, hoi: fields.filter((f) => !tuDien.includes(f)) };
 }
 
+/**
+ * [2026-11-26 Johnny Chu - Chu Hoàng Anh] Câu Facebook kèm theo một bước đăng nhập (vd "mật khẩu không đúng", "không nhận ra thiết bị", "tạm khoá").
+ * Trước đây bị bỏ đi nên không biết Facebook từ chối vì sao. Che email / số điện thoại / cookie / token, gọn một dòng, tối đa 200 ký tự.
+ */
+export function lyDoTuFacebook(instructions?: string): string {
+  return cheDong(String(instructions ?? ""))
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "***@***")
+    .replace(/\+?\d[\d\s.-]{7,}\d/g, "***")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
 /** Đổi bước của mautrix sang trạng thái Open CRM hiểu. Hàm thuần — test được không cần binary. */
 export function trangThaiTuBuoc(step: FbLoginStep): FbLoginView {
   if (step.type === "display_and_wait") {
@@ -42,7 +56,8 @@ export function trangThaiTuBuoc(step: FbLoginStep): FbLoginView {
   if (step.type === "user_input") {
     const { hoi } = tachO(step.fields);
     if (hoi.length) return { status: "need_code", message: step.instructions, fields: hoi };
-    return { status: "error", message: "Facebook hỏi lại email / mật khẩu — thông tin có thể sai." };
+    const lyDo = lyDoTuFacebook(step.instructions);
+    return { status: "error", message: "Facebook hỏi lại email / mật khẩu — thông tin có thể sai." + (lyDo ? ` Facebook nói: “${lyDo}”` : "") };
   }
   return { status: "error", message: `Bước đăng nhập lạ: ${step.type}` };
 }

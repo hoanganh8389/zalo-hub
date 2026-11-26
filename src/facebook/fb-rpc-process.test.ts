@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { FbRpcError, FbRpcProcess, type FbBridgeEvent } from "./fb-rpc-process.js";
-import { FbLoginFlow, chuanHoaLuaChon, trangThaiTuBuoc } from "./fb-login-flow.js";
+import { FbLoginFlow, chuanHoaLuaChon, lyDoTuFacebook, trangThaiTuBuoc } from "./fb-login-flow.js";
 import { cheDong, cheGiaTri } from "./fb-redact.js";
 import { docJson, ghiJson } from "./fb-json-bigint.js";
 
@@ -90,6 +90,15 @@ test("chạy thật 2026-11-24: chọn cách xác minh gõ chữ thường / s�
 test("Facebook hỏi lại email / mật khẩu ⇒ error (không vòng lặp gửi lại mật khẩu)", () => {
   const v = trangThaiTuBuoc({ type: "user_input", fields: [{ type: "password", id: "pass" }] });
   assert.equal(v.status, "error");
+});
+
+test("Facebook hỏi lại kèm lý do ⇒ thông báo mang lý do (che email / số điện thoại / cookie, tối đa 200 ký tự)", () => {
+  const v = trangThaiTuBuoc({ type: "user_input", instructions: "The password you entered for someone@example.com is incorrect. Call +84 912 345 678. xs=abc123", fields: [{ type: "password", id: "pass" }] });
+  assert.equal(v.status, "error");
+  assert.match(v.message ?? "", /Facebook nói: “The password you entered for \*\*\*@\*\*\* is incorrect\. Call \*\*\*\. xs=\*\*\*”/);
+  assert.ok(!(v.message ?? "").includes("example.com"));
+  assert.equal(lyDoTuFacebook("a".repeat(500)).length, 200);
+  assert.equal(lyDoTuFacebook(undefined), "");
 });
 
 test("int64 của bridge: đọc không làm tròn, gửi lại đúng số trần", () => {
