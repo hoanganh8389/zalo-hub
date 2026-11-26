@@ -2,6 +2,7 @@ import { getImageSettings, isImageGenConfigured, type ImageGenSettings } from ".
 import { readImageFromSseStream } from "./read-image-sse-stream.js";
 import { LoiVeHutAnh } from "./image-retry-policy.js";
 import { getTuning } from "../config/runtime-tuning-settings.js";
+import { isOpenAiDirect } from "../brain-core/llm/openai-direct.js"; // [2026-11-26 Johnny Chu - Chu Hoàng Anh] OpenAI trực tiếp
 
 /**
  * Gọi endpoint OpenAI-compatible `/v1/images/generations` để vẽ hoặc SỬA ảnh.
@@ -32,6 +33,8 @@ export type GenerateImageParams = {
   refImage?: { base64: string; mediaType: string };
   /** Cần nền trong suốt (logo, sticker) - ép sang PNG vì JPEG không có alpha */
   transparentBackground?: boolean;
+  /** Đè mức chất lượng của tuning IMAGE_GEN_QUALITY (nút "Thử" ở trang mục đích dùng "low" cho rẻ) */
+  quality?: string;
 };
 
 export type ImageExt = "jpg" | "png" | "webp";
@@ -88,16 +91,21 @@ export async function generateImage(
     output_format: outputFormat,
     // Không gửi thì nhà cung cấp tự chọn mức thấp hơn. Đo A/B cùng prompt:
     // "high" ra ảnh giàu chi tiết hơn hẳn mà không chậm hơn.
-    quality: getTuning("IMAGE_GEN_QUALITY"),
+    quality: params.quality ?? getTuning("IMAGE_GEN_QUALITY"),
   };
   if (params.transparentBackground) body.background = "transparent";
+  // [2026-11-26 Johnny Chu - Chu Hoàng Anh] Base URL nhập kèm `/v1` (kiểu OpenAI-compatible quen thuộc) không được thành `/v1/v1/images/…` (404): cắt đuôi /v1
+  const root = settings.baseUrl.trim().replace(/\/+$/, "").replace(/\/v1$/i, "");
+  // OpenAI trực tiếp: SỬA ảnh không đi `/v1/images/generations` với trường `image` (data URI) + `image_detail` (OpenAI báo "Unknown parameter") mà qua
+  // `/v1/images/edits` dạng multipart (file `image`). Vẽ mới từ chữ thì giữ nguyên đường cũ.
+  if (params.refImage && isOpenAiDirect(root)) return editViaOpenAi(root, params, settings, outputFormat, body, fetchImpl);
   if (params.refImage) {
     body.image = `data:${params.refImage.mediaType};base64,${params.refImage.base64}`;
     // Đọc kỹ ảnh gốc thì mới giữ đúng chi tiết khi sửa
     body.image_detail = "high";
   }
 
-  const url = `${settings.baseUrl.replace(/\/+$/, "")}/v1/images/generations`;
+  const url = `${root}/v1/images/generations`;
   // Đuôi file theo format đã XIN: stream SSE và JSON chỉ mang base64 trần, không
   // kèm MIME. Riêng nhánh bytes thô thì Content-Type thật mới là nguồn đúng.
   const requestedExt: ImageExt = outputFormat === "png" ? "png" : "jpg";
@@ -129,6 +137,42 @@ export async function generateImage(
     if (name === "AbortError" || name === "TimeoutError") {
       throw new Error(`Vẽ ảnh quá lâu (hơn ${Math.round(getTuning("IMAGE_GEN_TIMEOUT_MS") / 1000)} giây) nên đã dừng`);
     }
+    throw err;
+  }
+}
+
+/** Sửa ảnh trên OpenAI Platform: multipart tới `/v1/images/edits` (gpt-image-*). Xuất để test; cùng lớp bọc timeout / lỗi với đường vẽ mới. */
+export async function editViaOpenAi(
+  root: string,
+  params: GenerateImageParams,
+  settings: ImageGenSettings,
+  outputFormat: "png" | "jpeg",
+  base: Record<string, unknown>,
+  fetchImpl: typeof fetch,
+): Promise<GeneratedImage> {
+  const ref = params.refImage!;
+  const form = new FormData();
+  form.append("model", settings.model);
+  form.append("prompt", params.prompt);
+  form.append("n", "1");
+  form.append("output_format", outputFormat);
+  if (typeof base.quality === "string" && base.quality) form.append("quality", base.quality);
+  if (base.background === "transparent") form.append("background", "transparent");
+  const ext = EXT_BY_MIME[ref.mediaType.toLowerCase()] ?? "png";
+  form.append("image", new Blob([new Uint8Array(Buffer.from(ref.base64, "base64"))], { type: ref.mediaType }), `ref.${ext}`);
+  try {
+    // KHÔNG đặt Content-Type: fetch tự sinh boundary multipart
+    const response = await fetchImpl(`${root}/v1/images/edits`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${settings.apiKey}` },
+      body: form,
+      signal: AbortSignal.timeout(getTuning("IMAGE_GEN_TIMEOUT_MS")),
+    });
+    if (!response.ok) throw new Error(await readErrorMessage(response));
+    return await readImageResponse(response, outputFormat === "png" ? "png" : "jpg");
+  } catch (err) {
+    const name = err instanceof Error ? err.name : "";
+    if (name === "AbortError" || name === "TimeoutError") throw new Error(`Sửa ảnh quá lâu (hơn ${Math.round(getTuning("IMAGE_GEN_TIMEOUT_MS") / 1000)} giây) nên đã dừng`);
     throw err;
   }
 }
