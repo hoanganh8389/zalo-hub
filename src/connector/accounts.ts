@@ -48,8 +48,8 @@ export async function startAll(): Promise<void> {
 }
 export const stopAll = () => { for (const r of running.values()) r.stop(); running.clear(); };
 
-export async function addAccount(label: string): Promise<AccountConfig> {
-  return createAccount({ id: `${Date.now()}${Math.floor(Math.random() * 900 + 100)}`, label: label.slice(0, 120) || "Zalo", tenantId: CONNECTOR_TENANT });
+export async function addAccount(label: string, platform: "zalo_personal" | "facebook_personal" = "zalo_personal"): Promise<AccountConfig> {
+  return createAccount({ id: `${Date.now()}${Math.floor(Math.random() * 900 + 100)}`, label: label.slice(0, 120) || (platform === "facebook_personal" ? "Facebook" : "Zalo"), tenantId: CONNECTOR_TENANT, platform });
 }
 
 // ── QR: một phiên / số, hết hạn 3 phút (cùng nhịp qr-login-manager của cell, viết gọn để không kéo account-manager) ──

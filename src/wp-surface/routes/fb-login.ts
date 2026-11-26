@@ -7,11 +7,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { env } from "../../config/env.js";
 import { audit } from "../../tenant/audit-log.js";
-import { FbLoginFlow } from "../../facebook/fb-login-flow.js";
 import {
   cancelFbLogin, fbLoginStatus, setFbLoginDeps, startFbLogin, submitFbLogin, waitFbLogin, type FbLoginDeps,
 } from "../../facebook/fb-login-registry.js";
-import { saveFbSession } from "../../facebook/fb-session-store.js";
+import { macDinhFbLoginDeps } from "../../facebook/fb-login-deps.js";
 import { chuanHoaCookieFb } from "../../facebook/fb-cookie-import.js";
 import { createLogger } from "../../shared/logger.js";
 import { fail } from "../errors.js";
@@ -28,22 +27,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cookies"), cookies: z.record(z.string().max(16), z.string().max(700)) }),
 ]);
 
-export const macDinhFbLoginDeps: FbLoginDeps = {
-  newFlow: () => new FbLoginFlow(env.FB_LOGIN_BIN, { onLog: (l) => log.debug(l) }),
-  uidTaken: async (uid, accountId) => {
-    const { listAccounts } = await import("../../config/account-store.js");
-    return (await listAccounts()).some((a) => a.id !== accountId && a.fbUid === uid);
-  },
-  onSuccess: async (accountId, done) => {
-    saveFbSession(accountId, { uid: done.uid, cookies: done.cookies, nativeSession: done.nativeSession, savedAt: new Date().toISOString() });
-    const { updateAccount } = await import("../../config/account-store.js");
-    await updateAccount(accountId, { fbUid: done.uid, enabled: true });
-    // Nối Messenger ở nền: route trả lời ngay, trạng thái nick đi qua /wp/accounts (connected / degraded…)
-    const { startFbAccount } = await import("../../facebook/fb-account-manager.js");
-    void startFbAccount(accountId).catch((err) => log.warn({ accountId }, `không nối được Messenger: ${(err as Error).message}`));
-  },
-  now: () => Date.now(),
-};
+export { macDinhFbLoginDeps }; // giữ đường import cũ (test tiêm luồng giả); bản gốc nay ở facebook/fb-login-deps.ts
 let daCauHinh = false;
 function cauHinh(): void {
   if (!daCauHinh) { setFbLoginDeps(macDinhFbLoginDeps); daCauHinh = true; }
