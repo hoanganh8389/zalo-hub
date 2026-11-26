@@ -244,7 +244,8 @@ describe("POST /wp/outbound · tự pause thread (1a-7)", () => {
     // hub-sink giả đã nhận
     const posted = ctx.posts.find((p) => p.event.event === "thread_state" && p.event.paused_until === res.paused_until);
     assert.ok(posted);
-    assert.deepEqual(posted!.tenant, { keyId: 111, clientInstanceId: "b2i_111" });
+    // [2026-11-26 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-5 — worker outbox truyền thêm id tài khoản của dòng (Hub tra số cho bizcity_touch)
+    assert.deepEqual(posted!.tenant, { keyId: 111, clientInstanceId: "b2i_111", accountId: "acc-out" });
   });
 
   it("MANUAL_REPLY_PAUSE_MINUTES theo account (config bundle) quyết định độ dài pause", async () => {

@@ -56,14 +56,17 @@ export async function handleFbInbound(accountId: string, e: FbBridgeEvent): Prom
   // Z6: nhớ thread E2EE hay thường để tin ra chọn đúng đường gửi
   const chatJid = String((e.data as { chatJid?: string } | undefined)?.chatJid ?? "");
   await rememberFbThread(tenantId, accountId, ev.thread_id, ev.e2ee === true, chatJid).catch(() => undefined);
+  let fromCake = false;
   if (ev.is_self === 1) {
     // Tin nhân viên gửi từ Open CRM vọng về: đợi lần gửi xong để biết msgId của mình ⇒ origin crm (không phải chủ gõ trên điện thoại)
     await whenOwnSendsSettle(accountId, ev.thread_id);
-    if (takeOutboundOrigin(accountId, ev.message_id) === "crm") ev.origin = "crm";
+    const o = takeOutboundOrigin(accountId, ev.message_id);
+    if (o === "crm" || o === "cake") ev.origin = "crm";
+    fromCake = o === "cake"; // [2026-11-26 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-7 — tin của chính lệnh Cake: không phát lại sang Cake (D018-4)
   }
   ev.trace_id = hashIdentifier(`${accountId}:${ev.message_id}`);
   if (toWp) await emitHubEvent(accountId, ev);
-  if (toCake) {
+  if (toCake && !fromCake) {
     try {
       await emitHubEvent(accountId, { event: "bizcity_touch", ...buildFbTouch({ id: acc.id, label: acc.label, fbUid: acc.fbUid }, ev) });
     } catch (err) {

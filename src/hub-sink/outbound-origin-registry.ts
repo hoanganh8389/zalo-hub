@@ -12,7 +12,8 @@
  * (restart giữa chừng) chỉ làm một tin bị gán `native_zalo` - chấp nhận được.
  */
 
-export type OutboundOrigin = "crm" | "bot";
+/** [2026-11-26 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-7 — `cake` = nhân viên gửi từ Open CRM (bizcity_channel_command@1): vọng về WP như `crm`, không phát bizcity_touch (D018-4). */
+export type OutboundOrigin = "crm" | "bot" | "cake";
 
 const TTL_MS = 5 * 60_000;
 const map = new Map<string, { origin: OutboundOrigin; at: number }>();

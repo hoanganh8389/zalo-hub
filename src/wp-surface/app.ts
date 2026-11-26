@@ -12,6 +12,7 @@ import { broadcastRoutes } from "./routes/broadcast.js"; // [2026-10-28 06:30 PM
 import { healthRoutes } from "./routes/health.js";
 import { hubPingRoutes } from "./routes/hub-ping.js";
 import { outboundRoutes } from "./routes/outbound.js";
+import { channelCommandRoutes } from "./routes/channel-commands.js"; // PHASE-018 S018-7
 import { qrRoutes } from "./routes/qr.js";
 import { fbLoginRoutes } from "./routes/fb-login.js"; // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z7
 import { tenantRoutes } from "./routes/tenants.js";
@@ -90,6 +91,7 @@ export function buildWpApp(
   tenantOnly.route("/", qrRoutes);
   tenantOnly.route("/", fbLoginRoutes); // PHASE-017 Z7 — đăng nhập nick Facebook cá nhân
   tenantOnly.route("/", outboundRoutes);
+  tenantOnly.route("/", channelCommandRoutes); // [2026-11-26 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-7 — lệnh bizcity_channel_command@1 của Open CRM
   tenantOnly.route("/", configRoutes);
   tenantOnly.route("/", actionRoutes);
   tenantOnly.route("/", brainRoutes);

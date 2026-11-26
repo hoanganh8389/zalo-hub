@@ -114,6 +114,30 @@ describe("buildBizcityTouch", () => {
     assert.deepEqual([img.content.type, img.content.attachments], ["image", [{ type: "image", ref: "https://scontent/x.jpg" }]]);
   });
 
+  it("0.2: tin nhóm mang tên nhóm; trích dẫn + @nhắc từ dữ liệu thô zca; không có ⇒ không thêm trường", () => {
+    // [2026-11-26 08:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-13
+    const g = t.buildBizcityTouch(account, { ...msg, isGroup: true, threadId: "g_55", rawData: { ts: 1764144000000, quote: { globalMsgId: "m_8000", ownerId: "7350219485123001001", msg: "Váy mới về" }, mentions: [{ pos: 0, len: 13, uid: "7350219485123001001" }, { pos: 1, len: 0, uid: "x" }] } } as never, "customer", { eventId: EV, groupName: "Hội yêu váy hoa" });
+    assert.deepEqual(g.thread.info, { name: "Hội yêu váy hoa", avatarRef: null, memberCount: null });
+    assert.deepEqual(g.content.quote, { externalMessageId: "m_8000", senderExternalId: "7350219485123001001", text: "Váy mới về" });
+    assert.deepEqual(g.content.mentions, [{ externalId: "7350219485123001001", pos: 0, len: 13 }]);
+    const plain = t.buildBizcityTouch(account, msg as never, "customer", { eventId: EV });
+    assert.equal("quote" in plain.content || "mentions" in plain.content || "info" in plain.thread, false);
+  });
+
+  it("kết quả lệnh: delivery.updated (sent / failed), thu hồi (version giây unix), hồ sơ backfill, nhóm backfill", () => {
+    const o = { ownUid: "7350219485123001001", label: "Shop" };
+    const d = t.buildDeliveryTouch("zalo_personal", o, "u_8812", "dm", "cake:1:send:1", { status: "sent", msgId: "m-1" }, 1764144000000);
+    assert.deepEqual([d.type, d.version, d.docKey, d.hints, d.delivery], ["delivery.updated", 2, "zalo_personal|7350219485123001001|u_8812|m-1", { commandKey: "cake:1:send:1" }, { status: "sent", externalMessageId: "m-1" }]);
+    const f = t.buildDeliveryTouch("zalo_personal", o, "u_8812", "dm", "cake:1:send:1", { status: "failed", errorCode: "no_session" }, 1764144000000);
+    assert.equal(f.docKey, "zalo_personal|7350219485123001001|u_8812|cake:1:send:1");
+    const r = t.buildRevokeTouch("zalo_personal", o, "u_8812", "dm", "m-1", 1764144000000);
+    assert.deepEqual([r.type, r.version, r.content.type], ["message.sent", 1764144000, "revoked"]);
+    const p = t.buildProfileTouch("zalo_personal", o, { uid: "800001", name: "Thảo Vy", avatar: "https://a/1.jpg" }, 1764144000000);
+    assert.deepEqual([p.type, p.docKey, p.history.backfill, p.hints], ["profile.updated", "zalo_personal|7350219485123001001|800001|profile", true, {}]);
+    const g = t.buildThreadInfoTouch("zalo_personal", o, { gid: "g_1", name: "Hội", avatar: null, members: 248 }, 1764144000000);
+    assert.deepEqual([g.type, g.sender, g.thread.info], ["thread.updated", null, { name: "Hội", avatarRef: null, memberCount: 248 }]);
+  });
+
   it("eventId: ULID 26 ký tự Crockford, khác nhau mỗi lần dựng (outbox giữ nguyên khi gửi lại)", () => {
     const ids = new Set(Array.from({ length: 50 }, () => t.newEventId()));
     assert.equal(ids.size, 50);

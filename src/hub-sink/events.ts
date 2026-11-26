@@ -346,7 +346,7 @@ export type DeepAnalysisJobEvent = {
 /**
  * [2026-11-26 03:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-3 - thân là `BizcityTouchBody` (bizcity-touch.ts); `event` chỉ để outbox / route biết loại, bị bỏ khi gửi (wireBody).
  */
-export type BizcityTouchEvent = { event: "bizcity_touch" } & import("./bizcity-touch.js").BizcityTouchBody;
+export type BizcityTouchEvent = { event: "bizcity_touch" } & import("./bizcity-touch.js").BizcityTouchWire;
 
 export type JobEvent = {
   event: "job_event";

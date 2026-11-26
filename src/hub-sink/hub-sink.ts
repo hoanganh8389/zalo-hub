@@ -99,11 +99,11 @@ export async function enqueueHubEventTx(tx: DbExecutor, tenantId: number, accoun
  * [2026-11-26 06:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 S018-5 — phát bizcity_touch@1 SONG SONG inbound_forward khi tenant bật `cake` (D018-2); mặc định không làm gì.
  * Không bao giờ ném lỗi ra đường tin đến: lỗi dựng / đọc tenant chỉ ghi log. Tin vọng của lệnh Cake (origin `cake`, D018-4) không vào đây.
  */
-export async function emitCakeTouch(account: Pick<AccountConfig, "id" | "label" | "zaloUid">, msg: ParsedMessage, origin: TouchOrigin): Promise<number | null> {
+export async function emitCakeTouch(account: Pick<AccountConfig, "id" | "label" | "zaloUid">, msg: ParsedMessage, origin: TouchOrigin, groupName = ""): Promise<number | null> {
   try {
     const keyId = tenantIdOf(account.id);
     if (!hubSinkEnabled() || keyId <= 0 || !(await tenantTargetsCake(keyId))) return null;
-    return await emitHubEvent(account.id, { event: "bizcity_touch", ...buildBizcityTouch(account, msg, origin) });
+    return await emitHubEvent(account.id, { event: "bizcity_touch", ...buildBizcityTouch(account, msg, origin, { groupName }) });
   } catch (err) {
     log.warn({ err: err instanceof Error ? err.message : String(err), accountId: account.id }, "Không dựng được bizcity_touch - bỏ qua, inbound_forward vẫn đi");
     return null;
