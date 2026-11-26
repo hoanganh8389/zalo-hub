@@ -1,4 +1,5 @@
 // @axis twin-agent-axis@1 block owner_agent
+// [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 (R-VAULT-FIRST) — user-facing "Bộ não thứ hai" ⇒ "Kho tri thức" in this file (files go Vault-first, S149-C3)
 import { ASTRO_SELF_GATE, createAstroSelfTool } from "./owner-tools/astro-self-tool.js";
 import { BIZ_CUSTOMER_FIND_GATE, createBizCustomerFindTool } from "./owner-tools/biz-customer-find-tool.js";
 import { BIZ_ORDERS_GATE, createBizOrdersTool } from "./owner-tools/biz-orders-tool.js";
@@ -55,7 +56,7 @@ export const OWNER_TOOL_DEFINITIONS: ToolDefinition[] = [
     key: "notebook_search",
     journalRole: "find", // [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8
     label: "Tra sổ ghi chú / tài liệu shop",
-    description: "Tìm trong sổ ghi chú theo ngày của chính người hỏi (chủ/nhân sự) hoặc trong tài liệu tri thức của shop",
+    description: "Tìm trong Kho tri thức của chính người hỏi (chủ/nhân sự) hoặc trong tài liệu tri thức của shop", // [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2
     group: NOTEBOOK_SEARCH_GATE.group,
     ...notInSchedule,
     turnAvailable: (t) => notebookScopes(t).length > 0,
@@ -75,8 +76,9 @@ export const OWNER_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     key: "notebook_remember",
     journalRole: "record", // [2026-10-24 12:48 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.131 S131-B8
-    label: "Ghi nhớ vào sổ ghi chú",
-    description: "Lưu điều người hỏi nhờ nhớ vào sổ ghi chú hôm nay của chính họ (chỉ chat riêng, người được cấp sổ ghi chú)",
+    // [2026-11-13 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.148 S148-C15 — "ghi nhớ" = một tệp .md ghi chú trong Kho tri thức (core/vault), không còn ghi vào sổ ghi chú (notebook)
+    label: "Ghi nhớ vào Kho tri thức",
+    description: "Lưu điều người hỏi nhờ nhớ thành một ghi chú .md trong Kho tri thức của chính họ (chỉ chat riêng, người được cấp sổ ghi chú)",
     ...NOTEBOOK_REMEMBER_GATE,
     ...notInSchedule,
     axisAvailable: (axis) => axis.capture.remember,
@@ -174,7 +176,7 @@ export const OWNER_TOOL_DEFINITIONS: ToolDefinition[] = [
     key: "open_panel",
     platform: "zalo",
     label: "Gửi link Bảng nhanh",
-    description: "Gửi chủ link một lần mở Bảng nhanh: kết nối Gmail / Drive / Lịch / Sheets / Meet / Fanpage, xem kết nối, việc đã làm, lịch sắp tới, Bộ não thứ hai, khoá bảo mật (chỉ chủ, chat riêng)",
+    description: "Gửi chủ link một lần mở Bảng nhanh: kết nối Gmail / Drive / Lịch / Sheets / Meet / Fanpage, xem kết nối, việc đã làm, lịch sắp tới, Kho tri thức, khoá bảo mật (chỉ chủ, chat riêng)",
     ...OPEN_PANEL_GATE,
     ...notInSchedule,
     ownerOnly: true,
@@ -194,7 +196,7 @@ export const OWNER_TOOL_DEFINITIONS: ToolDefinition[] = [
     // [2026-10-18 07:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.122 S122-K1 (D122-14) — xoá HẲN một mục Bộ não thứ hai; bước 2 chỉ khi chủ tự gõ "XOÁ <mã>"
     key: "delete_document",
     label: "Xoá hẳn tài liệu",
-    description: "Xoá hẳn một mục Bộ não thứ hai (JE-… / TL-…): file gốc, bản tách chữ, chỉ mục; hai bước, chủ tự gõ XOÁ <mã> (chỉ chủ)",
+    description: "Xoá hẳn một mục Kho tri thức (JE-… / TL-…): file gốc, bản tách chữ, chỉ mục; hai bước, chủ tự gõ XOÁ <mã> (chỉ chủ)",
     ...DELETE_DOCUMENT_GATE,
     ...notInSchedule,
     ownerOnly: true,

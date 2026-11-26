@@ -502,7 +502,7 @@ describe("bizcityDeliverJobResult · second-brain receipt + Bản đồ não lin
     links.length = 0;
     await bizcityDeliverJobResult(letter({ ...RECEIPT, deliver_group: { gid: GID, name: "Tranghana Nutritionist" }, panel_link: LINK } as never), HOME, named.d);
     assert.equal(links.length, 1);
-    assert.match(links[0]!, /📁 Nhóm "Tranghana Nutritionist" vừa có tài liệu được lưu vào Bộ não thứ hai của Boss:/);
+    assert.match(links[0]!, /📁 Nhóm "Tranghana Nutritionist" vừa có tài liệu được lưu vào Kho tri thức của Boss:/);
     assert.match(links[0]!, /Boss bấm link này để mở xem Second Brain nhé \(hết hạn \d{2}:\d{2}, chỉ dùng một lần\):\nhttps:\/\//);
     assert.ok(!named.calls.sent[0]!.text.includes("bzpanel") && named.calls.sent[0]!.threadId === GID, "the group still gets text only, no URL");
     assert.equal(groupSavedPrivateText("Nhóm  A", "R", "https://x/?bzpanel=1", "").includes("(chỉ dùng một lần)"), true, "no expiry ⇒ no time");

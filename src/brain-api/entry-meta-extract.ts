@@ -22,6 +22,7 @@ import { documentExtractPrompt, ENTRY_META_PROMPT_VERSION, imageExtractPrompt } 
 import { clipDoc, clipPoints11, readMetaOf, type DocMeta, type ReadMeta } from "./doc-meta.js";
 import { runDocGates } from "./doc-gates.js";
 import { bizcityMdReading } from "./md-reading.js";
+import { clockOf as recClock, isRecordingExtension, recordingDuration, type RecordingTranscript } from "../voice/recording-transcribe.js"; // [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 — voice recordings are read by STT
 import { autoFolderOf } from "./auto-folder.js"; // [2026-10-26 12:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.140 — file the read paper into its Kho tri thức folder
 import { get } from "./get.js";
 import { metaSet, vaultMaterialize } from "./meta.js";
@@ -69,6 +70,10 @@ export type ExtractDeps = {
    * was found not done and the file readable), so the site can tell "đang đọc" from "chờ". Default = that site call; an injected `brain` (tests) ⇒ off unless given; null = off.
    */
   markExtracting?: ((scope: SiteToolScope, ref: string, at: Date) => Promise<unknown>) | null;
+  /** [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 — STT of one recording (tests inject); default = the account's agent ⇒ voice/recording-transcribe.ts (gói + meter + segments with [m:ss]) */
+  transcribe?: (job: EntryMetaJob, file: { data: Buffer; fileName: string; ext: string }) => Promise<RecordingTranscript>;
+  /** seconds of a recording (tests inject); default = read from the file itself */
+  recordingSeconds?: (data: Buffer, ext: string) => number;
 };
 // [2026-10-24 06:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-V3 — one model call per text document (with session 3f): the job answers what it read so a caller (auto-summary) can reuse it instead of a 2nd call.
 // `points` (≤ 5, ≤ 600 chars) ride ONLY in this result — never to journal.meta.set (entry-meta@1 is strict). Codes: already · not_file · no_text · vision_not_configured ·
@@ -135,6 +140,32 @@ async function withSubject<T>(ref: string, fn: () => Promise<T>): Promise<T> {
 
 const isImageMime = (m: string): boolean => /^image\//i.test(m);
 const isMediaMime = (m: string): boolean => /^(audio|video)\//i.test(m);
+// [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 (Q149-3) — a recording ≤ 30 minutes is transcribed on its own; a longer one waits for a person's "Chép lời lại" (a reread)
+export const STT_AUTO_MAX_SEC = 30 * 60;
+const isVideoMime = (m: string): boolean => /^video\//i.test(m);
+/** a voice recording: audio/* or, without a mime, a recording extension. Pure. */
+export function isRecordingFile(mime: string, fileName: string): boolean {
+  if (/^audio\//i.test(mime)) return true;
+  // the private file store keeps .m4a as video/mp4 and .ogg / .opus as application/ogg: for those (and octet-stream / no mime) the recording extension decides
+  if (mime && !/^(application\/(octet-stream|ogg)|video\/mp4)$/i.test(mime)) return false;
+  return isRecordingExtension(extOf(fileName));
+}
+const STT_HINT: Record<string, string> = {
+  stt_off: "Bật chuyển giọng nói thành chữ (STT) cho trợ lý ở trang Cấu hình rồi bấm Chép lời lại.",
+  stt_unavailable: "Gói hoặc cấu hình chưa có dịch vụ chép lời — nhờ quản trị viên bật STT rồi bấm Chép lời lại.",
+  too_long: "Cắt bản ghi âm thành các phần ngắn hơn 3 giờ rồi tải lên lại.",
+  split_failed: "Xuất lại tệp sang m4a hoặc mp3 rồi tải lên lại.",
+  empty: "Kiểm tra bản ghi có tiếng rõ, rồi bấm Chép lời lại.",
+};
+async function defaultTranscribe(job: EntryMetaJob, file: { data: Buffer; fileName: string; ext: string }): Promise<RecordingTranscript> {
+  const { getAccount } = await import("../config/account-store.js");
+  const { getAgentForAccount } = await import("../config/agent-store.js");
+  const { transcribeRecording } = await import("../voice/recording-transcribe.js");
+  const acc = await getAccount(job.who.accountId);
+  if (!acc) return { ok: false, code: "stt_unavailable", message: "Không thấy số Zalo của kho này để chép lời.", sec: 0 };
+  const agent = await getAgentForAccount(acc.agentId);
+  return transcribeRecording({ tenantId: acc.tenantId, agent }, file, { accountId: acc.id, threadId: job.who.threadId, callId: `stt-${job.ref}-${Date.now().toString(36)}` });
+}
 const extOf = (name: string): string => (/\.([a-z0-9]{1,8})$/i.exec(name.trim())?.[1] ?? "").toLowerCase();
 const v10Until = new Map<number, number>();
 
@@ -296,7 +327,10 @@ async function runEntryMetaJobInner(job: EntryMetaJob, d: ExtractDeps): Promise<
     const mime = String(link.data.mime ?? "");
     const url = typeof link.data.url === "string" ? link.data.url : "";
     const fileName = String(link.data.file_name ?? job.title);
-    if (isMediaMime(mime)) return { status: "skipped", ref, code: "not_file" }; // voice / video: STT path, not this one
+    // [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 — a video used to return here WITHOUT writing, so a video uploaded on the web stayed "pending" (swept again and again); now it says "skipped" once.
+    // A voice recording is no longer skipped: it is transcribed below (after the reread stamp is read).
+    if (isVideoMime(mime) && !isRecordingFile(mime, fileName)) return fail("skipped", "video_not_read", "Video chưa được đọc thành chữ — bản gốc vẫn xem và tải được.", "Tải video về để xem; cần lời thoại thì gửi riêng tệp âm thanh.", "doc.read");
+    if (isMediaMime(mime) && !isRecordingFile(mime, fileName)) return { status: "skipped", ref, code: "not_file" };
     const runId = `em_${ref}_${now().getTime().toString(36)}`.slice(0, 64);
     logIt = true;
     logRow.mime = mime;
@@ -306,6 +340,29 @@ async function runEntryMetaJobInner(job: EntryMetaJob, d: ExtractDeps): Promise<
     const mark = d.markExtracting !== undefined ? d.markExtracting : d.brain ? null : (s: SiteToolScope, r: string, at: Date) => metaSet({ ...s, turnId: `${s.turnId}-x` }, { ref: r, meta: { status: "pending", by: byOf("", "extract", at) }, source: "cell_auto" }, bo);
     if (mark) await mark(job.scope, ref, now()).catch(() => undefined);
 
+    // [2026-11-14 01:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-C4 (doc 10 §3) — a voice recording: the reading is the transcript with [m:ss] marks; title / about / keywords from the same reading prompt as a text document
+    if (isRecordingFile(mime, fileName)) {
+      logRow.media = "audio";
+      const file = url ? await (d.downloadDoc ?? (await import("../shared/download-document.js")).downloadDocument)(url).catch(() => null) : null;
+      if (!file) return fail("failed", "audio_download_failed", "Không tải được bản ghi âm để chép lời.", "Thử Chép lời lại sau ít phút.", "stt");
+      const ext = extOf(file.fileName) || extOf(fileName) || extOf(job.title) || "m4a";
+      const sec = (d.recordingSeconds ?? ((b: Buffer, e: string) => recordingDuration(b, e).sec))(file.data, ext);
+      if (sec > STT_AUTO_MAX_SEC && !reread) return fail("skipped", "stt_long", `Ghi âm dài ${recClock(sec)} (hơn 30 phút) nên chưa tự chép lời.`, "Bấm Chép lời lại để chép lời tệp này (tính phí theo phút).", "stt");
+      const tr = await (d.transcribe ?? defaultTranscribe)(job, { data: file.data, fileName: file.fileName || fileName, ext });
+      if (!tr.ok) return fail(tr.code === "stt_off" || tr.code === "stt_unavailable" ? "skipped" : "failed", tr.code, tr.message, STT_HINT[tr.code] ?? "Thử Chép lời lại sau ít phút.", "stt");
+      logRow.method = "stt";
+      const gen = d.generate ?? (await import("./entry-meta-generate.js")).generateDocumentReading;
+      const answer = await gen(documentExtractPrompt(ref, job.title, tr.text.slice(0, MODEL_READ_CHARS), tr.text.length > MODEL_READ_CHARS), job.who);
+      const base: EntryMeta = answer.trim() ? documentMetaOf(answer, now()) : { status: "done", about: tr.text.replace(/\[[0-9:]+[^\]]*\]\s*/g, "").slice(0, 280), by: byOf("", "stt", now()) };
+      const points = answer.trim() ? documentPointsOf(answer) : [];
+      const read: ReadMeta = { status: tr.failedSegments > 0 ? "partial" : "full", method: "stt", pages: tr.segments, pages_read: tr.segments - tr.failedSegments, pages_failed: [] };
+      if (!(await write(withMeta11(base, { read, points })))) return result(false, base.about, points, { media: "document" });
+      const md = bizcityMdReading({ about: base.about, points, text: tr.text });
+      await saveVault(job.scope, { ref, body_md: md.body_md, ai_notes: md.ai_notes, extraction: { kind: "audio_transcript", engine: "cell_stt", status: "completed", reviewed: false, run_id: runId }, sidecar: { chars: tr.text.length, seconds: Math.round(sec), segments: tr.segments, segments_failed: tr.failedSegments } }, bo);
+      log.info({ ref, sec: Math.round(sec), segments: tr.segments, failed: tr.failedSegments, chars: tr.text.length }, "Đọc lúc lưu: chép lời ghi âm xong");
+      await relearn();
+      return result(true, base.about, points, { read, ...(base.keywords?.length ? { keywords: base.keywords.slice(0, 10) } : {}), media: "document" });
+    }
     if (isImageMime(mime) || (!mime && /^(jpe?g|png|webp|gif|heic)$/.test(extOf(fileName)))) {
       logRow.media = "image";
       if (!(await (d.visionReady ?? defaultVisionReady)())) return fail("skipped", "vision_not_configured", "Chưa cấu hình model đọc ảnh nên chưa đọc được ảnh này.", "Đặt model mục đích vision (hoặc sidecar đọc ảnh) ở trang Cấu hình rồi bấm Đọc lại.", "vision.analyze");

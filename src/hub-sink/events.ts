@@ -76,6 +76,12 @@ export type InboundForwardEvent = {
   trace_id: string;
   /** 🆕 vì sao bot không trả lời tin này (allowlist, tắt bot, pause, manual…) - rỗng = bot sẽ xử lý */
   bot_skipped_reason: string;
+  /**
+   * [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z10 (zalo-hub-bridge/1.3) — CHỈ tin của nick Facebook mang hai trường này;
+   * tin Zalo giữ y hình dạng 1.0. Chỉ phát tới tenant đã khai `accepts_platforms ∋ facebook_personal` (D017-5).
+   */
+  platform?: "facebook_personal";
+  e2ee?: boolean;
 };
 
 export type BotReplyEvent = {

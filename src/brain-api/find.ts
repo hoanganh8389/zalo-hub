@@ -38,6 +38,9 @@ export function findArgs(q: FindQuery, ctx: ContextScope | undefined): Record<st
   if (q.output_id) a.output_id = q.output_id;
   if (q.from) a.from = q.from;
   if (q.to) a.to = q.to;
+  // [2026-11-14 09:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 đợt B — saved-on day (site journal.find saved_from / saved_to); only a real YYYY-MM-DD is sent
+  if (q.saved_from && /^\d{4}-\d{2}-\d{2}$/.test(q.saved_from)) a.saved_from = q.saved_from;
+  if (q.saved_to && /^\d{4}-\d{2}-\d{2}$/.test(q.saved_to)) a.saved_to = q.saved_to;
   a.limit = Math.min(FIND_LIMIT_MAX, Math.max(1, Math.trunc(q.limit ?? 10)));
   if (q.offset) a.offset = Math.max(0, Math.trunc(q.offset));
   // [2026-10-24 06:02 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-Mb — find v2 pass-through (site schema caps: terms ≤ 12 × 60, has ≤ 4); absent ⇒ unchanged args
@@ -91,6 +94,9 @@ export function findInPack(items: readonly DocIndexItem[], q: FindQuery): { item
     }
     // [2026-10-25 03:44 PM Johnny Chu - Chu Hoàng Anh] R-JOURNAL v1.6 R-JN-28 (the ledger is the door; its pack fallback must filter like the site) — ca web 15:21 "Tháng này anh đã lưu những tài liệu gì?" (pack, 0 rows): the pack ignored from / to. A range keeps the rows whose
     // date (doc_date; a job's updated_at) is inside it; a row with no date cannot be placed ⇒ left out and COUNTED (`undated`), so "0 dòng" never hides them (web-76 review)
+    // [2026-11-14 09:37 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2 đợt B — the pack carries no saved-on time: a saved_from / saved_to question gets NO row from it (never "every row");
+    // the caller then falls back the way it does when the site is down
+    if (q.saved_from || q.saved_to) continue;
     if (q.from || q.to) {
       const d = String(row.doc_date ?? "").slice(0, 10);
       if (!d) {

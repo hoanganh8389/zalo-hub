@@ -253,9 +253,7 @@ describe("tool-registry", () => {
     "find_recipient",
     "send_to_contact",
     // [2026-10-17 11:10 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.120 CT1/CT2 — hợp đồng mẫu: chỉ chủ nhắn riêng; job không tự lưu mẫu / soạn hợp đồng
-    "compose_contract",
-    "list_contract_templates",
-    "save_contract_template",
+    // [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed
     // [2026-10-17 12:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.116 S116-L6 — ba tool Composio bỏ cổng mode `channel` (Gmail / Drive … là của chính người nối) nên nay là tool KHÔNG-mode: vẫn không chạy trong lượt lịch
     "connected_apps_approve",
     "connected_apps_draft",
@@ -502,9 +500,9 @@ describe("tool-registry - ownerGate theo người gửi", () => {
   const gated = () => registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate).map((d) => d.key);
   const keys = (sender: { isOwner: boolean; isGroup: boolean } | undefined) => registry.listAvailableTools(scope(), { sender }).map((t) => t.key);
 
-  it("20 tool có cổng: owner_dm = list_threads/read_thread/undo_message/create_photo_video + 3 tool gửi thay + 3 tool hợp đồng mẫu (PHASE-0.120); owner_any = quản trị nhóm", () => {
+  it("20 tool có cổng: owner_dm = list_threads/read_thread/undo_message/create_photo_video + 3 tool gửi thay (3 tool hợp đồng mẫu đã bỏ, PHASE-001 S001-15); owner_any = quản trị nhóm", () => {
     const dm = registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate === "owner_dm").map((d) => d.key).sort();
-    assert.deepEqual(dm, ["approve_outbound", "broadcast_control", "compose_contract", "create_photo_video", "find_recipient", "list_contract_templates", "list_threads", "read_thread", "save_contract_template", "send_to_contact", "undo_message"]); // [2026-10-14 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4
+    assert.deepEqual(dm, ["approve_outbound", "broadcast_control", "create_photo_video", "find_recipient", "list_threads", "read_thread", "send_to_contact", "undo_message"] /* [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed */); // [2026-10-14 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.110 S110-B4
     assert.equal(registry.TOOL_DEFINITIONS.filter((d) => d.ownerGate === "owner_any").length, 11); // PHASE-0.124: + group_secretary (lệnh chủ)
   });
 

@@ -3,6 +3,7 @@
 //   1. delete_document({ref}) ⇒ site MCP `journal.purge` xem trước + mã 4 số ⇒ trợ lý hỏi chủ "Trả lời XOÁ 7302";
 //   2. delete_document({ref, confirm_code}) CHỈ chạy khi TIN CỦA CHÍNH CHỦ ở lượt này có "xoá <mã>" — model không tự xác nhận thay chủ được.
 // Không hoàn tác: file gốc, bản tách chữ, chỉ mục đi hẳn; dòng sổ còn lại là bia không nội dung.
+// [2026-11-14 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 (R-VAULT-FIRST) — user-facing "Bộ não thứ hai" ⇒ "Kho tri thức" in this file (files go Vault-first, S149-C3)
 import { tool } from "ai";
 import { z } from "zod";
 import { turnSiteScopeOf } from "../../../brain-core/mcp/site-tools.js";
@@ -43,7 +44,7 @@ export type DeleteDocumentDeps = {
 export function createDeleteDocumentTool(ctx: Ctx, deps: DeleteDocumentDeps = {}) {
   return tool({
     description:
-      "XOÁ HẲN một mục trong Bộ não thứ hai (tài liệu, ghi chú, ảnh) theo mã JE-… hoặc TL-…: file gốc, bản tách chữ và chỉ mục mất hẳn, không khôi phục. Hai bước: gọi không có confirm_code ⇒ nhận mã 4 số, hỏi chủ \"Trả lời XOÁ <mã> để xoá hẳn <tên>\"; chỉ khi CHỦ tự trả lời đúng câu đó mới gọi lại kèm confirm_code. Không tự xác nhận thay chủ.",
+      "XOÁ HẲN một mục trong Kho tri thức (tài liệu, ghi chú, ảnh) theo mã JE-… hoặc TL-…: file gốc, bản tách chữ và chỉ mục mất hẳn, không khôi phục. Hai bước: gọi không có confirm_code ⇒ nhận mã 4 số, hỏi chủ \"Trả lời XOÁ <mã> để xoá hẳn <tên>\"; chỉ khi CHỦ tự trả lời đúng câu đó mới gọi lại kèm confirm_code. Không tự xác nhận thay chủ.",
     inputSchema: z.object({
       ref: z.string().trim().min(1).max(24).describe("Mã mục: JE-15 hoặc TL-123"),
       confirm_code: z.string().trim().regex(/^\d{4}$/).optional().describe("Mã 4 số chủ vừa tự gõ sau chữ XOÁ"),

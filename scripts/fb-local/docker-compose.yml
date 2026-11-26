@@ -1,0 +1,36 @@
+# [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 — Cell zalo-hub chạy thử Facebook cá nhân trên MÁY DEV.
+# Dữ liệu riêng (volume fb017-data, KHÔNG dùng data/ của Cell thật ⇒ không đá listener Zalo nào); Hub giả (mock-hub) thay Hub thật.
+# Mọi cổng chỉ mở trên 127.0.0.1. Khoá trong .env sinh ngẫu nhiên cho máy này.
+#   docker compose up -d          ·   docker compose logs -f cell   ·   docker compose down   (giữ dữ liệu)   ·   docker compose down -v (xoá sạch)
+name: fb017-local
+services:
+  mockhub:
+    image: zalo-hub:fb017-test
+    command: ["node", "dist/scripts/mock-hub.js"]
+    environment:
+      MOCK_HUB_PORT: "3990"
+      MOCK_HUB_HOST: "0.0.0.0"
+      MOCK_HUB_CELL_SECRET: ${MOCK_HUB_CELL_SECRET}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY}
+    ports: ["127.0.0.1:3990:3990"]
+    restart: unless-stopped
+
+  cell:
+    image: zalo-hub:fb017-test
+    depends_on: [mockhub]
+    environment:
+      CELL_ID: zh-local-fb017
+      CELL_SECRET: ${CELL_SECRET}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY}
+      HUB_BASE_URL: http://mockhub:3990/wp-json/bizcity/v1
+      WP_SURFACE_HOST: "0.0.0.0"
+      WP_SURFACE_PORT: "3901"
+      FB_PERSONAL_ENABLED: "true"
+      FB_MAX_ACCOUNTS: "2"
+      LOG_LEVEL: info
+    ports: ["127.0.0.1:3911:3901"]
+    volumes: ["fb017-data:/data"]
+    restart: unless-stopped
+
+volumes:
+  fb017-data:

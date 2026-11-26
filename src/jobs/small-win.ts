@@ -58,8 +58,24 @@ export function requestedFileAction(format: string | null, steps: readonly StepC
   const results = steps.flatMap((s) => (s.toolResults ?? []).filter((r) => FILE_TOOLS.has(r.toolName)));
   const made = results.length ? results.some((r) => refusedOf(r.output) === null) : steps.some((s) => s.toolCalls.some((c) => FILE_TOOLS.has(c.toolName)));
   if (made) return { action: "made", toolKey };
+  // [2026-11-14 09:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 (ca thật 21:47–21:48: "soạn hợp đồng …" ⇒ send_document re-sent the draft TL-7303 AND the wrap-up built a 2nd Word) —
+  // a file of the asked format already DELIVERED in this turn (send_document / send_file, not refused) is the file: no second one is forced
+  if (sentFileOfFormat(steps, format!)) return { action: "made", toolKey };
   const refused = results.map((r) => refusedOf(r.output)).find((x): x is string => !!x);
   return { action: available(toolKey) ? "force" : "unavailable", toolKey, ...(refused ? { refused } : {}) };
+}
+const EXT_OF_FORMAT: Record<string, RegExp> = { Word: /\.docx?(?![a-z])/i, Excel: /\.(?:xlsx?|csv)(?![a-z])/i, PowerPoint: /\.pptx?(?![a-z])/i };
+/** [2026-11-14 09:49 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — send_document / send_file delivered a file of this format in these steps (its success text names the file). Pure. */
+export function sentFileOfFormat(steps: readonly StepCalls[], format: string): boolean {
+  const ext = EXT_OF_FORMAT[format];
+  if (!ext) return false;
+  return steps.some((s) => (s.toolResults ?? []).some((r) => {
+    if (r.toolName !== "send_document" && r.toolName !== "send_file") return false;
+    if (refusedOf(r.output) !== null) return false;
+    const o = r.output as unknown;
+    const t = typeof o === "string" ? o : o && typeof o === "object" && typeof (o as { value?: unknown }).value === "string" ? String((o as { value: string }).value) : "";
+    return ext.test(t);
+  }));
 }
 /** [2026-10-24 09:28 PM Johnny Chu - Chu Hoàng Anh] W6-23 — a file tool really made a file in these steps (a refusal is not a file). Pure. */
 export function fileMadeIn(steps: readonly StepCalls[]): boolean {
@@ -67,7 +83,9 @@ export function fileMadeIn(steps: readonly StepCalls[]): boolean {
 }
 
 /** "chưa phải file / không có công cụ tạo file / chưa gửi được file / hết lượt gọi công cụ … file" — a sentence that denies the file */
-const FILE_DENIAL = /(chưa\s+(phải|là)\s+(một\s+)?(file|tệp)|không\s+có\s+(công\s+cụ|tool)[^.!?\n]{0,50}(file|tệp|excel|word|pdf|csv)|(chưa|không)\s+(thể\s+)?(gửi|tạo|xuất|dựng)\s+(được\s+)?(file|tệp)|hết\s+lượt\s+gọi\s+công\s+cụ[^.!?\n]{0,80}(file|tệp))/i;
+// [2026-11-14 07:56 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 (ca thật 19:52–19:54: "Hiện công cụ tạo và gửi file Word không được bật … nên em chưa thể đính kèm tệp .docx" then the
+// Word file arrived) — + "công cụ … file/Word … không được bật / chưa hỗ trợ / không có" and "chưa thể đính kèm / gửi kèm tệp"; still removed only when a file really follows (fileComing)
+const FILE_DENIAL = /(chưa\s+(phải|là)\s+(một\s+)?(file|tệp)|không\s+có\s+(công\s+cụ|tool)[^.!?\n]{0,50}(file|tệp|excel|word|pdf|csv)|(công\s+cụ|tool)[^.!?\n]{0,60}(file|tệp|excel|word|docx|pdf|csv|powerpoint)[^.!?\n]{0,40}(không|chưa)\s+(được\s+)?(bật|mở|kích\s+hoạt|hỗ\s+trợ|có\s+sẵn)|(chưa|không)\s+(thể\s+)?(đính\s+kèm|gửi\s+kèm)\s+(được\s+)?(file|tệp)|(chưa|không)\s+(thể\s+)?(gửi|tạo|xuất|dựng)\s+(được\s+)?(file|tệp)|hết\s+lượt\s+gọi\s+công\s+cụ[^.!?\n]{0,80}(file|tệp))/i;
 
 /**
  * [2026-10-24 09:28 PM Johnny Chu - Chu Hoàng Anh] W6-23 inverse guard (case 14114/14115): when the turn's file IS sent — made in the turn, or built right after this answer — the

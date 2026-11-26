@@ -253,7 +253,7 @@ describe("PHASE-0.124 W2 — group_save + files", () => {
     const r = await gs.runGroupSecretary(c, { action: "save" }, { callSite: s.callSite, memberIds: async () => [OWNER, LAN] });
     assert.equal(s.calls.length, 1);
     assert.deepEqual([ s.calls[0]!.name, s.calls[0]!.ro, s.calls[0]!.args.zalo_msg_id, s.calls[0]!.args.thread_id ], [ "group.files.save", false, "7712345", GID ]);
-    assert.match(r as string, /⏳ Đang lưu 1 tài liệu vào Bộ não thứ hai \(bản gốc chỉ chủ xem được\):\n- BizCoach\.pptx\nBiên nhận mã TL- hiện ngay sau trong nhóm\./);
+    assert.match(r as string, /⏳ Đang lưu 1 tài liệu vào Kho tri thức \(bản gốc chỉ chủ xem được\):\n- BizCoach\.pptx\nBiên nhận mã TL- hiện ngay sau trong nhóm\./);
     assert.match(r as string, /KHÔNG bịa mã TL-/);
   });
 
@@ -262,7 +262,7 @@ describe("PHASE-0.124 W2 — group_save + files", () => {
     const off = ctx({ sender: OWNER, isGroup: true, groups: [{ gid: GID, follow: false, assignees: [] }] });
     const r = await gs.runGroupSecretary(off.c, { action: "save" }, { callSite: s.callSite });
     assert.equal(s.calls[0]!.args.minutes, 30);
-    assert.match(r as string, /⏳ Đang lưu 2 tài liệu vào Bộ não thứ hai[^\n]*\n- a\.pdf\n- b\.docx\n/);
+    assert.match(r as string, /⏳ Đang lưu 2 tài liệu vào Kho tri thức[^\n]*\n- a\.pdf\n- b\.docx\n/);
   });
 
   it("không có tệp mới (tự lưu đã giữ) ⇒ nêu tệp đã lưu sẵn với mã TL- thật", async () => {
@@ -274,7 +274,7 @@ describe("PHASE-0.124 W2 — group_save + files", () => {
     const { c } = ctx({ sender: OWNER, isGroup: true, groups: [{ gid: GID, follow: true, assignees: [] }] });
     const r = await gs.runGroupSecretary(c, { action: "save" }, { callSite: s.callSite });
     assert.deepEqual(s.calls.map((x) => x.name), [ "group.files.save", "group.files" ]);
-    assert.match(r as string, /✅ Tệp đã được lưu sẵn trong Bộ não thứ hai \(bản gốc chỉ chủ xem được\):\n- BizCoach\.pptx \(TL-7250\)\n/);
+    assert.match(r as string, /✅ Tệp đã được lưu sẵn trong Kho tri thức \(bản gốc chỉ chủ xem được\):\n- BizCoach\.pptx \(TL-7250\)\n/);
     const none = site({ "group.files.save": () => siteReason("group_no_files"), "group.files": () => ok({ items: [] }) });
     assert.ok(isErr(await gs.runGroupSecretary(c, { action: "save" }, { callSite: none.callSite })), "nothing kept, nothing new ⇒ say so");
   });

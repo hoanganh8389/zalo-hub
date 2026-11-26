@@ -91,6 +91,8 @@ export async function startAccount(accountId: string): Promise<void> {
   if (!config) throw new Error(`Account "${accountId}" không tồn tại`);
   if (!config.enabled) throw new Error(`Account "${accountId}" đang tắt`);
   if (config.draining) throw new Error(`Account "${accountId}" đang chuyển cell (draining)`);
+  // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z4 — nick Facebook không bao giờ đi đường đăng nhập Zalo (cookie zca)
+  if (config.platform === "facebook_personal") throw new Error(`Account "${accountId}" là Facebook cá nhân - không khởi động bằng Zalo`);
 
   let api: API;
   try {
@@ -115,7 +117,8 @@ export async function startAllAccounts(): Promise<void> {
   await runStartupBackfill();
   await runAccountsSeedMigration();
 
-  const accounts = await listEnabledAccounts();
+  // PHASE-017 Z4: nick Facebook do fb-account-manager khởi động riêng; lỗi bên đó không chặn Zalo
+  const accounts = (await listEnabledAccounts()).filter((a) => a.platform !== "facebook_personal");
   for (const config of accounts) {
     try {
       await startAccount(config.id);

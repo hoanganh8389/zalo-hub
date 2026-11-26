@@ -21,7 +21,7 @@ describe("R-JN-28…31 — the ledger is the door", () => {
 
   it("notebook_search says it is the deep search and points overview questions to journal_find; no listing router inside it", () => {
     const t = src("./tools/owner-tools/notebook-search-tool.ts");
-    assert.ok(t.includes("Tìm SÂU trong sổ ghi chú theo ngày của CHỦ tài khoản"));
+    assert.ok(t.includes("Tìm SÂU trong Kho tri thức của CHỦ tài khoản")); // [2026-11-14 08:01 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B2
     assert.ok(t.includes("⇒ journal_find (sổ cái) trước, KHÔNG dùng công cụ này"));
     assert.ok(!/isListing|needOf\(/.test(t), "no keyword listing detector inside the deep search (R-JN-30)");
   });

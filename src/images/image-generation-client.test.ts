@@ -303,3 +303,63 @@ describe("generateImage - đường lỗi", () => {
     assert.equal(calls.length, 0);
   });
 });
+
+// [2026-11-26 Johnny Chu - Chu Hoàng Anh] OpenAI trực tiếp (Base URL https://api.openai.com): vẽ mới giữ đường cũ; SỬA ảnh qua /v1/images/edits (multipart)
+describe("generateImage - OpenAI trực tiếp", () => {
+  const OAI = { baseUrl: "https://api.openai.com", model: "gpt-image-1", apiKey: "sk-proj-test" };
+  const REF = { base64: Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64"), mediaType: "image/png" };
+
+  it("base URL nhập kèm /v1 vẫn ra đúng một /v1 (không /v1/v1)", async () => {
+    for (const base of ["https://api.openai.com/v1", "https://api.openai.com/v1/", "https://router.test/v1"]) {
+      const { calls, impl } = captureFetch(jsonResponse(JPEG_B64));
+      await client.generateImage({ prompt: "x" }, { ...OAI, baseUrl: base }, impl);
+      assert.equal(calls[0]!.url, `${base.replace(/\/v1\/?$/, "")}/v1/images/generations`, base);
+    }
+  });
+
+  it("vẽ mới từ chữ: /v1/images/generations, JSON, không có trường image / image_detail", async () => {
+    const { calls, impl } = captureFetch(jsonResponse(JPEG_B64));
+    const r = await client.generateImage({ prompt: "logo quán cà phê" }, OAI, impl);
+    assert.equal(calls[0]!.url, "https://api.openai.com/v1/images/generations");
+    const body = JSON.parse(String(calls[0]!.init.body));
+    assert.equal(body.model, "gpt-image-1");
+    assert.ok(!("image" in body) && !("image_detail" in body));
+    assert.deepEqual([...r.data], [...JPEG]);
+  });
+
+  it("SỬA ảnh: /v1/images/edits multipart (file image + model + prompt), chỉ header Authorization, đọc b64_json", async () => {
+    const { calls, impl } = captureFetch(jsonResponse(JPEG_B64));
+    const r = await client.generateImage({ prompt: "đổi nền thành màu xanh", refImage: REF, transparentBackground: true }, OAI, impl);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]!.url, "https://api.openai.com/v1/images/edits");
+    const headers = calls[0]!.init.headers as Record<string, string>;
+    assert.equal(headers["Authorization"], "Bearer sk-proj-test");
+    assert.ok(!("Content-Type" in headers) && !("content-type" in headers), "để fetch tự sinh boundary");
+    const form = calls[0]!.init.body as FormData;
+    assert.ok(form instanceof FormData);
+    assert.equal(form.get("model"), "gpt-image-1");
+    assert.equal(form.get("prompt"), "đổi nền thành màu xanh");
+    assert.equal(form.get("n"), "1");
+    assert.equal(form.get("output_format"), "png", "nền trong suốt ⇒ PNG");
+    assert.equal(form.get("background"), "transparent");
+    const file = form.get("image") as File;
+    assert.equal(file.type, "image/png");
+    assert.equal(file.size, 4);
+    assert.deepEqual([...r.data], [...JPEG]);
+    assert.equal(r.ext, "png");
+  });
+
+  it("SỬA ảnh nhưng KHÔNG phải OpenAI: vẫn đường cũ (JSON có trường image + image_detail)", async () => {
+    const { calls, impl } = captureFetch(okSse());
+    await client.generateImage({ prompt: "x", refImage: REF }, SETTINGS, impl);
+    assert.equal(calls[0]!.url, "https://router.test/v1/images/generations");
+    const body = JSON.parse(String(calls[0]!.init.body));
+    assert.match(body.image, /^data:image\/png;base64,/);
+    assert.equal(body.image_detail, "high");
+  });
+
+  it("OpenAI báo lỗi khi sửa ảnh ⇒ ném đúng câu của OpenAI", async () => {
+    const { impl } = captureFetch(new Response(JSON.stringify({ error: { message: "Invalid image file" } }), { status: 400, headers: { "Content-Type": "application/json" } }));
+    await assert.rejects(() => client.generateImage({ prompt: "x", refImage: REF }, OAI, impl), /Invalid image file/);
+  });
+});

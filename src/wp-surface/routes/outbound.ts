@@ -123,6 +123,12 @@ export const outboundRoutes = new Hono<WpEnv>()
 
     const acc = await accountOfTenant(c, accountId);
     if (!acc) return notFoundAccount(c);
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z6 — nhánh theo platform CỦA ACCOUNT (không tin body). Sẽ chuyển vào channel-adapter ở 017.6a.
+    if (acc.platform === "facebook_personal") {
+      const { sendFbOutbound } = await import("../../facebook/fb-outbound.js");
+      const r = await sendFbOutbound({ tenantId: t.keyId, account: acc, recipient, text, attachmentCount: attachments.length, threadKind: String(body.thread_kind ?? "user").toLowerCase(), idempotencyKey, replyToId: quote ? String((quote as { msgId?: unknown }).msgId ?? "") || undefined : undefined });
+      return c.json(r.body, r.status as 200);
+    }
     const api = wpRuntime().getRunningAccountApi(acc.id);
     if (!api) return c.json({ ok: false, error: "no_session", code: "no_session" }, 409);
 

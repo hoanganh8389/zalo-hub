@@ -244,6 +244,15 @@ function cleanDocIndex(o: O): DocIndexItem | null {
     if (upd) job.updated_at = upd;
     return job;
   }
+  // [2026-11-14 10:46 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B8 — the note shelf: code JE-…, title, the first words, the saved-on time
+  if (o.row === "note") {
+    const code = str(o.code, 24).toUpperCase();
+    if (!/^JE-\d{1,12}$/.test(code)) return null;
+    const text = maskDocText(o.text, 240);
+    const title = maskDocText(o.title, 120);
+    if (!text && !title) return null;
+    return { row: "note", code, entry_id: num(o.entry_id), title, text, saved_at: str(o.saved_at, 40) };
+  }
   if (o.row !== "doc") return null; // subject rows (hashes) are not used by the cell
   const code = str(o.code, 24).toUpperCase();
   if (!DOC_CODE_RE.test(code)) return null;

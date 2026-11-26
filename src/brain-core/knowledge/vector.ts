@@ -5,6 +5,7 @@ import { getEffectiveLlmSettings } from "../../config/runtime-llm-settings.js";
 import { peekSnapshot } from "../entitlement/store.js";
 import { brainLogger } from "../log.js";
 import { purposeConfig } from "../platform/config-store.js";
+import { isOpenAiDirect, openAiModelId, openAiPolicyForm } from "../llm/openai-direct.js";
 import { recordSideCallUsage } from "../usage/record.js";
 
 const log = brainLogger("vector");
@@ -52,6 +53,10 @@ export function embedderFor(tenantId: number): Embedder | null {
   const base = getEffectiveLlmSettings();
   if (base.provider !== "openai-compatible" || !base.apiKey || !base.baseUrl) return null;
   const { baseUrl, apiKey } = base;
+  // [2026-11-26 Johnny Chu - Chu Hoàng Anh] OpenAI trực tiếp: id embedding của hãng khác (google/…, qwen/…) OpenAI không có ⇒ tắt vector (rơi về BM25);
+  // id `openai/text-embedding-3-small` ⇒ `text-embedding-3-small`.
+  const embedModel = isOpenAiDirect(baseUrl) ? (openAiPolicyForm(model) ? openAiModelId(model) : "") : model;
+  if (!embedModel) return null;
   return async (texts, who, signal) => {
     const startedAt = Date.now();
     // [2026-10-13 07:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G5) — "extractor" cho embeddings: SDK bỏ `usage.cost` của nhà cung cấp, nên đọc nó ở chính phản hồi (bản sao) của từng lần gọi. Thiếu cost ⇒ recordLlmUsage định giá theo bảng giá.
@@ -73,7 +78,7 @@ export function embedderFor(tenantId: number): Embedder | null {
     });
     let r: Awaited<ReturnType<typeof embedMany>>;
     try {
-      r = await embedMany({ model: provider.textEmbeddingModel(model), values: texts, maxParallelCalls: 2, abortSignal: signal, maxRetries: 1 });
+      r = await embedMany({ model: provider.textEmbeddingModel(embedModel), values: texts, maxParallelCalls: 2, abortSignal: signal, maxRetries: 1 });
     } catch (err) {
       // [2026-10-13 07:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B34 (G5) — lỗi không còn im lặng: log + một hàng sổ is_error (mọi tenant, kể cả 0), rồi ném lại như trước (caller rơi về BM25)
       log.warn({ tenantId: who.tenantId, err: err instanceof Error ? err.message : String(err) }, "Embedding thất bại");

@@ -90,6 +90,7 @@ import { buildToolFit } from "../ops/tool-fit.js"; // [2026-10-26 10:30 PM Johnn
 import { fillFitFollowup } from "../ops/tool-fit-store.js";
 import { openAskOf } from "../agent/intake/open-ask.js"; // [2026-10-24 09:06 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.130 W6-6
 import { flushDeferredFiles } from "../agent/tools/deliver-generated-file.js"; // W6-20
+import { maybeNotifyAiDenied } from "./ai-denied-notice.js"; // [2026-11-14 11:17 PM Johnny Chu - Chu Hoàng Anh] R-ERROR-UX
 
 const log = createLogger("message-turn");
 
@@ -530,7 +531,6 @@ async function xuLyLuot(
         // PHASE-0.99 S99-P44 (K2) — có tệp nhưng công tắc lưu tệp TẮT: nói thật thay vì để model tự đoán.
         axis.captureNote = captureFilesOffLine(axis.role);
       }
-
       // [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L2 (Q153-L1) — owner / staff 1-1, no file: a message that is ONLY a link ⇒ the cell asks "nghiên cứu để lưu
       // vào Kho tri thức không?" (1 / 2 / 0); the answer is read by code ⇒ the link job starts in the background and its result comes back to this chat. Never in a group.
       if (isAgentRole(axis.role) && !latest.isGroup && axis.capture.remember && axis.tenantId > 0 && axis.userHash && attachmentsOf(batch).length === 0) {
@@ -562,6 +562,7 @@ async function xuLyLuot(
           log.info({ step: step.kind }, "Tin chỉ có link: cell tự xử lý");
         }
       }
+
       // Circuit breaker LLM theo tenant (1c-3): mạch mở ⇒ không gọi Hub, ném
       // ra để nhánh catch ghi trace + im lặng (không nhắn câu lỗi cho khách).
       assertCircuitClosed(tenantIdOf(config.id));
@@ -768,6 +769,11 @@ async function xuLyLuot(
       }
       incCounter("zalohub_turns_total", { tenant: tenantIdOf(config.id), result: lyDo });
       log.warn({ lyDo }, "Bot im lặng - không gọi LLM cho lượt này");
+      // [2026-11-14 11:17 PM Johnny Chu - Chu Hoàng Anh] R-ERROR-UX — silent for customers, but the OWNER (1-1) gets one fixed notice (throttled, shared with the router gate)
+      if (tuChoi) {
+        void maybeNotifyAiDenied({ api, accountId: config.id, ownerUserId: config.ownerUserId, senderId: latest.senderId, threadId: latest.threadId, threadType: latest.threadType, isGroup: latest.isGroup }, lyDo)
+          .catch((e) => log.warn({ err: String(e) }, "Không gửi được thông báo gói hết hạn mức"));
+      }
       return;
     }
 

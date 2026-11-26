@@ -26,6 +26,7 @@ import { shouldRespond } from "../middleware/allowlist-filter.js";
 import { enqueueMessage } from "../middleware/message-batcher.js";
 import { createLogger } from "../shared/logger.js";
 import { maybeNotifyBusyWait } from "./busy-wait-notice.js";
+import { maybeNotifyAiDenied } from "./ai-denied-notice.js"; // [2026-11-14 11:17 PM Johnny Chu - Chu Hoàng Anh] R-ERROR-UX
 import { xuLyDonDapNhom } from "./group-flood-response.js";
 import { sendDeliveredReceipt } from "./message-receipts.js";
 import { processBatch } from "./message-turn-processor.js";
@@ -174,6 +175,11 @@ export async function routeIncomingMessage(
     if (chan) decision = { respond: false, record: true, reason: chan };
     // PHASE-0.81 A2.6: bị từ chối QUYỀN AI ⇒ vẫn có một lượt im lặng trên Trace (E6), không chỉ lý do ở CRM
     if (chan && isHubAccount(config.id)) void recordGatedTurn(config.id, msg.threadId, chan, receivedAtOf(msg));
+    // [2026-11-14 11:17 PM Johnny Chu - Chu Hoàng Anh] R-ERROR-UX — the owner's 1-1 message stopped by the AI-permission gate is answered by ONE fixed notice (no model), never silence
+    if (chan?.startsWith("ai_denied:")) {
+      void maybeNotifyAiDenied({ api, accountId: config.id, ownerUserId: config.ownerUserId, senderId: msg.senderId, threadId: msg.threadId, threadType: msg.threadType, isGroup: msg.isGroup }, chan)
+        .catch((err) => log.warn({ accountId: config.id, err: String(err) }, "Không gửi được thông báo gói hết hạn mức"));
+    }
   }
   // Forward MỌI tin đến (kể cả bị lọc) cho Hub → WP (01 §3.1 bước 2) - ghi
   // outbox trước, worker gửi sau, không chặn đường tin.

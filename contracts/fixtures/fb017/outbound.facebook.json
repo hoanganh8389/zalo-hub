@@ -1,0 +1,29 @@
+{
+  "contract": "zalo-hub-bridge/1.3",
+  "name": "outbound.facebook",
+  "notes": "PHASE-017 Z6. Hub -> cell `POST /wp/outbound` for a facebook_personal account: SAME body and idempotency as outbound (1.0). The cell picks E2EE or regular from what it learned on inbound (not from the body). The response adds `platform`, `e2ee` and `delivery`: `sent`, or `unknown` when the bridge timed out or could not confirm — the site shows 'Chưa rõ đã gửi — mở Messenger kiểm'. An `unknown` answer is stored under the idempotency key, so a retry with the same key replays it and never sends twice (D017-6). P1: text only; attachments -> 422 attachments_unsupported_facebook, thread_kind group -> 422 group_unsupported_facebook, non-numeric recipient -> 400 invalid_recipient. No thread pause (no AI on Facebook in P1).",
+  "request": {
+    "method": "POST",
+    "path": "/wp/outbound",
+    "body": { "account_id": "1711111111113", "recipient": "100089000000777", "text": "Dạ shop còn size M ạ.", "type": "text", "thread_kind": "user", "attachments": [], "idempotency_key": "crm:123:fb:1" }
+  },
+  "response": {
+    "ok": true,
+    "success": true,
+    "queued": false,
+    "platform": "facebook_personal",
+    "e2ee": false,
+    "delivery": "sent",
+    "message_id": "mid.$cAAAout1",
+    "message_ids": ["mid.$cAAAout1"],
+    "idempotency_replayed": false,
+    "quote_applied": false,
+    "paused_until": null
+  },
+  "errors": {
+    "attachments_unsupported_facebook": { "status": 422, "code": "attachments_unsupported_facebook" },
+    "group_unsupported_facebook": { "status": 422, "code": "group_unsupported_facebook" },
+    "invalid_recipient": { "status": 400, "error": "invalid_recipient" },
+    "no_session": { "status": 409, "code": "no_session" }
+  }
+}

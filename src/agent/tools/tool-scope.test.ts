@@ -31,7 +31,7 @@ test("T141-5 khách Messenger: có thẻ SP / đặt đơn, không có tool tạ
     assert.equal(scopeVerdict(k, { flow: "owner_chat", surface: "zalo_personal" }), "surface", k);
   }
   // tool tạo file là platform zalo: ở Messenger chúng bị cổng `no_zalo` (cũ) chặn; hợp đồng / ghi sổ không có trong khung care
-  for (const k of ["compose_contract", "book_record", "kick_member"]) assert.equal(scopeVerdict(k, { flow: "care", surface: "channel" }), "flow", k);
+  for (const k of ["book_record", "kick_member"]) /* [2026-11-14 07:13 PM Johnny Chu - Chu Hoàng Anh] PHASE-001 S001-15 — contract tools removed */ assert.equal(scopeVerdict(k, { flow: "care", surface: "channel" }), "flow", k);
   assert.equal(scopeVerdict("create_word_document", { flow: "care", surface: "channel" }), "surface");
   assert.equal(scopeVerdict("send_product_card", { flow: "care", surface: "zalo_personal" }), null);
   assert.equal(scopeVerdict("send_product_card", { flow: "care", surface: "channel" }), "surface");

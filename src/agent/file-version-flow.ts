@@ -33,7 +33,8 @@ async function sendVersion(fam: FamilyRecord, v: number, d: VersionFlowDeps, cap
   const doc = d.chatDocs().filter((x) => x.fileName === e.file_name).sort((a, b) => b.savedAt - a.savedAt)[0];
   const data = doc ? d.loadDoc(doc.relPath) : null;
   if (!data) {
-    return { ok: false, reply: `Bản v${v} («${e.file_name}») đã quá hạn lưu trên trợ lý (7 ngày). Boss xem và tải lại trên web: Zalo Second Brain › Sổ tài liệu, tìm «${fam.root}» (mỗi bản một dòng, có ghi chú đã sửa gì).` };
+    // [2026-11-14 07:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.149 S149-B3 — the web place is "Kho tri thức" (was "Zalo Second Brain › Sổ tài liệu")
+    return { ok: false, reply: `Bản v${v} («${e.file_name}») đã quá hạn lưu trên trợ lý (7 ngày). Boss xem và tải lại trên web: Kho tri thức, tìm «${fam.root}» (mỗi bản một dòng, có ghi chú đã sửa gì).` };
   }
   await d.deliver(e.file_name, data, caption);
   return { ok: true, name: e.file_name };
