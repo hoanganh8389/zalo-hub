@@ -10,6 +10,8 @@ import { allowedFallbacks, chooseModel, type ModelSource } from "./choose-model.
 import { bizcityChatModelId } from "./chat-model-id.js";
 import { BrainDeniedError } from "./errors.js";
 import { outputCap } from "./output-cap.js";
+import { chooseOpenAiDirectModel, isOpenAiDirect, openAiBodyCompat, openAiModelId, withOpenAiModelFallback } from "./openai-direct.js";
+import { createLogger } from "../../shared/logger.js"; // [2026-11-26 Johnny Chu - Chu Hoàng Anh] gọi OpenAI trực tiếp
 
 /**
  * A1.3 (D-S81-1, R-PF-8) - lượt của TENANT gọi thẳng provider từ cell bằng khoá nền tảng (cấu hình chung của cell,
@@ -17,6 +19,8 @@ import { outputCap } from "./output-cap.js";
  * (model_policy, max_tokens_cap), model theo mục đích do platform config C-2 quyết. Đây là chỗ DUY NHẤT dựng provider
  * client cho tenant (provider boundary, master §0.2).
  */
+
+const log = createLogger("tenant-model");
 
 export const DEFAULT_TENANT_PURPOSE = "bot_zalo";
 export const OPENROUTER_TITLE = "BizCity zalo-hub";
@@ -38,6 +42,8 @@ export type TenantModelChoice = {
   baseUrl: string;
   apiKey: string;
   domain: string;
+  /** OpenAI trực tiếp: model của trang Providers (id trần) để gọi lại khi OpenAI báo `model_not_found` cho model mục đích; "" = không có */
+  fallbackModel: string;
 };
 
 export function isOpenRouter(baseUrl: string | undefined): boolean {
@@ -72,18 +78,24 @@ export function chooseTenantModel(req: TenantModelRequest): TenantModelChoice {
   const snapshot = peekSnapshot(req.tenantId);
   const policy = snapshot?.model_policy ?? null;
   const pc = purposeConfig(purpose) ?? (purpose !== DEFAULT_TENANT_PURPOSE ? purposeConfig(DEFAULT_TENANT_PURPOSE) : null);
-  const r = chooseModel({ agentModel: req.agentModel, purpose: pc, policy, cellDefault: base.model });
+  // [2026-11-26 Johnny Chu - Chu Hoàng Anh] Base URL = api.openai.com: vẫn theo MỤC ĐÍCH nhưng chỉ nhận id OpenAI (id hãng khác bị bỏ qua), model của
+  // trang Providers là chốt cuối; vẫn qua model_policy của gói. Xem openai-direct.ts.
+  const direct = isOpenAiDirect(base.baseUrl);
+  const r = direct
+    ? chooseOpenAiDirectModel({ agentModel: req.agentModel, purpose: pc, policy, cellDefault: base.model })
+    : chooseModel({ agentModel: req.agentModel, purpose: pc, policy, cellDefault: base.model });
   if (!r.ok) throw new BrainDeniedError("model_not_allowed", `đã thử ${r.tried.length} model`);
   return {
     // :batch là biến thể chỉ cho Batch API - mọi lời gọi của cell là chat (xem chat-model-id.ts)
-    model: bizcityChatModelId(r.model),
+    model: direct ? openAiModelId(bizcityChatModelId(r.model)) : bizcityChatModelId(r.model),
     source: r.source,
     purpose,
-    fallbacks: allowedFallbacks(r.model, pc, policy).map(bizcityChatModelId),
+    fallbacks: direct ? [] : allowedFallbacks(r.model, pc, policy).map(bizcityChatModelId),
     provider: isOpenRouter(base.baseUrl) ? "openrouter" : "openai-compatible",
     baseUrl: base.baseUrl,
     apiKey: base.apiKey,
     domain: (snapshot?.key.domain ?? "").trim(),
+    fallbackModel: direct && chooseOpenAiDirectModel({ cellDefault: base.model, policy }).ok ? openAiModelId(base.model) : "",
   };
 }
 
@@ -103,8 +115,18 @@ export function tenantLanguageModel(
       ...(c.domain ? { "HTTP-Referer": `https://${c.domain}` } : {}),
       "X-Title": OPENROUTER_TITLE,
     },
-    ...(fetchImpl ? { fetch: fetchImpl } : {}),
+    ...(fetchImpl || c.fallbackModel
+      ? {
+          fetch: c.fallbackModel
+            ? withOpenAiModelFallback(fetchImpl ?? globalThis.fetch, c.fallbackModel, (from, to) =>
+                log.warn({ tenantId: req.tenantId, purpose: c.purpose, from, to }, "OpenAI báo model_not_found cho model mục đích - gọi lại bằng model của trang Providers"),
+              )
+            : fetchImpl!,
+        }
+      : {}),
     includeUsage: true,
+    // OpenAI trực tiếp: max_tokens ⇒ max_completion_tokens (model mới từ chối max_tokens)
+    ...(isOpenAiDirect(c.baseUrl) ? { transformRequestBody: openAiBodyCompat } : {}),
     metadataExtractor: usageMetadataExtractor,
   });
   return provider(c.model);

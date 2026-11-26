@@ -40,11 +40,25 @@ export const cellPurposeSchema = z
   })
   .passthrough();
 
+/**
+ * [2026-11-26 Johnny Chu - Chu Hoàng Anh] Hai bộ mục đích song song, chọn bằng `provider_mode`:
+ *   `openrouter` (mặc định, như trước): `purposes` — id kiểu OpenRouter (`openai/gpt-5-mini`, `deepseek/…`, `google/…`)
+ *   `openai`: `openai_purposes` — id của OpenAI Platform API (`gpt-4.1-mini`, `gpt-5.6-luna`), mỗi mục đích tự chọn model riêng
+ * Ca thật 2026-11-25: OpenRouter từ chối chat từ Việt Nam; chủ Cell chuyển sang OpenAI trực tiếp nhưng bảng mục đích toàn id OpenRouter.
+ * Cả hai bộ được giữ nguyên khi đổi qua lại, đổi chế độ không mất cấu hình bộ kia.
+ */
+export const PROVIDER_MODES = ["openrouter", "openai"] as const;
+export type ProviderMode = (typeof PROVIDER_MODES)[number];
+
+const purposeMapSchema = z.record(z.string().regex(/^[a-z][a-z0-9_]{0,47}$/), cellPurposeSchema);
+
 export const cellLlmConfigSchema = z
   .object({
     version: z.number().int().min(1),
     updated_at: z.string().max(40).default(""),
-    purposes: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,47}$/), cellPurposeSchema).default({}),
+    provider_mode: z.enum(PROVIDER_MODES).default("openrouter"),
+    openai_purposes: purposeMapSchema.default({}),
+    purposes: purposeMapSchema.default({}),
     provider_prefs: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
   })
   .passthrough();
@@ -84,13 +98,34 @@ export function cellConfigVersion(): number {
   return readCellLlmConfig()?.version ?? 0;
 }
 
-/** Lưu cả cấu hình; `version` = bản cũ + 1. Trả bản đã lưu. */
-export async function saveCellLlmConfig(next: { purposes: Record<string, unknown>; provider_prefs?: Record<string, Record<string, unknown>> }): Promise<CellLlmConfig> {
+/** Chế độ đang chạy: `openai` ⇒ bộ `openai_purposes`; còn lại (kể cả chưa có cấu hình) ⇒ `openrouter` như trước */
+export function providerMode(): ProviderMode {
+  return readCellLlmConfig()?.provider_mode ?? "openrouter";
+}
+
+/** Bộ mục đích đang HIỆU LỰC theo chế độ (đọc đồng bộ) */
+export function activeCellPurposes(cfg: CellLlmConfig): CellLlmConfig["purposes"] {
+  return cfg.provider_mode === "openai" ? cfg.openai_purposes : cfg.purposes;
+}
+
+/**
+ * Lưu cả cấu hình; `version` = bản cũ + 1. Trả bản đã lưu.
+ * `purposes` (bộ OpenRouter), `openai_purposes` và `provider_mode` vắng ⇒ giữ nguyên giá trị đang lưu: lưu bộ này không đụng bộ kia.
+ */
+export async function saveCellLlmConfig(next: {
+  purposes?: Record<string, unknown>;
+  openai_purposes?: Record<string, unknown>;
+  provider_mode?: ProviderMode;
+  provider_prefs?: Record<string, Record<string, unknown>>;
+}): Promise<CellLlmConfig> {
+  const held = readCellLlmConfig();
   const parsed = cellLlmConfigSchema.parse({
     version: cellConfigVersion() + 1,
     updated_at: new Date().toISOString(),
-    purposes: next.purposes,
-    provider_prefs: next.provider_prefs ?? readCellLlmConfig()?.provider_prefs ?? {},
+    provider_mode: next.provider_mode ?? held?.provider_mode ?? "openrouter",
+    purposes: next.purposes ?? held?.purposes ?? {},
+    openai_purposes: next.openai_purposes ?? held?.openai_purposes ?? {},
+    provider_prefs: next.provider_prefs ?? held?.provider_prefs ?? {},
   });
   await writeSetting(CONFIG_KEY, JSON.stringify(parsed));
   return parsed;

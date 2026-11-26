@@ -1,4 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { isOpenAiDirect, openAiBodyCompat, openAiModelId } from "../brain-core/llm/openai-direct.js"; // [2026-11-26 Johnny Chu - Chu Hoàng Anh] OpenAI trực tiếp
 import { streamText } from "ai";
 import { chayStream } from "./stream-text-result.js";
 import {
@@ -95,6 +96,8 @@ const defaultCaller: SidecarCaller = async (settings, image, prompt) => {
     name: "vision-sidecar",
     baseURL: settings.baseUrl,
     apiKey: settings.apiKey,
+    // [2026-11-26 Johnny Chu - Chu Hoàng Anh] OpenAI trực tiếp: model mới từ chối max_tokens (openai-direct.ts)
+    ...(isOpenAiDirect(settings.baseUrl) ? { transformRequestBody: openAiBodyCompat } : {}),
     // PHASE-0.85 §Z4.7b (S85-A6): cùng cách đọc `usage.cost` của OpenRouter mà
     // `tenant-model.ts` dùng cho lượt agent chính - sidecar cũng qua OpenRouter
     // nên cùng hình dạng `usage` ở chunk SSE cuối.
@@ -106,7 +109,7 @@ const defaultCaller: SidecarCaller = async (settings, image, prompt) => {
   // lời gọi LLM non-stream nào" rẻ hơn việc nhớ chỗ nào đang được miễn và vì sao.
   const result = await chayStream((onError) =>
     streamText({
-      model: provider(settings.model),
+      model: provider(isOpenAiDirect(settings.baseUrl) ? openAiModelId(settings.model) : settings.model),
       messages: [
         {
           role: "user",
