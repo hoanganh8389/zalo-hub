@@ -22,7 +22,7 @@
 |---|---|---|
 | D018-1 | Ai dịch lệnh `bizcity_channel_command@1` sang lời gọi Zalo? | **Cell.** Route mới `POST /channel/v1/commands` nhận thân nguyên văn từ Hub; Hub chỉ kiểm khoá site + chuyển. Một hợp đồng, một chỗ dịch, Hub không biết Zalo |
 | D018-2 | Cờ `targets` theo tenant lưu ở đâu? | Cột `targets` trên dòng `tenants` của cell, Hub đẩy qua `config-pull` (mặc định `["wp"]`). Không có cờ ⇒ hành vi hôm nay |
-| D018-3 | `channelAccount.externalAccountId` và `cellRef` lấy gì? | `externalAccountId` = uid Zalo của nick; `cellRef` = `account.id` của cell (Cake lưu ở `channel_accounts.cell_ref`, gửi lại trong lệnh) |
+| D018-3 | `channelAccount.externalAccountId` và `cellRef` lấy gì? | `externalAccountId` = uid Zalo của nick; `cellRef` = id số **phía Hub** (id site đang thấy, như `account_id` của `/wp/outbound`). Hub đổi sang `account.id` của cell rồi gửi kèm header `X-BizCity-Account-Id` <!-- [2026-11-26 10:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-018 — khớp router PHASE-0.3 D03-2 --> |
 | D018-4 | Tin vọng của chính lệnh Cake (self-echo) có phát `message.sent` không? | **Không.** Ghi origin `cake` cho msgId như `crm`; vọng về thì bỏ, vì `delivery.updated` đã mang msgId thật. Tin chủ gõ trên máy (`native_zalo`) thì phát `message.sent` |
 | D018-5 | `account.test` làm gì trên Zalo cá nhân? | Kiểm phiên còn sống ⇒ 202; phát `account.status` `{connected: true}`. Không nhắn tin thật cho ai |
 

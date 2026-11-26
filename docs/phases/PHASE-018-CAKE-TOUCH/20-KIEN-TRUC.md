@@ -30,12 +30,12 @@ Cake ──POST /channel/v1/commands──► Hub ──chuyển nguyên văn─
 
 **Không** đưa vào thân: `account_id` nội bộ, `tenant`, khoá, cookie (hợp đồng §2 cấm).
 
-Header cell → Hub giống event khác (Bearer cell secret, `X-BizCity-Key-Id`, `X-BizCity-Client-Instance`, `X-BizCity-Cell-Id`) + `traceparent` dựng từ `trace_id`. Cell **không** ký HMAC; Hub ký bằng bí mật của site Cake.
+Header cell → Hub giống event khác (Bearer cell secret, `X-BizCity-Key-Id`, `X-BizCity-Client-Instance`, `X-BizCity-Cell-Id`) + `X-BizCity-Account-Id` (`account.id` của cell — Hub tra số bằng `find_by_bridge`, thân touch không mang id nội bộ) + `traceparent` dựng từ `trace_id`. Cell **không** ký HMAC; Hub ký bằng bí mật của site Cake.
 
 ## 2. Lệnh ra: `bizcity_channel_command@1` → Zalo → `delivery.updated`
 
-1. Hub gọi `POST /channel/v1/commands` trên cell, header như `/wp/outbound` + `Idempotency-Key`.
-2. Cell kiểm `contract`, `channelAccount.cellRef` thuộc tenant (`accountOfTenant`), `channel = zalo_personal`.
+1. Hub gọi `POST /channel/v1/commands` trên cell, header như `/wp/outbound` + `Idempotency-Key` + `X-BizCity-Account-Id` (Hub đã đổi `cellRef` phía Hub sang `account.id` của cell).
+2. Cell kiểm `contract`, `X-BizCity-Account-Id` thuộc tenant (`accountOfTenant`), `channel = zalo_personal`.
 3. `message.send` ⇒ gọi lõi `/wp/outbound` với `recipient = target.externalThreadId`, `text = content.text`, `idempotency_key = idempotencyKey`, ghi origin `cake`. Trả `202 {accepted: true}` ngay sau khi xếp hàng.
 4. Gửi xong ⇒ outbox `bizcity_touch` `type: delivery.updated`, `docKey = zalo_personal|<uid nick>|<threadId>|<msgId>`, `version: 2`, `direction: outbound`, `delivery: {status: "sent", externalMessageId: msgId}`, `hints.commandKey = idempotencyKey`.
 5. Zalo báo lỗi ⇒ `delivery: {status: "failed", errorCode}`. Không có msgId ⇒ `docKey` dùng `idempotencyKey` thay msgId.
@@ -50,7 +50,7 @@ Header cell → Hub giống event khác (Bearer cell secret, `X-BizCity-Key-Id`,
 
 ## 3. Việc phía Hub (S006-5)
 
-Ghi để người làm router có đủ đầu vào; mã router không nằm trong repo này.
+Chi tiết đầy đủ ở [bizcity-llm-router PHASE-0.3](https://github.com/hoanganh8389/bizcity-llm-router/pull/1); bảng dưới là tóm tắt.
 
 | # | Route Hub | Làm gì |
 |---|---|---|
