@@ -5,7 +5,7 @@
 Zalo ──► cell ──outbox──► Hub  POST /zalo-hub/touch ──ký──► Cake POST /ingress/v1/touch
               └─(như cũ)► Hub  /zalo-personal-bridge/inbound ──► site WP
 
-Cake ──POST /channel/v1/commands──► Hub ──chuyển nguyên văn──► cell POST /channel/v1/commands
+Cake ──POST /channel/v1/commands──► Hub ──chuyển nguyên văn──► cell POST /wp/channel/v1/commands
                                                                   │ gửi Zalo (lõi /wp/outbound)
                                                                   └─outbox─► delivery.updated ─► Hub ─► Cake
 ```
@@ -34,7 +34,7 @@ Header cell → Hub giống event khác (Bearer cell secret, `X-BizCity-Key-Id`,
 
 ## 2. Lệnh ra: `bizcity_channel_command@1` → Zalo → `delivery.updated`
 
-1. Hub gọi `POST /channel/v1/commands` trên cell, header như `/wp/outbound` + `Idempotency-Key` + `X-BizCity-Account-Id` (Hub đã đổi `cellRef` phía Hub sang `account.id` của cell).
+1. Hub gọi `POST /wp/channel/v1/commands` trên cell (cùng nhóm `/wp/*` với `/wp/outbound` — cell secret + `X-BizCity-Key-Id`) <!-- [2026-11-26 09:12 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 — đường dẫn thật -->, header như `/wp/outbound` + `Idempotency-Key` + `X-BizCity-Account-Id` (Hub đã đổi `cellRef` phía Hub sang `account.id` của cell).
 2. Cell kiểm `contract`, `X-BizCity-Account-Id` thuộc tenant (`accountOfTenant`), `channel = zalo_personal`.
 3. `message.send` ⇒ gọi lõi `/wp/outbound` với `recipient = target.externalThreadId`, `text = content.text`, `idempotency_key = idempotencyKey`, ghi origin `cake`. Trả `202 {accepted: true}` ngay sau khi xếp hàng.
 4. Gửi xong ⇒ outbox `bizcity_touch` `type: delivery.updated`, `docKey = zalo_personal|<uid nick>|<threadId>|<msgId>`, `version: 2`, `direction: outbound`, `delivery: {status: "sent", externalMessageId: msgId}`, `hints.commandKey = idempotencyKey`.
