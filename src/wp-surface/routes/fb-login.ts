@@ -68,6 +68,8 @@ export const fbLoginRoutes = new Hono<WpEnv>()
       b.action === "start" ? await startFbLogin(acc.id, { identifier: b.identifier, password: b.password })
         : b.action === "submit" ? await submitFbLogin(acc.id, b.input)
           : await waitFbLogin(acc.id);
+    // [2026-11-26 Johnny Chu - Chu Hoàng Anh] lần đăng nhập đầu thật (2026-11-26) chỉ thấy "thông tin có thể sai" mà không biết vì sao: ghi lý do Facebook (đã che email / số / cookie) ở mức warn để docker logs thấy được
+    if (login.status === "error") log.warn({ accountId: acc.id, action: b.action }, `fb-login: ${login.message ?? "lỗi"}`);
     // Audit chỉ ghi hành động + kết quả, không ghi email / mật khẩu / mã
     await audit({ tenantId: t.keyId, accountId: acc.id, action: `fb_login.${b.action}.${login.status}`, requestId: t.requestId });
     if (login.status === "checkpoint") {
