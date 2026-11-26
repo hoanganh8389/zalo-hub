@@ -46,7 +46,24 @@ RUN pnpm run build && pnpm run build:web
 # Keep only production dependencies for the runtime layer.
 RUN pnpm prune --prod
 
-FROM node:22-bookworm-slim
+# [2026-11-26 10:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-018 W4b — target `connector`: máy kết nối gọn cho Open CRM Tự cài (docker build --target connector). CHỈ mã kênh (src/connector/*, chứng minh bằng
+# connector-graph.test.ts): không ffmpeg / LibreOffice / giao diện quản trị / trợ lý. Đặt TRƯỚC giai đoạn cuối (cell) để `docker build` mặc định vẫn ra ảnh Cell như cũ.
+FROM node:22-bookworm-slim AS connector
+WORKDIR /app
+ENV NODE_ENV=production DATA_DIR=/data
+# ca-certificates: binary Go của Facebook gọi HTTPS trực tiếp (xem giai đoạn cell)
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=fbbridge /out/ /app/bin/
+COPY LICENSE NOTICE.md ./
+RUN mkdir -p /data && chown node:node /data
+USER node
+EXPOSE 3901
+CMD ["node", "dist/src/connector/main.js"]
+
+FROM node:22-bookworm-slim AS cell
 WORKDIR /app
 ENV NODE_ENV=production
 # ffmpeg: voice Zalo là AAC thô (ADTS) mà Whisper/OpenAI từ chối theo nội dung - src/voice/convert-audio-for-stt.ts bọc/chuyển sang m4a/wav.
