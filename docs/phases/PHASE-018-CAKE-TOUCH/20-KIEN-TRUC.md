@@ -22,10 +22,10 @@ Cake ──POST /channel/v1/commands──► Hub ──chuyển nguyên văn─
 | `version` | `1` |
 | `channel` | `zalo_personal` |
 | `channelAccount` | `{externalAccountId: <uid nick>, kind: "personal"}` |
-| `thread` | `{externalThreadId: threadId, kind: isGroup ? "group" : "dm", anchor: null}` |
+| `thread` | `{externalThreadId: threadId, kind: isGroup ? "group_thread" : "dm", anchor: null}` |
 | `sender` | `{externalId: isSelf ? <uid nick> : senderId, scope: "global", displayName: senderName, avatarRef: null}` |
 | `direction` | `customer` ⇒ `inbound`; còn lại ⇒ `outbound` |
-| `content` | `text` như `inbound_forward` (kể cả nhãn thay "[Tin nhắn thoại]"); ảnh / tệp ⇒ `attachments[]` `{type, ref: URL của Zalo, mime, size, ttlSeconds}` |
+| `content` | `text` như `inbound_forward` (kể cả nhãn thay "[Tin nhắn thoại]"); ảnh / tệp ⇒ `attachments[]` `{type: image | audio | file, ref: URL của Zalo, name?}` (tin thoại ⇒ `audio`, `content.type = file`) |
 | `hints` | `{phone: null, email: null, privateReplyOf: null}` |
 
 **Không** đưa vào thân: `account_id` nội bộ, `tenant`, khoá, cookie (hợp đồng §2 cấm).

@@ -26,4 +26,4 @@ Ký hiệu trạng thái: ☐ chưa làm · 🟡 có mã / tài liệu, chưa đ
 | Phase | Mục tiêu | Trạng thái |
 |---|---|---|
 | [001 Cell gọn, chỉ điều phối](PHASE-001-CELL-DIEU-PHOI-GON/README.md) | bỏ câu hỏi xin `userId`; thu bộ tool builtin về nhóm thường dùng; trả việc agentic (quest, harness, planner) cho MCP | 🟡 W0 tài liệu xong, luật sửa 2026-11-12; ⛔ còn D001-3, -4, -6 |
-| [018 Cell nói chuyện với Open Cake](PHASE-018-CAKE-TOUCH/README.md) | phát `bizcity_touch@1` song song `inbound_forward` (cờ `targets`), nhận `bizcity_channel_command@1` ⇒ gửi Zalo ⇒ `delivery.updated` <!-- [2026-11-26 09:56 AM Johnny Chu - Chu Hoàng Anh] PHASE-018 --> | ☐ W0 tài liệu; ⛔ D018-1…5 |
+| [018 Cell nói chuyện với Open Cake](PHASE-018-CAKE-TOUCH/README.md) | phát `bizcity_touch@1` song song `inbound_forward` (cờ `targets`), nhận `bizcity_channel_command@1` ⇒ gửi Zalo ⇒ `delivery.updated` <!-- [2026-11-26 09:56 AM Johnny Chu - Chu Hoàng Anh] PHASE-018 --> | ◐ W1 (builder + route có test; chưa phát thật) |

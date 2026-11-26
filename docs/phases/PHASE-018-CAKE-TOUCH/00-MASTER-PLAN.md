@@ -16,9 +16,9 @@
 | F9 | `src/hub-sink/events.ts:15`, `:284` | `HubEventName` / `HubEvent` là union đóng | thêm `bizcity_touch` vào union |
 | F10 | `src/zalo/**` | không có listener đã nhận / đã xem | `delivery.updated` chỉ có `sent` / `failed`; `delivered` / `read` để sau |
 
-## 2. Quyết định chờ chủ
+## 2. Quyết định (chủ chốt 2026-11-26: duyệt theo đề xuất)
 
-| Mã | Câu hỏi | Đề xuất |
+| Mã | Câu hỏi | Chốt |
 |---|---|---|
 | D018-1 | Ai dịch lệnh `bizcity_channel_command@1` sang lời gọi Zalo? | **Cell.** Route mới `POST /channel/v1/commands` nhận thân nguyên văn từ Hub; Hub chỉ kiểm khoá site + chuyển. Một hợp đồng, một chỗ dịch, Hub không biết Zalo |
 | D018-2 | Cờ `targets` theo tenant lưu ở đâu? | Cột `targets` trên dòng `tenants` của cell, Hub đẩy qua `config-pull` (mặc định `["wp"]`). Không có cờ ⇒ hành vi hôm nay |

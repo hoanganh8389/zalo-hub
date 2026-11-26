@@ -1,7 +1,7 @@
 # PHASE-018 — Cell nói chuyện với Open Cake: phát `bizcity_touch@1`, nhận `bizcity_channel_command@1`
 <!-- [2026-11-26 09:56 AM Johnny Chu - Chu Hoàng Anh] PHASE-018 — mở phase: việc S006-4 của open-cake PHASE-006 phía cell -->
 
-> **Trạng thái:** ☐ W0 tài liệu (PR này) · ⛔ chờ chủ D018-1…D018-5
+> **Trạng thái:** ◐ W1 đang làm · chủ chốt D018-1…D018-5 ngày 2026-11-26 (duyệt theo đề xuất) · đã có `buildBizcityTouch` + route `/zalo-hub/touch`; **chưa** phát thật (chờ cờ `targets`, S018-5/6) và chưa có lệnh vào (W2)
 > **Mục tiêu:** một số Zalo cá nhân đang chạy trên cell đổ tin vào **Open Cake** (hộp thư bản web) song song với plugin WP, và nhân viên trả lời từ Cake thì tin tới Zalo — không đổi gì cho site WP đang dùng.
 > **Phạm vi:** mã cell (`src/hub-sink/**`, `src/wp-surface/**`, `src/zalo/incoming-message-router.ts`). Phía Hub (router) là việc S006-5, ghi ở [20-KIEN-TRUC §3](20-KIEN-TRUC.md#3-việc-phía-hub-s006-5) để người làm router có đủ đầu vào.
 > **Hợp đồng (chủ: open-cake):** [BIZCITY-TOUCH-v1](https://github.com/hoanganh8389/open-cake/blob/main/docs/contracts/BIZCITY-TOUCH-v1.md) · [BIZCITY-CHANNEL-COMMAND-v1](https://github.com/hoanganh8389/open-cake/blob/main/docs/contracts/BIZCITY-CHANNEL-COMMAND-v1.md) · phase gốc [open-cake PHASE-006](https://github.com/hoanganh8389/open-cake/blob/main/docs/phases/PHASE-006-HOP-DONG-INGRESS-CELL-ZALO/README.md).
@@ -9,7 +9,7 @@
 
 | Tài liệu | Một câu |
 |---|---|
-| [00-MASTER-PLAN](00-MASTER-PLAN.md) | sự thật đọc mã, 5 quyết định chờ chủ, 3 đợt W0–W2 |
+| [00-MASTER-PLAN](00-MASTER-PLAN.md) | sự thật đọc mã, 5 quyết định đã chốt, 3 đợt W0–W2 |
 | [20-KIEN-TRUC](20-KIEN-TRUC.md) | ánh xạ tin Zalo → `bizcity_touch@1`, lệnh → gửi Zalo → `delivery.updated`, việc phía Hub |
 | [40-MASTER-CHECKLIST](40-MASTER-CHECKLIST.md) | việc con `S018-*`, nhật ký |
 
