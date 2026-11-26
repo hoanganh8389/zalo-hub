@@ -12,7 +12,15 @@ import { deleteAllAccountSettings } from "./settings-cache.js";
 const log = createLogger("account-store");
 
 /** Trạng thái phiên Zalo theo từ vựng zca (01 §5.2 / 10 §3) - Hub và WP đọc y hệt zca */
-export type AccountStatus = "pending_qr" | "connected" | "expired" | "logged_out";
+export type AccountStatus = "pending_qr" | "connected" | "expired" | "logged_out"
+  // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 — chỉ Facebook cá nhân dùng: cần đăng nhập lại / Facebook giữ kiểm tra (dừng hẳn) / chạy nhưng thiếu (vd site chưa nhận FB)
+  | "auth_required" | "checkpoint" | "degraded";
+
+export const ACCOUNT_STATUSES: readonly AccountStatus[] = ["pending_qr", "connected", "expired", "logged_out", "auth_required", "checkpoint", "degraded"];
+
+/** PHASE-017 — nền tảng của số / nick. Tên luôn có hậu tố `_personal` (D017-8: Fanpage không đi đường này). */
+export type AccountPlatform = "zalo_personal" | "facebook_personal";
+export const ACCOUNT_PLATFORMS: readonly AccountPlatform[] = ["zalo_personal", "facebook_personal"];
 
 /** `auto` bot trả lời; `hybrid` bot trả lời trừ khi thread bị pause/tắt; `manual` bot im hẳn (01 §5.5) */
 export type AccountMode = "auto" | "hybrid" | "manual";
@@ -80,6 +88,10 @@ export type AccountConfig = {
    * Optional để fixture/test cũ dựng AccountConfig tay vẫn hợp lệ (vắng = null).
    */
   ownerAgent?: OwnerAgentBlock | null;
+  /** PHASE-017 — vắng = zalo_personal (fixture cũ dựng tay). Không đổi sau khi tạo. */
+  platform?: AccountPlatform;
+  /** PHASE-017 — uid Facebook sau khi đăng nhập; rỗng với Zalo */
+  fbUid?: string;
 };
 
 type Row = {
@@ -107,6 +119,8 @@ type Row = {
   zalo_uid: string;
   draining: number;
   owner_agent_json: string | null;
+  platform: string | null;
+  fb_uid: string | null;
 };
 
 function parseOfficeHours(raw: string | null): OfficeHours | null {
@@ -149,12 +163,12 @@ const toConfig = (r: Row): AccountConfig => ({
   officeHours: parseOfficeHours(r.office_hours),
   pauseOnManualReply: r.pause_on_manual_reply === 1,
   aiEnabled: r.ai_enabled === 1,
-  status: (["pending_qr", "connected", "expired", "logged_out"].includes(r.status)
-    ? r.status
-    : "logged_out") as AccountStatus,
+  status: ((ACCOUNT_STATUSES as readonly string[]).includes(r.status) ? r.status : "logged_out") as AccountStatus,
   zaloUid: r.zalo_uid ?? "",
   draining: r.draining === 1,
   ownerAgent: parseOwnerAgentJson(r.owner_agent_json),
+  platform: r.platform === "facebook_personal" ? "facebook_personal" : "zalo_personal",
+  fbUid: r.fb_uid ?? "",
 });
 
 const SELECT = `SELECT id, label, enabled, agent_id, allowlist_mode, allowlist_user_ids,
@@ -162,7 +176,7 @@ const SELECT = `SELECT id, label, enabled, agent_id, allowlist_mode, allowlist_u
                        auto_react_enabled, auto_react_icon, typing_indicator_enabled,
                        disabled_tools, owner_user_id, auto_kick_flood_enabled,
                        tenant_id, mode, office_hours, pause_on_manual_reply, ai_enabled,
-                       status, zalo_uid, draining, owner_agent_json
+                       status, zalo_uid, draining, owner_agent_json, platform, fb_uid
                 FROM accounts`;
 
 export async function listAccounts(): Promise<AccountConfig[]> {
@@ -195,6 +209,7 @@ export async function createAccount(input: {
   label: string;
   agentId?: string;
   tenantId?: number;
+  platform?: AccountPlatform;
 }): Promise<AccountConfig> {
   const tenantId = input.tenantId ?? 0;
   let agentId: string;
@@ -211,9 +226,9 @@ export async function createAccount(input: {
     agentId = (await ensureDefaultAgent()).id;
   }
   await getDb().run(
-    `INSERT INTO accounts (id, label, agent_id, tenant_id, allowlist_user_ids, disabled_tools, created_at)
-     VALUES (?, ?, ?, ?, '[]', '[]', ?)`,
-    [input.id, input.label, agentId, tenantId, nowIso()],
+    `INSERT INTO accounts (id, label, agent_id, tenant_id, allowlist_user_ids, disabled_tools, created_at, platform)
+     VALUES (?, ?, ?, ?, '[]', '[]', ?, ?)`,
+    [input.id, input.label, agentId, tenantId, nowIso(), input.platform ?? "zalo_personal"],
   );
   setTenantOf(input.id, tenantId);
   return (await getAccount(input.id))!;
@@ -234,7 +249,7 @@ export async function updateAccount(
        typing_indicator_enabled = ?, disabled_tools = ?, owner_user_id = ?,
        auto_kick_flood_enabled = ?, tenant_id = ?, mode = ?, office_hours = ?,
        pause_on_manual_reply = ?, ai_enabled = ?, status = ?, zalo_uid = ?, draining = ?,
-       owner_agent_json = ?
+       owner_agent_json = ?, fb_uid = ?
      WHERE id = ?`,
     [
       next.label,
@@ -261,6 +276,7 @@ export async function updateAccount(
       next.zaloUid,
       next.draining ? 1 : 0,
       next.ownerAgent ? JSON.stringify(next.ownerAgent) : null,
+      next.fbUid ?? "",
       id,
     ],
   );

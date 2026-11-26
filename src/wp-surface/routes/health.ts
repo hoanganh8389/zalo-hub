@@ -13,6 +13,7 @@ import { quotaSnapshot } from "../../tenant/tenant-quota.js";
 import { CELL_VERSION } from "../errors.js";
 import { accountOfTenant, notFoundAccount, requireTenant, type WpEnv } from "../middleware.js";
 import { wpRuntime } from "../runtime.js";
+import { fbDiagnostics, isFbAccountRunning } from "../../facebook/fb-account-manager.js";
 
 const startedAt = Date.now();
 
@@ -27,7 +28,9 @@ export const healthRoutes = new Hono<WpEnv>()
     const all = await listAccounts();
     const rt = wpRuntime();
     let connected = 0;
-    for (const a of all) if (rt.isAccountRunning(a.id)) connected += 1;
+    for (const a of all) if (rt.isAccountRunning(a.id) || isFbAccountRunning(a.id)) connected += 1;
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z9 — `personal` = số Zalo (parity zca); nick Facebook đếm riêng, khoá chỉ có khi cell bật FB
+    const fb = all.filter((a) => a.platform === "facebook_personal");
     const ob = await outboxStats();
     return c.json({
       ok: true,
@@ -35,7 +38,10 @@ export const healthRoutes = new Hono<WpEnv>()
       contract: "zalo-hub-bridge/1.0",
       cell_id: env.CELL_ID,
       uptime_s: Math.floor((Date.now() - startedAt) / 1000),
-      accounts: { total: all.length, connected, personal: all.length, oa: 0 },
+      accounts: {
+        total: all.length, connected, personal: all.length - fb.length, oa: 0,
+        ...(env.FB_PERSONAL_ENABLED ? { facebook_personal: { total: fb.length, connected: fb.filter((a) => isFbAccountRunning(a.id)).length, max: env.FB_MAX_ACCOUNTS } } : {}),
+      },
       store: { driver: storeDriver(), ok: await getDb().ping() },
       outbox: { pending: ob.pending, dead: ob.dead },
       ...catalogSelfCheckSummary(),
@@ -48,7 +54,8 @@ export const healthRoutes = new Hono<WpEnv>()
     const acc = await accountOfTenant(c, accountId);
     if (!acc) return notFoundAccount(c);
     const rt = wpRuntime();
-    const running = rt.isAccountRunning(acc.id);
+    const laFb = acc.platform === "facebook_personal";
+    const running = laFb ? isFbAccountRunning(acc.id) : rt.isAccountRunning(acc.id);
     const ob = await outboxStats(acc.tenantId);
     const audit = await listAudit(acc.tenantId, 50);
     const limitRaw = Number(c.req.query("limit") ?? 100);
@@ -67,6 +74,8 @@ export const healthRoutes = new Hono<WpEnv>()
         draining: acc.draining,
       },
       scope: { account_id: acc.id, account_found: true },
+      // PHASE-017 Z9: pid bridge, connected, e2ee_ready, lần nhận / gửi cuối, lỗi cuối — không cookie, không nội dung tin
+      ...(laFb ? { facebook: fbDiagnostics(acc.id) ?? { connected: false } } : {}),
       outbox: ob,
       summary: {
         returned: Math.min(limit, audit.length),

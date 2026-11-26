@@ -13,6 +13,7 @@ import { healthRoutes } from "./routes/health.js";
 import { hubPingRoutes } from "./routes/hub-ping.js";
 import { outboundRoutes } from "./routes/outbound.js";
 import { qrRoutes } from "./routes/qr.js";
+import { fbLoginRoutes } from "./routes/fb-login.js"; // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 Z7
 import { tenantRoutes } from "./routes/tenants.js";
 import { tenantEntitlementRoutes } from "./routes/tenant-entitlement.js";
 import { tenantLedgerRoutes } from "./routes/tenant-ledger.js"; // [2026-10-13 02:08 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.107 S107-B8
@@ -87,6 +88,7 @@ export function buildWpApp(
   tenantOnly.use("*", requireTenant);
   tenantOnly.route("/", accountRoutes);
   tenantOnly.route("/", qrRoutes);
+  tenantOnly.route("/", fbLoginRoutes); // PHASE-017 Z7 — đăng nhập nick Facebook cá nhân
   tenantOnly.route("/", outboundRoutes);
   tenantOnly.route("/", configRoutes);
   tenantOnly.route("/", actionRoutes);

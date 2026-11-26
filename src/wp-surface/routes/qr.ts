@@ -35,6 +35,8 @@ export const qrRoutes = new Hono<WpEnv>()
     const acc = await accountOfTenant(c, c.req.param("id"));
     if (!acc) return notFoundAccount(c);
     if (acc.draining) return fail(c, 409, "account_draining", "account đang chuyển cell");
+    // [2026-11-24 Johnny Chu - Chu Hoàng Anh] PHASE-017 — nick Facebook đăng nhập bằng /fb-login (Z7), không có QR
+    if (acc.platform === "facebook_personal") return fail(c, 409, "platform_mismatch", "Nick Facebook không đăng nhập bằng QR Zalo");
     const rt = wpRuntime();
     if (!acc.enabled) await updateAccount(acc.id, { enabled: true });
     await setAccountStatus(acc.id, "pending_qr");

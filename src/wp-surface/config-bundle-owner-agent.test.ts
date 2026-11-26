@@ -110,7 +110,7 @@ describe("PUT /wp/config · owner_agent (BC-2)", () => {
     const ok = await send("zalo-hub-bridge/1.2");
     assert.equal(ok.status, 200);
     assert.equal((await accounts.getAccount(ACC))!.ownerAgent?.enabled, true);
-    const newer = await send("zalo-hub-bridge/1.3");
+    const newer = await send("zalo-hub-bridge/1.4");
     assert.equal(newer.status, 400);
     const body = (await newer.json()) as { code: string; hint?: string };
     assert.equal(body.code, "invalid_bundle");

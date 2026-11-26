@@ -25,4 +25,5 @@ Ký hiệu trạng thái: ☐ chưa làm · 🟡 có mã / tài liệu, chưa đ
 
 | Phase | Mục tiêu | Trạng thái |
 |---|---|---|
+| [017 Facebook cá nhân qua Cell](PHASE-017-FB-CA-NHAN/README.md) | nick Facebook cá nhân vào chung hộp thư, Cell là xương sống, Facebook là adapter (kế hoạch ở phía plugin) | 🟡 mã xong, spike + trọn chuỗi máy dev; nợ S2 E2EE, S5 rớt mạng |
 | [001 Cell gọn, chỉ điều phối](PHASE-001-CELL-DIEU-PHOI-GON/README.md) | bỏ câu hỏi xin `userId`; thu bộ tool builtin về nhóm thường dùng; trả việc agentic (quest, harness, planner) cho MCP | 🟡 W0 tài liệu xong, luật sửa 2026-11-12; ⛔ còn D001-3, -4, -6 |
