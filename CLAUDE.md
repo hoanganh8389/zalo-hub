@@ -23,6 +23,11 @@ Chi tiết kiến trúc + lý do từng quyết định kỹ thuật: `docs/syst
 Đổi SIM/account Zalo phụ mà không mất trí nhớ hội thoại: `docs/account-migration-guide.md`.
 Trạng thái V1/V2/V3 + việc còn treo: `docs/project-roadmap.md`.
 
+<!-- [2026-11-27 11:03 PM Johnny Chu - Chu Hoàng Anh] NC-003 — chủ chốt Q-CORE-1…4: ba vai nền (canon R-CANON-17) -->
+## Vị trí trong ba vai nền
+
+[Canon §2.2](https://github.com/hoanganh8389/open-hub/blob/main/docs/canon/BIZCITY-OPEN-CANON-v1.md) (R-CANON-17): **open-platform** (repo `bizcity-platform`: chuẩn `BIZCITY-*` + bộ kiểm) quy định → **open-core** (repo `open-core`: mã lõi `@bizcity/*`) → app = open-core + module (open-cake, open-ketoan…) → **open-setup** cấp instance. zalo-hub là **Cell** (giữ phiên kênh), **không** là app trên open-core: không import `@bizcity/platform`; nói chuyện với app chỉ qua hợp đồng (`bizcity_touch@1`, `bizcity_channel_command@1`, đường dẫn ký tải tệp) theo chuẩn của open-platform. Đổi hình hợp đồng ⇒ sửa chuẩn / app chủ hợp đồng trước, Cell làm theo.
+
 ## Repo tham khảo (chỉ đọc, KHÔNG sửa)
 
 Nằm ngoài project tại `<thư-mục-repo-tham-khảo>\`:
