@@ -111,5 +111,7 @@ export function buildFbInboundForward(
     trace_id: traceId,
     // P1 (D017-7): AI không trả lời Facebook
     bot_skipped_reason: "facebook_personal_manual",
+    // [2026-11-26] tên người đối diện: chỉ khi bridge biết (tin thường; E2EE không có). Không có thì BỎ khoá để fixture hợp đồng cũ không đổi.
+    ...(!e2ee && s(d.threadName).trim() ? { thread_name: s(d.threadName).trim().slice(0, 120) } : {}),
   };
 }

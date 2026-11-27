@@ -82,6 +82,11 @@ export type InboundForwardEvent = {
    */
   platform?: "facebook_personal";
   e2ee?: boolean;
+  /**
+   * [2026-11-26 Johnny Chu - Chu Hoàng Anh] PHASE-017 — tên NGƯỜI ĐỐI DIỆN của chat 1-1 (threadName của bridge), cả tin đến lẫn tin do chính nick gửi.
+   * Khác `from_user_name` (tên người GỬI, rỗng với tin tự gửi vì đó là tên nhân viên). Vắng (không có khoá) khi bridge chưa biết tên; không bao giờ rỗng nếu có mặt.
+   */
+  thread_name?: string;
 };
 
 export type BotReplyEvent = {
