@@ -56,7 +56,9 @@ export type DocReadItem = {
 };
 
 export type DocReadsQuery = { day?: string; tenant?: string; account?: string; status?: string; doc_type?: string; book_state?: string; cursor?: number; limit?: number };
-export type EntryMetaStatus = { backfill_per_sweep: number; sweep_every_min: number; queued_today: number; tenants: { tenant_id: number; pending_total: number | null; none_total: number | null; failed_total: number | null }[] };
+export type EntryMetaStatus = { backfill_per_sweep: number; sweep_every_min: number; queued_today: number; tenants: import("./reader-status").EntryMetaTenantStat[] };
+export type { EntryMetaTenantStat } from "./reader-status";
+export { readerStatusText } from "./reader-status";
 
 const qs = (o: Record<string, string | number | undefined>) =>
   Object.entries(o)

@@ -85,7 +85,7 @@ export function sweepPlan(rows: readonly Row[], mode: "pending" | "none" | "fail
 // [2026-10-25 04:33 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 old-file re-read (owner: "100% tài liệu cũ không có phương án tự học lại … UI giám sát"): what the sweep SEES and DID, per tenant, in memory
 // (no table, R-LEAN-4; a restart forgets it). Read-only status for the dashboard: how many saved files wait (pending) or were never read (none = old files), how many this sweep queued,
 // and whether the backfill is on. The site still never calls a model; each queued old file is one model call, so the owner sets the rate (ENTRY_META_BACKFILL, ≤ 20 per sweep).
-export type SweepTenantStat = { tenant_id: number; at: string; pending_total: number | null; none_total: number | null; failed_total: number | null; queued: number; outcomes: Record<string, number>; backfill_per_sweep: number; /** old files still allowed today (cap − reserve − used) */ backfill_left_today: number; /** PHASE-0.153: how the Kho is reached (a Zalo number, or the web home of a site without one) */ via?: "number" | "web_home"; /** PHASE-0.153: the plan refused retries / old files this beat (evaluate reason) */ plan_closed?: string };
+export type SweepTenantStat = { tenant_id: number; at: string; pending_total: number | null; none_total: number | null; failed_total: number | null; queued: number; outcomes: Record<string, number>; backfill_per_sweep: number; /** old files still allowed today (cap − reserve − used) */ backfill_left_today: number; /** PHASE-0.153: how the Kho is reached (a Zalo number, or the web home of a site without one) */ via?: "number" | "web_home"; /** PHASE-0.153: the plan refused retries / old files this beat (evaluate reason) */ plan_closed?: string; /** [2026-12-07 10:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q7 — last time the site said "a file entered the Kho" (the sweep ran right after, not 5 min later) */ nudged_at?: string };
 const lastStats = new Map<number, SweepTenantStat>();
 /**
  * [2026-10-25 04:38 PM Johnny Chu - Chu Hoàng Anh] old files share the read-at-save queue and its daily cap (ENTRY_META_DAILY_MAX per number and kind) with the files people send
@@ -144,6 +144,8 @@ export function resetEntryMetaSweepStatus(): void {
   failedTries.clear();
   modeNextAt.clear();
   tenantPauseUntil.clear();
+  lastNudge.clear();
+  slowKickAt.clear();
 }
 
 export type SweepDeps = {
@@ -190,7 +192,8 @@ export async function sweepEntryMeta(deps: SweepDeps = {}): Promise<number> {
     const bfLimit = closed || p.via === "web_home" ? 0 : budget;
     // a mode that is not due keeps the total it showed last time (the dashboard still reads the backlog)
     const prev = lastStats.get(acc.tenantId);
-    const stat: SweepTenantStat = { tenant_id: acc.tenantId, at: new Date(t0).toISOString(), pending_total: pendingDue ? null : (prev?.pending_total ?? null), none_total: slowDue ? null : (prev?.none_total ?? null), failed_total: slowDue ? null : (prev?.failed_total ?? null), queued: 0, outcomes: {}, backfill_per_sweep: perSweep, backfill_left_today: left, via: p.via, ...(closed ? { plan_closed: closed } : {}) };
+    const nudged = lastNudge.get(acc.tenantId);
+    const stat: SweepTenantStat = { tenant_id: acc.tenantId, at: new Date(t0).toISOString(), pending_total: pendingDue ? null : (prev?.pending_total ?? null), none_total: slowDue ? null : (prev?.none_total ?? null), failed_total: slowDue ? null : (prev?.failed_total ?? null), queued: 0, outcomes: {}, backfill_per_sweep: perSweep, backfill_left_today: left, via: p.via, ...(closed ? { plan_closed: closed } : !slowDue && prev?.plan_closed ? { plan_closed: prev.plan_closed } : {}), ...(nudged ? { nudged_at: new Date(nudged).toISOString() } : {}) };
     lastStats.set(acc.tenantId, stat);
     // order = priority: a person waiting (pending) ⇒ failed retries ⇒ old never-read files; failed + old share the backfill budget (the reserve stays for today's uploads)
     const modes: { mode: "pending" | "none" | "failed"; limit: number }[] = [
@@ -451,7 +454,8 @@ export function startEntryMetaSweep(deps: SweepDeps = {}): void {
   if (timer) return;
   // [2026-10-25] PHASE-0.134 D134-14 — the same beat (5 min since 2026-10-25) retries the readable copies of assistant-made files whose row was not TL- yet
   // [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-L2 — the same beat picks the link notes a person put in from the Kho dialog (journal.find kind common.link, pending)
-  timer = setInterval(() => { void sweepEntryMeta(deps).catch(() => 0); void flushGeneratedSources(deps.call ? { call: deps.call } : {}).catch(() => 0); void import("../link-learn/link-learn-sweep.js").then((m) => m.sweepLinkLearn(deps.call ? { call: deps.call } : {})).catch(() => 0); void import("../link-learn/site-crawl-sweep.js").then((m) => m.sweepSiteCrawl(deps.call ? { call: deps.call } : {})).catch(() => 0); }, SWEEP_MS); // [2026-11-22 07:02 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C2 — + website jobs (they start their own 60-second beat)
+  sweepDeps = deps;
+  timer = setInterval(() => { void runSweepOnce(); void flushGeneratedSources(deps.call ? { call: deps.call } : {}).catch(() => 0); void import("../link-learn/link-learn-sweep.js").then((m) => m.sweepLinkLearn(deps.call ? { call: deps.call } : {})).catch(() => 0); void import("../link-learn/site-crawl-sweep.js").then((m) => m.sweepSiteCrawl(deps.call ? { call: deps.call } : {})).catch(() => 0); }, SWEEP_MS); // [2026-11-22 07:02 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C2 — + website jobs (they start their own 60-second beat)
   timer.unref?.();
   // [2026-11-22 07:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C2 — a website job waiting when the cell restarts is picked up ~30 s after boot, not 5 minutes later
   const first = setTimeout(() => { void import("../link-learn/site-crawl-sweep.js").then((m) => m.sweepSiteCrawl(deps.call ? { call: deps.call } : {})).catch(() => 0); }, 30_000);
@@ -461,4 +465,69 @@ export function startEntryMetaSweep(deps: SweepDeps = {}): void {
 export function stopEntryMetaSweep(): void {
   if (timer) clearInterval(timer);
   timer = null;
+  if (kickTimer) clearTimeout(kickTimer);
+  kickTimer = null;
+}
+
+// ── PHASE-0.153 S153-Q7: a file entered the Kho ⇒ sweep that tenant now ─────
+// [2026-12-07 10:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q7 (owner 07/12: "nếu đẩy được về zalo-hub thì phải hiện luôn, sao lại chờ 5 phút?") — the site says "a file entered the Kho"
+// (PUT /wp/web-home {kho_nudge}): the tenant's pending scan is due at once and ONE sweep runs ~3 s later (several uploads in a row share it). The 5-minute beat stays as the safety net.
+// Never two sweeps at a time (the beat and a nudge share one guard). The slow modes (failed retries, plan check) are re-armed at most once a minute per tenant, so a site that
+// uploads many files does not make the cell scan its journal over and over. In memory (R-LEAN-4).
+export const KICK_DELAY_MS = 3_000;
+const SLOW_KICK_MIN_MS = 60_000;
+let sweepDeps: SweepDeps = {};
+let kickTimer: ReturnType<typeof setTimeout> | null = null;
+let sweeping = false;
+let sweepAgain = false;
+const lastNudge = new Map<number, number>();
+const slowKickAt = new Map<number, number>();
+
+async function runSweepOnce(): Promise<void> {
+  if (sweeping) {
+    sweepAgain = true;
+    return;
+  }
+  sweeping = true;
+  try {
+    await sweepEntryMeta(sweepDeps);
+  } catch {
+    // never throws by contract; a bug here must not stop the beat
+  } finally {
+    sweeping = false;
+  }
+  if (sweepAgain) {
+    sweepAgain = false;
+    void runSweepOnce();
+  }
+}
+
+/** Make the tenant's Kho due now and run one sweep shortly. "not_running" = this process has no sweep (tests / a cell started without it): the nudge is remembered only. */
+export function kickEntryMetaTenant(tenantId: number, now = Date.now()): "scheduled" | "not_running" {
+  lastNudge.set(tenantId, now);
+  modeNextAt.delete(`${tenantId}|pending`);
+  tenantPauseUntil.delete(tenantId);
+  if (now - (slowKickAt.get(tenantId) ?? 0) >= SLOW_KICK_MIN_MS) {
+    slowKickAt.set(tenantId, now);
+    modeNextAt.delete(`${tenantId}|slow`);
+  }
+  if (!timer) return "not_running";
+  if (!kickTimer) {
+    kickTimer = setTimeout(() => {
+      kickTimer = null;
+      void runSweepOnce();
+    }, KICK_DELAY_MS);
+    kickTimer.unref?.();
+  }
+  return "scheduled";
+}
+
+/** What the last sweep saw for one tenant (null = not swept since the cell started). */
+export function entryMetaTenantStat(tenantId: number): SweepTenantStat | null {
+  return lastStats.get(tenantId) ?? null;
+}
+
+/** test seam: is a nudged sweep waiting? */
+export function entryMetaKickPending(): boolean {
+  return kickTimer !== null;
 }
