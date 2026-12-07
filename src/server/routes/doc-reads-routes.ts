@@ -9,7 +9,8 @@ import { Hono } from "hono";
 import type { SiteToolScope } from "../../brain-core/mcp/site-tools.js";
 import { bizcityQueueSweepItem } from "../../brain-api/entry-meta-receipt.js";
 import type { PushOutcome } from "../../brain-api/entry-meta-queue.js";
-import { listEnabledAccounts, type AccountConfig } from "../../config/account-store.js";
+import type { AccountConfig } from "../../config/account-store.js";
+import { khoPrincipalsOf, listKhoAccounts, type KhoAccount } from "../../brain-api/kho-principals.js";
 import { bizcityDocReadsDaily, bizcityGetDocRead, bizcityListDocReads, docReadsToday } from "../../documents/doc-read-log.js";
 import { clientRefs } from "../client-ref.js";
 import { bizcityDayTokens, bizcityDocReadTenants, bizcitySubjectTokens, tokensOf } from "../../documents/doc-read-tokens.js"; // [2026-10-26 12:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.140
@@ -27,7 +28,7 @@ export type DocReadsRouteDeps = {
   subjectTokens?: typeof bizcitySubjectTokens;
   dayTokens?: typeof bizcityDayTokens;
   tenants?: typeof bizcityDocReadTenants;
-  accounts?: () => Promise<readonly Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent">[]>;
+  accounts?: () => Promise<readonly (Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent"> & { enabled?: boolean })[]>;
   queue?: (scope: SiteToolScope, it: { ref: string; title: string; kind: "image" | "document" }, who: { accountId: string; threadId: string }, rereadAt: string) => PushOutcome;
   now?: () => Date;
 };
@@ -82,12 +83,14 @@ export function bizcityDocReadsRoutes(deps: DocReadsRouteDeps = {}) {
       const ref = String(row.journalRef ?? "").toUpperCase();
       if (!TL_RE.test(ref)) return c.json({ error: "Tệp này chưa có mã TL- trong sổ — chưa đọc lại được", code: "no_journal_ref" }, 409);
       // giống sweep: số owner-agent của tenant (có principal hash + chủ); ưu tiên chính số đã đọc tệp
-      const accounts = await (deps.accounts ?? listEnabledAccounts)().catch(() => []);
-      const ok = accounts.filter((a) => a.tenantId === row.tenantId && !!a.ownerAgent?.principal?.userHash && !!(a.ownerUserId ?? "").trim());
-      const acc = ok.find((a) => a.id === row.accountId) ?? ok[0];
-      if (!acc) return c.json({ error: "Tenant này chưa có số trợ lý của chủ — chưa đọc lại được", code: "no_owner_agent" }, 409);
+      // [2026-12-07 10:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q2 — same choice as the sweeps: a number of the owner, else the web home of a site without one
+      const accounts = (await (deps.accounts ?? listKhoAccounts)().catch(() => [])) as readonly KhoAccount[];
+      const ok = khoPrincipalsOf(accounts.filter((a) => a.tenantId === row.tenantId));
+      const p = ok.find((a) => a.accountId === row.accountId) ?? ok[0];
+      if (!p) return c.json({ error: "Tenant này chưa có số trợ lý của chủ, cũng chưa có web home — chưa đọc lại được", code: "no_owner_agent" }, 409);
+      const acc = { id: p.accountId, tenantId: p.tenantId };
       const now = (deps.now ?? (() => new Date()))();
-      const scope: SiteToolScope = { keyId: acc.tenantId, accountId: acc.id, principalHash: acc.ownerAgent!.principal!.userHash, turnId: `emr-${acc.tenantId}-${now.getTime()}` };
+      const scope: SiteToolScope = { keyId: acc.tenantId, accountId: acc.id, principalHash: p.principalHash, turnId: `emr-${acc.tenantId}-${now.getTime()}` };
       const who = { accountId: acc.id, threadId: row.threadId || "doc-reads-reread" };
       const queued = (deps.queue ?? bizcityQueueSweepItem)(scope, { ref, title: "", kind: row.media === "image" ? "image" : "document" }, who, now.toISOString());
       return c.json({ queued });

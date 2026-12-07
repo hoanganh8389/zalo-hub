@@ -9,7 +9,8 @@ import { ThreadType } from "zca-js";
 import type { SiteToolScope } from "../brain-core/mcp/site-tools.js";
 import { callJournal } from "../brain-api/call.js";
 import { JOURNAL_TOOL, type BrainCall } from "../brain-api/types.js";
-import { listEnabledAccounts, type AccountConfig } from "../config/account-store.js";
+import type { AccountConfig } from "../config/account-store.js";
+import { khoPrincipalsOf, listKhoAccounts, type KhoAccount } from "../brain-api/kho-principals.js"; // [2026-12-07 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q2
 import { createLogger } from "../shared/logger.js";
 import type { LinkDepth } from "./link-intake.js";
 import { runLinkLearn, type LinkDeps, type LinkJob, type LinkOutcome } from "./link-learn.js";
@@ -90,7 +91,7 @@ export function waitingJobsOf(rows: readonly Row[]): { url: string; depth: LinkD
 }
 
 let sweeping = false;
-export type LinkSweepDeps = { accounts?: () => Promise<readonly Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent">[]>; call?: BrainCall; start?: typeof bizcityStartLinkLearn };
+export type LinkSweepDeps = { accounts?: () => Promise<readonly (Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent"> & { enabled?: boolean })[]>; call?: BrainCall; start?: typeof bizcityStartLinkLearn };
 
 /** one beat: each Kho (tenant × owner of a number) ⇒ its waiting link notes ⇒ queued jobs. Returns how many were queued. Never throws. */
 export async function sweepLinkLearn(deps: LinkSweepDeps = {}): Promise<number> {
@@ -98,13 +99,11 @@ export async function sweepLinkLearn(deps: LinkSweepDeps = {}): Promise<number> 
   sweeping = true;
   let queued = 0;
   try {
-    const accounts = await (deps.accounts ?? listEnabledAccounts)().catch(() => []);
-    const seen = new Set<string>();
-    for (const acc of accounts) {
-      const hash = acc.ownerAgent?.principal?.userHash;
-      const owner = (acc.ownerUserId ?? "").trim();
-      if (!hash || !owner || seen.has(`${acc.tenantId}|${owner}`)) continue;
-      seen.add(`${acc.tenantId}|${owner}`);
+    const accounts = (await (deps.accounts ?? listKhoAccounts)().catch(() => [])) as readonly KhoAccount[];
+    // [2026-12-07 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q2 — one Kho per (tenant, owner): numbers as before, else the web home of a site without a number
+    for (const p of khoPrincipalsOf(accounts)) {
+      const acc = { id: p.accountId, tenantId: p.tenantId };
+      const hash = p.principalHash;
       const scope: SiteToolScope = { keyId: acc.tenantId, accountId: acc.id, principalHash: hash, turnId: `lks-${acc.tenantId}-${Date.now()}` };
       const r = await callJournal(scope, "find", JOURNAL_TOOL.find, { kind: "common.link", meta_status: "pending", limit: 5 }, { readOnly: true, ...(deps.call ? { call: deps.call } : {}) }).catch(() => null);
       if (!r?.ok || !Array.isArray(r.data.items)) continue;

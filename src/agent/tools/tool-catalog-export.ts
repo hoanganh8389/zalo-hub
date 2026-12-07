@@ -50,6 +50,7 @@ export const CATALOG_GROUPS: readonly CatalogGroup[] = [
   { key: "read", label: "Đọc cơ bản" },
   { key: "owner_agent", label: "Agent của chủ" },
   { key: "mcp", label: "Tool của website (MCP)" },
+  { key: "kho", label: "Đọc tệp vào Kho" }, // [2026-12-07 11:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q6
 ];
 
 const GROUP_OF_CAPABILITY: Readonly<Record<string, string>> = {
@@ -189,6 +190,26 @@ const MCP_SITE_ROW: CatalogTool = {
   source: "site_mcp",
 };
 
+/**
+ * [2026-12-07 11:00 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q6 (owner 07/12: "trần đọc mỗi ngày theo giới hạn trong quản lý gói master") — reading a SAVED document
+ * (PDF / Word / Excel, scans by OCR) is not a tool the model calls, so it is published as its own row: the Hub's Nhóm 3 then shows "/ngày" for it, the snapshot carries
+ * `capabilities.kho_read_document`, and read-at-save (entry-meta-plan.ts) counts one unit per file. Photos keep `read_image` (the same limit as reading a photo in chat).
+ */
+const READ_DOCUMENT_ROW: CatalogTool = {
+  key: "kho_read_document",
+  label: "Đọc tài liệu tải lên (PDF, Word, Excel, bản scan)",
+  group: "kho",
+  capability: "kho_read_document",
+  metered: true,
+  unit: "item",
+  provider_ready: true,
+  limits: {},
+  roles: ["owner", "staff"],
+  modes: null,
+  platform: null,
+  source: "cell",
+};
+
 /** JSON with object keys sorted at every depth (arrays keep their order) - the byte string `catalog_rev` hashes */
 export function canonicalJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonicalJson).join(",")}]`;
@@ -219,7 +240,7 @@ export function isoWithOffset(now: Date, tz: string): string {
 
 export function buildToolCatalog(cellId: string, now = new Date()): ToolCatalog {
   const groups = CATALOG_GROUPS.map((g) => ({ ...g }));
-  const tools = [...TOOL_DEFINITIONS.map(toolRow), { ...MCP_SITE_ROW }];
+  const tools = [...TOOL_DEFINITIONS.map(toolRow), { ...MCP_SITE_ROW }, { ...READ_DOCUMENT_ROW }];
   return {
     contract: TOOL_CATALOG_CONTRACT,
     cell_id: cellId,

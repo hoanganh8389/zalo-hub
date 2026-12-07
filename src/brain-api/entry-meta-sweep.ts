@@ -5,7 +5,10 @@
 // 0.133) are read when ENTRY_META_BACKFILL > 0 (rows per sweep, max 20; DEFAULT 20 = on since 2026-10-25, owner: "tự động cho tài liệu cũ" — each row is one model call,
 // the daily cap ENTRY_META_DAILY_MAX still bounds it; 0 in Cấu hình = off).
 // The site never calls a model: it only marks rows (POST journal/{id}/reextract) and answers journal.find {meta_status}.
-import { listEnabledAccounts, type AccountConfig } from "../config/account-store.js";
+import type { AccountConfig } from "../config/account-store.js";
+import { evaluate } from "../brain-core/entitlement/store.js";
+import { PLAN_CODE_PREFIX } from "./entry-meta-plan.js";
+import { khoPrincipalsOf, listKhoAccounts, type KhoAccount } from "./kho-principals.js"; // [2026-12-07 10:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q2 — a tenant with no Zalo number is swept through its web home
 import type { SiteToolScope } from "../brain-core/mcp/site-tools.js";
 import { createLogger } from "../shared/logger.js";
 import { callJournal } from "./call.js";
@@ -35,7 +38,7 @@ export function entryMetaBackfillPerSweep(raw: string | undefined = backfillSour
   return Number.isInteger(n) && n > 0 ? Math.min(n, 20) : 0;
 }
 
-type Row = { ref_code?: unknown; title?: unknown; kind?: unknown; updated_at?: unknown; original?: { mime?: unknown; file_name?: unknown; sha256?: unknown } | null; meta?: { status?: unknown; by?: { op?: unknown; at?: unknown } | null } | null };
+type Row = { ref_code?: unknown; title?: unknown; kind?: unknown; updated_at?: unknown; original?: { mime?: unknown; file_name?: unknown; sha256?: unknown } | null; meta?: { status?: unknown; by?: { op?: unknown; at?: unknown } | null; error?: { code?: unknown } | null } | null };
 export type SweepItem = { item: ReceiptItem; rereadAt: string; /** a pending row that already waited past PENDING_RETRY_AFTER_MS: it gets a fresh key (and counts a try) */ retry?: true };
 // [2026-10-25 06:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 (owner's own site: pending_total 16, outcomes {duplicate: 9}, oldest waiting 259 min) — a pending row whose first job ended WITHOUT changing its status (the site refused the write) kept the
 // queue's 24 h key, so every sweep saw the same newest 10 rows as "duplicate" and never reached the rest. (1) the pending page is scanned wider and only NEW keys count toward the per-sweep limit; (2) a row still pending after
@@ -55,7 +58,9 @@ export function sweepPlan(rows: readonly Row[], mode: "pending" | "none" | "fail
       // the cell stamps by.at on every failed write (errorMeta ⇒ byOf); a row without it falls back to updated_at (the failed write moved it) — web-76 review
       const failedAt = String(r.meta?.by?.at ?? r.updated_at ?? "");
       const at = Date.parse(failedAt);
-      if (String(r.meta?.status ?? "") !== "failed" || !Number.isFinite(at) || now - at < FAILED_RETRY_AFTER_MS || triesOf(ref) >= FAILED_MAX_TRIES) continue;
+      // [2026-12-07 10:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q3 — a row the PLAN refused (plan_*: expired, budget, daily limit) is retried every hour without using up its tries: the plan reopens (new day, renewal)
+      const planRefused = String(r.meta?.error?.code ?? "").startsWith(PLAN_CODE_PREFIX);
+      if (String(r.meta?.status ?? "") !== "failed" || !Number.isFinite(at) || now - at < FAILED_RETRY_AFTER_MS || (!planRefused && triesOf(ref) >= FAILED_MAX_TRIES)) continue;
     }
     const kind = String(r.kind ?? "");
     const mime = String(r.original?.mime ?? "");
@@ -80,7 +85,7 @@ export function sweepPlan(rows: readonly Row[], mode: "pending" | "none" | "fail
 // [2026-10-25 04:33 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 old-file re-read (owner: "100% tài liệu cũ không có phương án tự học lại … UI giám sát"): what the sweep SEES and DID, per tenant, in memory
 // (no table, R-LEAN-4; a restart forgets it). Read-only status for the dashboard: how many saved files wait (pending) or were never read (none = old files), how many this sweep queued,
 // and whether the backfill is on. The site still never calls a model; each queued old file is one model call, so the owner sets the rate (ENTRY_META_BACKFILL, ≤ 20 per sweep).
-export type SweepTenantStat = { tenant_id: number; at: string; pending_total: number | null; none_total: number | null; failed_total: number | null; queued: number; outcomes: Record<string, number>; backfill_per_sweep: number; /** old files still allowed today (cap − reserve − used) */ backfill_left_today: number };
+export type SweepTenantStat = { tenant_id: number; at: string; pending_total: number | null; none_total: number | null; failed_total: number | null; queued: number; outcomes: Record<string, number>; backfill_per_sweep: number; /** old files still allowed today (cap − reserve − used) */ backfill_left_today: number; /** PHASE-0.153: how the Kho is reached (a Zalo number, or the web home of a site without one) */ via?: "number" | "web_home"; /** PHASE-0.153: the plan refused retries / old files this beat (evaluate reason) */ plan_closed?: string };
 const lastStats = new Map<number, SweepTenantStat>();
 /**
  * [2026-10-25 04:38 PM Johnny Chu - Chu Hoàng Anh] old files share the read-at-save queue and its daily cap (ENTRY_META_DAILY_MAX per number and kind) with the files people send
@@ -142,7 +147,9 @@ export function resetEntryMetaSweepStatus(): void {
 }
 
 export type SweepDeps = {
-  accounts?: () => Promise<readonly Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent">[]>;
+  accounts?: () => Promise<readonly (Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent"> & { enabled?: boolean })[]>;
+  /** [2026-12-07 10:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q3 — is the key's plan open (evaluate)? '' = open, else the reason. Closed ⇒ no failed retries / old files this beat (a person's pending rows still go: the job writes why). An injected `call` (tests) ⇒ open unless given. */
+  planClosed?: (tenantId: number) => Promise<string>;
   call?: BrainCall;
   queue?: (scope: SiteToolScope, it: ReceiptItem, who: { accountId: string; threadId: string }, rereadAt: string) => PushOutcome;
   backfill?: () => number;
@@ -153,15 +160,18 @@ export type SweepDeps = {
 
 /** One sweep over every site this cell serves (one owner-agent number per tenant). Returns how many rows were queued. Never throws. */
 export async function sweepEntryMeta(deps: SweepDeps = {}): Promise<number> {
-  const accounts = await (deps.accounts ?? listEnabledAccounts)().catch(() => []);
+  const accounts = (await (deps.accounts ?? listKhoAccounts)().catch(() => [])) as readonly KhoAccount[];
   const queue = deps.queue ?? bizcityQueueSweepItem;
+  const planClosed = deps.planClosed ?? (deps.call ? async () => "" : async (t: number) => { const q = await evaluate(t).catch(() => null); return !q || q.ok ? "" : q.reason; });
   const perSweep = (deps.backfill ?? entryMetaBackfillPerSweep)();
   const seenTenant = new Set<number>();
   const clock = deps.now ?? Date.now;
   let queued = 0;
-  for (const acc of accounts) {
-    const hash = acc.ownerAgent?.principal?.userHash;
-    if (!hash || !(acc.ownerUserId ?? "").trim() || seenTenant.has(acc.tenantId)) continue;
+  // PHASE-0.153 S153-Q2 — numbers as before (one per tenant); a tenant with no ready number goes through its web home (site owner's Kho only)
+  for (const p of khoPrincipalsOf(accounts)) {
+    const acc = { id: p.accountId, tenantId: p.tenantId };
+    const hash = p.principalHash;
+    if (seenTenant.has(acc.tenantId)) continue;
     seenTenant.add(acc.tenantId);
     const t0 = clock();
     if ((tenantPauseUntil.get(acc.tenantId) ?? 0) > t0) continue; // HOTFIX-SWEEP-LOAD (3): the site was too slow a moment ago
@@ -172,15 +182,21 @@ export async function sweepEntryMeta(deps: SweepDeps = {}): Promise<number> {
     const who = { accountId: acc.id, threadId: "vault-sweep" };
     const bfKey = `${acc.tenantId}|${dayKey(Date.now())}`;
     const left = backfillLeft((deps.dailyMax ?? entryMetaDailyMax)(), backfillToday.get(bfKey) ?? 0);
-    const bfLimit = Math.min(perSweep, left);
+    // PHASE-0.153 (doc 23 §10) — the web home never back-reads OLD never-read files on its own (a site that only tried the plugin would pay for it): pending + failed only
+    const budget = Math.min(perSweep, left);
+    // PHASE-0.153 S153-Q3 — a closed plan (expired key, budget used up) ⇒ no retries / old files this beat (each would only write the same refusal again)
+    const closed = slowDue ? await planClosed(acc.tenantId).catch(() => "") : "";
+    const failedLimit = closed ? 0 : Math.min(SWEEP_FAILED_LIMIT, budget);
+    const bfLimit = closed || p.via === "web_home" ? 0 : budget;
     // a mode that is not due keeps the total it showed last time (the dashboard still reads the backlog)
     const prev = lastStats.get(acc.tenantId);
-    const stat: SweepTenantStat = { tenant_id: acc.tenantId, at: new Date(t0).toISOString(), pending_total: pendingDue ? null : (prev?.pending_total ?? null), none_total: slowDue ? null : (prev?.none_total ?? null), failed_total: slowDue ? null : (prev?.failed_total ?? null), queued: 0, outcomes: {}, backfill_per_sweep: perSweep, backfill_left_today: left };
+    const stat: SweepTenantStat = { tenant_id: acc.tenantId, at: new Date(t0).toISOString(), pending_total: pendingDue ? null : (prev?.pending_total ?? null), none_total: slowDue ? null : (prev?.none_total ?? null), failed_total: slowDue ? null : (prev?.failed_total ?? null), queued: 0, outcomes: {}, backfill_per_sweep: perSweep, backfill_left_today: left, via: p.via, ...(closed ? { plan_closed: closed } : {}) };
     lastStats.set(acc.tenantId, stat);
     // order = priority: a person waiting (pending) ⇒ failed retries ⇒ old never-read files; failed + old share the backfill budget (the reserve stays for today's uploads)
     const modes: { mode: "pending" | "none" | "failed"; limit: number }[] = [
       ...(pendingDue ? [{ mode: "pending" as const, limit: SWEEP_PENDING_LIMIT }] : []),
-      ...(slowDue && bfLimit > 0 ? [{ mode: "failed" as const, limit: Math.min(SWEEP_FAILED_LIMIT, bfLimit) }, { mode: "none" as const, limit: bfLimit }] : []),
+      ...(slowDue && failedLimit > 0 ? [{ mode: "failed" as const, limit: failedLimit }] : []),
+      ...(slowDue && bfLimit > 0 ? [{ mode: "none" as const, limit: bfLimit }] : []),
     ];
     let siteSlow = false;
     const slowSeen: (number | null)[] = [];
