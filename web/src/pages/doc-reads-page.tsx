@@ -5,7 +5,7 @@
 // KHÔNG hiện chữ đã đọc (riêng tư của tenant) — chỉ số đếm và mã. Light-only, token brand-* như trang Sổ cái token.
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { BOOK_LABEL, DOC_TYPE_LABEL, docReadsApi, MEDIA_LABEL, METHOD_LABEL, shiftDay, STATUS_LABEL, todayVn, type DocReadItem, type DocReadsDaily, type EntryMetaStatus } from "../doc-reads-api";
+import { BOOK_LABEL, DOC_TYPE_LABEL, docReadsApi, MEDIA_LABEL, METHOD_LABEL, shiftDay, STATUS_LABEL, todayVn, type DocReadItem, type DocReadsDaily, type EntryMetaStatus, type EntryMetaTenantStat, readerStatusText } from "../doc-reads-api";
 import { PageHeader } from "../layout/page-header";
 import { SiteCrawlCard } from "./site-crawl-card"; // [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW
 import { fmtNum, useUrlFilters } from "../shared/client-tree";
@@ -246,6 +246,9 @@ export function DocReadsPage() {
         <Tile label="Hàng đợi còn" value={status0 ? fmtNum(queueLeft) : "—"} sub="tệp chờ đọc lại (lượt quét gần nhất)" />
       </div>
 
+      {/* [2026-12-07 10:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q7 — one tenant chosen: is its Kho reached, is its plan open, when did the site last say "a file came in" */}
+      {tenant && status0 && <ReaderStatusLine stat={status0.tenants.find((x) => String(x.tenant_id) === tenant) ?? null} everyMin={status0.sweep_every_min} />}
+
       {/* [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW — website jobs the cell sees (PHASE-0.153 Lane C) */}
       <SiteCrawlCard />
 
@@ -416,5 +419,16 @@ export function DocReadsPage() {
 
       {picked && <SidePanel row={picked} onClose={() => setPicked(null)} />}
     </div>
+  );
+}
+
+// [2026-12-07 10:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q7 (owner 07/12: "không có trạng thái nào để theo dõi việc đã đẩy thành công về zalo-hub để chạy ocr") — the reader's view of one tenant, in words. Codes stay visible (R-ERR).
+function ReaderStatusLine({ stat, everyMin }: { stat: EntryMetaTenantStat | null; everyMin: number }) {
+  const r = readerStatusText(stat, everyMin);
+  const cls = r.tone === "bad" ? "border-red-200 bg-red-50 text-red-800" : r.tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-line bg-surface text-ink-soft";
+  return (
+    <p className={`mb-4 rounded-lg border px-3 py-2 text-[13px] ${cls}`} data-reader-status={r.tone}>
+      <b>Máy đọc:</b> {r.text}
+    </p>
   );
 }

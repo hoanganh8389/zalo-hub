@@ -290,3 +290,31 @@ describe("memory follows the person (S90-W3, R-CID-9)", () => {
     store.resetSnapshotCache();
   });
 });
+
+// [2026-12-07 10:57 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q7 — a file entered the Kho: the site nudges, the cell sweeps that tenant now and says what it will do
+describe("PUT /wp/web-home {kho_nudge} (S153-Q7)", () => {
+  it("không owner_agent, không kho_nudge ⇒ 400", async () => {
+    const r = await put({ channel_ref: SITE });
+    assert.equal(r.status, 400);
+  });
+
+  it("chỉ kho_nudge ⇒ 200, khối chủ giữ nguyên, trả trạng thái máy đọc", async () => {
+    const r0 = await put({ channel_ref: SITE, owner_agent: webBlock() });
+    assert.equal(r0.status, 200);
+    const r = await put({ channel_ref: SITE, kho_nudge: true });
+    assert.equal(r.status, 200);
+    const b = (await json(r)) as Json;
+    assert.equal(b.ok, true);
+    assert.equal(b.kho.sweep, "not_running"); // the test cell runs no sweep: the nudge is remembered only
+    assert.equal(b.kho.plan, "snapshot_missing"); // no plan pushed by the Hub for this key
+    assert.equal(b.kho.owner, true); // the block of the first PUT is still there
+  });
+
+  it("owner_agent + kho_nudge ⇒ cập nhật khối và trả kho", async () => {
+    const r = await put({ channel_ref: SITE, owner_agent: webBlock(), kho_nudge: true });
+    assert.equal(r.status, 200);
+    const b = (await json(r)) as Json;
+    assert.equal(b.enabled, true);
+    assert.equal(typeof b.kho.sweep, "string");
+  });
+});
