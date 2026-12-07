@@ -3,6 +3,8 @@
 <!-- [2026-10-11 Johnny Chu - Chu Hoàng Anh] PHASE-0.101 — runbook harness. Tài liệu KỸ THUẬT của cell (R-BCB-11 ⇒ ở zalo-hub/docs/).
      Bí mật và đường dẫn thật KHÔNG để ở đây: chúng nằm trong runbook .local của VPS. File này chỉ có khuôn + lệnh mẫu. -->
 
+> **VPS production hiện là aaPanel** (từ 2026-12-04): đường dẫn `/www/wwwroot/…`, không còn `/home/vibeyeuc/…` / cPanel. Bảng đường dẫn: `CLAUDE.md` › "VPS production". <!-- [2026-12-08 12:40 AM Johnny Chu - Chu Hoàng Anh] OPS-VPS-AAPANEL -->
+>
 > **Có bản cụ thể (đường dẫn/user/IP thật của VPS, cấm commit):** `bizcity-twin-ai/.github/instructions/openclaw-harness-vps-deployment.local.instructions.md`. File đó theo đúng khuôn đã chứng minh với `9router-vps-deployment.local.instructions.md` + `docker-services-vps-runbook.local.instructions.md` (pull-image cho harness, build-từ-source cho phần cell, `umount` virtfs khi `overlay2 busy` — **không reboot trước**). File này (public) chỉ giữ lệnh mẫu với placeholder.
 >
 > **Viết cho:** người vận hành (ops) đã quen deploy zalo-agent + 9Router, nay thêm harness.

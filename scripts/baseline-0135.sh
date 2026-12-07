@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # [2026-10-25 11:20 AM Johnny Chu - Chu Hoàng Anh] PHASE-0.135 T-0 (doc 40) — ĐƯỜNG CƠ SỞ trước khi đổi hành vi: MỘT lệnh, CHỈ ĐỌC (SELECT), in các chỉ số của tuyên ngôn từ dữ liệu đã có.
 #
-#   bash /home/vibeyeuc/zalo-hub/scripts/baseline-0135.sh            # 7 ngày, mọi số
-#   bash /home/vibeyeuc/zalo-hub/scripts/baseline-0135.sh 3           # 3 ngày
-#   bash /home/vibeyeuc/zalo-hub/scripts/baseline-0135.sh 7 100006    # chỉ một số Zalo (account_id)
+#   bash /www/wwwroot/zalo-hub/scripts/baseline-0135.sh            # 7 ngày, mọi số
+#   bash /www/wwwroot/zalo-hub/scripts/baseline-0135.sh 3           # 3 ngày
+#   bash /www/wwwroot/zalo-hub/scripts/baseline-0135.sh 7 100006    # chỉ một số Zalo (account_id)
 #
 # Đọc: agent_turns (input_tokens · steps · source · meta.door · meta.turn_context) và assistant_jobs (status · failure_code · plan: mode của bước).
 # Không ghi gì, không gọi model, không gọi site. DB: trong container (đọc /config/.env như app; STORE_DRIVER=mysql ⇒ mysql2, khác ⇒ node:sqlite /data) — cùng cách trace-cell.sh.
@@ -11,7 +11,7 @@
 set -u
 DAYS="${1:-7}"
 ACC="${2:-}"
-cd /home/vibeyeuc/zalo-hub 2>/dev/null || { echo "khong co /home/vibeyeuc/zalo-hub"; exit 1; }
+cd /www/wwwroot/zalo-hub 2>/dev/null || { echo "khong co /www/wwwroot/zalo-hub"; exit 1; }
 C=zalo-hub
 JS=/tmp/bizcity-baseline-0135.js
 cat > "$JS" <<'JS'

@@ -3,19 +3,19 @@
 # =============================================================================
 # Cập nhật Cell trên máy chủ: lấy code mới (git) → sao lưu CSDL → dựng image + thay container (swap-cell-image.sh) → kiểm tra.
 #
-#   bash /home/vibeyeuc/zalo-hub/scripts/cap-nhat.sh              # cập nhật đầy đủ
-#   bash /home/vibeyeuc/zalo-hub/scripts/cap-nhat.sh --dry-run    # chỉ xem sẽ đổi gì, không đổi gì
-#   bash /home/vibeyeuc/zalo-hub/scripts/cap-nhat.sh --chi-lay-ma # chỉ lấy code (git), không sao lưu / dựng / thay container
-#   bash /home/vibeyeuc/zalo-hub/scripts/cap-nhat.sh --rollback   # đưa container về image :prev (bản chạy ngay trước đó)
+#   bash /www/wwwroot/zalo-hub/scripts/cap-nhat.sh              # cập nhật đầy đủ
+#   bash /www/wwwroot/zalo-hub/scripts/cap-nhat.sh --dry-run    # chỉ xem sẽ đổi gì, không đổi gì
+#   bash /www/wwwroot/zalo-hub/scripts/cap-nhat.sh --chi-lay-ma # chỉ lấy code (git), không sao lưu / dựng / thay container
+#   bash /www/wwwroot/zalo-hub/scripts/cap-nhat.sh --rollback   # đưa container về image :prev (bản chạy ngay trước đó)
 #
 # NGUỒN CHÂN LÝ = GitHub (main). Quy trình: sửa trên nhánh → PR → chủ duyệt + merge → chạy script này trên VPS. Không rải file bằng tarball nữa.
 #
 # Tuỳ chọn thêm:  --backup (BẬT sao lưu CSDL; mặc định BỎ QUA vì MySQL ở máy khác)   --yes (không hỏi lại ở lần chuyển sang git đầu tiên)   --force (dựng lại dù code không đổi)
 # Biến môi trường (tuỳ chọn):
-#   ZALO_HUB_DIR      thư mục Cell                 (mặc định /home/vibeyeuc/zalo-hub)
+#   ZALO_HUB_DIR      thư mục Cell                 (mặc định /www/wwwroot/zalo-hub)
 #   ZALO_HUB_REMOTE   địa chỉ repo                 (mặc định git@github.com:hoanganh8389/zalo-hub.git — repo private, cần Deploy Key)
 #   ZALO_HUB_BRANCH   nhánh                        (mặc định main)
-#   BACKUP_DIR        nơi lưu sao lưu              (mặc định /home/vibeyeuc/backups)
+#   BACKUP_DIR        nơi lưu sao lưu              (mặc định /www/backup/zalo-hub)
 #   BACKUP_MYSQL_HOST máy MySQL khi sao lưu từ host (mặc định lấy MYSQL_HOST trong env/.env)
 #
 # LẦN ĐẦU, thư mục chưa phải kho git (code từng được tải lên bằng tarball): script tự nén bản code cũ vào BACKUP_DIR, nối thư mục
@@ -26,10 +26,11 @@
 # =============================================================================
 set -euo pipefail
 
-DIR="${ZALO_HUB_DIR:-/home/vibeyeuc/zalo-hub}"
+# [2026-12-08 12:40 AM Johnny Chu - Chu Hoàng Anh] OPS-VPS-AAPANEL — mac dinh theo VPS aaPanel (truoc: /home/vibeyeuc/zalo-hub, /home/vibeyeuc/backups)
+DIR="${ZALO_HUB_DIR:-/www/wwwroot/zalo-hub}"
 REMOTE="${ZALO_HUB_REMOTE:-git@github.com:hoanganh8389/zalo-hub.git}"
 BRANCH="${ZALO_HUB_BRANCH:-main}"
-BACKUP_DIR="${BACKUP_DIR:-/home/vibeyeuc/backups}"
+BACKUP_DIR="${BACKUP_DIR:-/www/backup/zalo-hub}"
 
 DRY=0; GIT_ONLY=0; ROLLBACK=0; SKIP_BACKUP=1; ASSUME_YES=0; FORCE=0
 for a in "$@"; do
