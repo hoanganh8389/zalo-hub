@@ -9,7 +9,7 @@
 //   2. Upload `deploy-manifest.json` CÙNG LÚC với source lên VPS (cùng bước tar/scp/FileZilla,
 //      không phải một bước riêng dễ quên).
 //   3. Trên VPS, TRƯỚC khi build (`docker compose build`):
-//        cd /home/vibeyeuc/zalo-hub && corepack pnpm deploy:manifest:check
+//        cd /www/wwwroot/zalo-hub && corepack pnpm deploy:manifest:check
 //      Phải thấy "0 MISMATCH · 0 MISSING" trước khi build tiếp. MISMATCH/MISSING ⇒ upload lại
 //      đúng file đó rồi chạy lại bước 3; EXTRA chỉ là thông tin (file mới trên VPS chưa có trong
 //      manifest - không chặn build).

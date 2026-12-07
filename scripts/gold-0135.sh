@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # [2026-10-25 12:54 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.135 T-1…T-5 (doc 40) — CHẤM CA VÀNG T-GOLD-2…6 trên lượt THẬT: Boss nhắn câu của ca trên Zalo, rồi chạy MỘT lệnh, CHỈ ĐỌC.
 #
-#   bash /home/vibeyeuc/zalo-hub/scripts/gold-0135.sh T-GOLD-2            # yêu cầu mới nhất trong 20 phút, mọi số
-#   bash /home/vibeyeuc/zalo-hub/scripts/gold-0135.sh T-GOLD-6 30 100006  # 30 phút, chỉ số Zalo 100006
+#   bash /www/wwwroot/zalo-hub/scripts/gold-0135.sh T-GOLD-2            # yêu cầu mới nhất trong 20 phút, mọi số
+#   bash /www/wwwroot/zalo-hub/scripts/gold-0135.sh T-GOLD-6 30 100006  # 30 phút, chỉ số Zalo 100006
 #
 # Câu mẫu của ca (doc 40 §T):
 #   T-GOLD-2 "soạn cho anh cái hợp đồng thuê nhà"           ⇒ 0 job · cổng việc nền đóng · không hỏi trước · có create_word_document
@@ -19,7 +19,7 @@ CASE="${1:-}"
 MIN="${2:-20}"
 ACC="${3:-}"
 case "$CASE" in T-GOLD-2|T-GOLD-3|T-GOLD-4|T-GOLD-5|T-GOLD-6) ;; *) echo "dùng: gold-0135.sh T-GOLD-2|3|4|5|6 [phút=20] [account_id]"; exit 2 ;; esac
-cd /home/vibeyeuc/zalo-hub 2>/dev/null || { echo "khong co /home/vibeyeuc/zalo-hub"; exit 1; }
+cd /www/wwwroot/zalo-hub 2>/dev/null || { echo "khong co /www/wwwroot/zalo-hub"; exit 1; }
 C=zalo-hub
 JS=/tmp/bizcity-gold-0135.js
 cat > "$JS" <<'JS'

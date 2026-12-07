@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # swap-cell-image.sh - MOT LENH: build image moi + bang chung + thay container zalo-hub.
 #
-# Mac dinh = BUILD + THAY (sau khi da upload ma nguon len /home/vibeyeuc/zalo-hub). Khi image :local DA build roi (vi du sau
+# Mac dinh = BUILD + THAY (sau khi da upload ma nguon len /www/wwwroot/zalo-hub). Khi image :local DA build roi (vi du sau
 # reboot: Docker tu bat lai container CU chay image CU, image moi van con) thi dung --no-build. Khuon da chung minh
 # (docker-services-vps-runbook, muc 3): doi Docker -> kiem .env -> moc lui + build -> bang chung trong image -> dung + cho ->
 # go (busy => umount ban sao virtfs) -> up --no-build -> kiem suc khoe -> doi chieu image dang chay voi zalo-hub:local.
 # Build that bai hoac bang chung khong dat => DUNG truoc khi dung container cu.
 #
 # Cach dung (chay bang root, tu bat ky thu muc nao):
-#   bash /home/vibeyeuc/zalo-hub/scripts/swap-cell-image.sh              # build + thay (mac dinh)
-#   bash /home/vibeyeuc/zalo-hub/scripts/swap-cell-image.sh --no-build   # chi thay (image :local da build, vd sau reboot)
-#   bash /home/vibeyeuc/zalo-hub/scripts/swap-cell-image.sh --dry-run    # chi kiem, khong build, khong dung gi
-#   bash /home/vibeyeuc/zalo-hub/scripts/swap-cell-image.sh --rollback   # dua zalo-hub:prev thanh :local roi thay
+#   bash /www/wwwroot/zalo-hub/scripts/swap-cell-image.sh              # build + thay (mac dinh)
+#   bash /www/wwwroot/zalo-hub/scripts/swap-cell-image.sh --no-build   # chi thay (image :local da build, vd sau reboot)
+#   bash /www/wwwroot/zalo-hub/scripts/swap-cell-image.sh --dry-run    # chi kiem, khong build, khong dung gi
+#   bash /www/wwwroot/zalo-hub/scripts/swap-cell-image.sh --rollback   # dua zalo-hub:prev thanh :local roi thay
 # Bien moi truong (tuy chon):
-#   ZALO_HUB_DIR       thu muc cell                       (mac dinh /home/vibeyeuc/zalo-hub)
-#   ZALO_HUB_USER      user cPanel co virtfs              (mac dinh vibeyeuc)
+#   ZALO_HUB_DIR       thu muc cell                       (mac dinh /www/wwwroot/zalo-hub)
+#   ZALO_HUB_USER      user cPanel co virtfs              (mac dinh vibeyeuc; chi dung tren may cPanel cu)
 #   PROOF_FILE         file trong image de lam bang chung (mac dinh dist/src/agent/tools/schedule-task-tool-schema.js)
 #   PROOF_SYMBOL       ten ham/chuoi moi cua dot nay      (mac dinh keepExtras; dat rong de bo qua buoc nay)
 #   SKIP_MANIFEST=1    bo qua kiem manifest
@@ -26,7 +26,7 @@
 
 set -uo pipefail
 
-DIR="${ZALO_HUB_DIR:-/home/vibeyeuc/zalo-hub}"
+DIR="${ZALO_HUB_DIR:-/www/wwwroot/zalo-hub}"
 USER_NAME="${ZALO_HUB_USER:-vibeyeuc}"
 PROJECT="zalo-hub"
 SERVICE="zalo-hub"
@@ -60,6 +60,7 @@ cell_cids() {
   docker ps -aq --filter "label=com.docker.compose.project=${PROJECT}" --filter "label=com.docker.compose.service=${SERVICE}"
 }
 # go MOT container; overlay2 busy => umount DUNG ban sao virtfs cua no (khong -l), roi go lai
+# [2026-12-08 12:40 AM Johnny Chu - Chu Hoàng Anh] OPS-VPS-AAPANEL — VPS aaPanel (tu 2026-12-04) khong co virtfs: nhanh umount duoi day chi con cho may cPanel cu; tren aaPanel docker rm thuong la du
 remove_cell_container() {
   local C="$1"
   if docker rm -f "$C" >/dev/null 2>&1; then echo "Da go ${C:0:12}."; return 0; fi

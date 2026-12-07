@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # [2026-10-25 07:43 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.137 — BẰNG CHỨNG cho lỗi "Model không trả lời khi đọc tài liệu" (summary_empty): MỘT lệnh, CHỈ ĐỌC, không đoán.
 #
-#   bash /home/vibeyeuc/zalo-hub/scripts/entry-meta-evidence.sh          # 180 phút gần nhất
-#   bash /home/vibeyeuc/zalo-hub/scripts/entry-meta-evidence.sh 600
+#   bash /www/wwwroot/zalo-hub/scripts/entry-meta-evidence.sh          # 180 phút gần nhất
+#   bash /www/wwwroot/zalo-hub/scripts/entry-meta-evidence.sh 600
 #
 # Trả lời ba câu bằng DỮ LIỆU CÓ SẴN (không cần bản cell mới):
 #   A. Log "Đọc lúc lưu: không xong" — mã lỗi từng tệp (summary_empty · no_text · image_download_failed · …), đếm theo mã.
@@ -13,7 +13,7 @@
 # Không ghi gì, không gọi model, không gọi site.
 set -u
 MIN="${1:-180}"
-cd /home/vibeyeuc/zalo-hub 2>/dev/null || { echo "khong co /home/vibeyeuc/zalo-hub"; exit 1; }
+cd /www/wwwroot/zalo-hub 2>/dev/null || { echo "khong co /www/wwwroot/zalo-hub"; exit 1; }
 C=zalo-hub
 echo "== A. LOG đọc tệp (${MIN} phút) =="
 docker logs --since "${MIN}m" "$C" 2>&1 | grep -E 'Đọc lúc lưu|Đọc tài liệu: |entry-meta|Quét đọc lại' | cut -c1-420 | tail -40

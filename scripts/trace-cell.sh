@@ -3,16 +3,16 @@
 # [2026-10-20 Johnny Chu - Chu Hoàng Anh] PHASE-0.125 — trace một lượt / một việc nền của cell bằng MỘT lệnh: in rõ IMAGE + BẢNG DB + LOG.
 # Luật trace (chủ 2026-10-20): mỗi lần đọc cell phải thấy CẢ log lẫn bảng DB, không đoán từ một phía.
 #
-#   bash /home/vibeyeuc/zalo-hub/scripts/trace-cell.sh                 # việc nền mới nhất, log 60 phút
-#   bash /home/vibeyeuc/zalo-hub/scripts/trace-cell.sh job_xxx 120     # một job, log 120 phút
-#   bash /home/vibeyeuc/zalo-hub/scripts/trace-cell.sh turn 13195      # một lượt chat (turnId), log 180 phút
-#   bash /home/vibeyeuc/zalo-hub/scripts/trace-cell.sh sql "SELECT …"  # một câu SQL bất kỳ (chỉ đọc) qua kết nối của container
-#   bash /home/vibeyeuc/zalo-hub/scripts/trace-cell.sh inbox 100006 120 # hộp thư việc nền + mạch hội thoại của một số (PHASE-0.130 W6-8): việc treo, ghi chú bỏ quên, cổng / hộp thư / câu hỏi mở từng lượt
+#   bash /www/wwwroot/zalo-hub/scripts/trace-cell.sh                 # việc nền mới nhất, log 60 phút
+#   bash /www/wwwroot/zalo-hub/scripts/trace-cell.sh job_xxx 120     # một job, log 120 phút
+#   bash /www/wwwroot/zalo-hub/scripts/trace-cell.sh turn 13195      # một lượt chat (turnId), log 180 phút
+#   bash /www/wwwroot/zalo-hub/scripts/trace-cell.sh sql "SELECT …"  # một câu SQL bất kỳ (chỉ đọc) qua kết nối của container
+#   bash /www/wwwroot/zalo-hub/scripts/trace-cell.sh inbox 100006 120 # hộp thư việc nền + mạch hội thoại của một số (PHASE-0.130 W6-8): việc treo, ghi chú bỏ quên, cổng / hộp thư / câu hỏi mở từng lượt
 #
 # DB: chạy BÊN TRONG container (đọc /config/.env đúng như app; STORE_DRIVER=mysql ⇒ mysql2, khác ⇒ node:sqlite /data) — không dùng client
 # `mysql` ngoài VPS (ca 2026-10-20: Access denied dù cell vẫn chạy). Chỉ đọc: câu SQL không bắt đầu bằng SELECT/SHOW/DESCRIBE bị từ chối.
 set -u
-cd /home/vibeyeuc/zalo-hub || { echo "khong co /home/vibeyeuc/zalo-hub"; exit 1; }
+cd /www/wwwroot/zalo-hub || { echo "khong co /www/wwwroot/zalo-hub"; exit 1; }
 C=zalo-hub
 QJS=/tmp/bizcity-qc.js
 
@@ -62,7 +62,7 @@ if [ "$RUN" != "true" ]; then
   echo "--- tien trinh swap / build dang chay? ---"
   ps -eo pid,etime,cmd | grep -E 'swap-cell-image|docker (compose )?(build|up|stop)|buildkit' | grep -v grep || echo "(khong co)"
   echo
-  echo "CACH LEN LAI (mot dong): cd /home/vibeyeuc/zalo-hub && bash scripts/swap-cell-image.sh --no-build"
+  echo "CACH LEN LAI (mot dong): cd /www/wwwroot/zalo-hub && bash scripts/swap-cell-image.sh --no-build"
   echo "(khong co lenh swap/build nao dang chay thi moi chay; image :local da build san, script tu go container chet + up + kiem suc khoe)"
   [ "$MODE" = "sql" ] && echo "(bo qua SQL vi cell tat)"
   exit 3

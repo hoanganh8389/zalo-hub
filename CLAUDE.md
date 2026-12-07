@@ -179,6 +179,31 @@ Nằm ngoài project tại `<thư-mục-repo-tham-khảo>\`:
   - **Bẫy thứ 2: bật `autoPage: true` cho `addTable` làm pptxgenjs LEAK cơ chế reflow-theo-từ (dùng để ước lượng chiều cao trang) thẳng ra XML thật** - đo bằng cách dump XML trực tiếp: header "Cột A" (có khoảng trắng) bị tách thành 2 đoạn `<a:p>` RIÊNG trong CÙNG một ô ("Cột " + "A"), dù input chỉ là 1 chuỗi; text KHÔNG có khoảng trắng ("NoSpace") thì không bị tách - xác nhận lỗi xảy ra ở BẤT KỲ chuỗi có dấu cách nào khi `autoPage` bật, không riêng ký tự có dấu tiếng Việt. Sửa bằng cách bỏ hẳn `autoPage`/`autoPageRepeatHeader` - đổi lại bảng dài tự tràn ra ngoài slide trong PowerPoint thay vì tự tách trang, chấp nhận được vì `checkPresentationLimits`/`DOCUMENT_MAX_ROWS` đã chặn số dòng và slide vốn không phải khổ giấy A4 cố định như PDF/Word.
   - Slide `bullets`/`two_content` hỗ trợ marker `**đậm**` giữa dòng (cùng quy ước với `create_word_document`/`create_excel_file`) qua `boldRuns()` tự viết trong `render-pptx.ts` - KHÔNG dùng chung `parseTextRuns` của `docx-text-runs.ts` vì kiểu run của pptxgenjs (`PptxGenJSType.TextProps`) khác hẳn `TextRun` của thư viện `docx`, đúng nếp "không import chéo giữa domain" đã áp cho `tachDsKeyTts`/`groupIdCua`.
 
+## VPS production: aaPanel, từ 2026-12-04 <!-- [2026-12-08 12:40 AM Johnny Chu - Chu Hoàng Anh] OPS-VPS-AAPANEL — VPS cPanel cũ đã hỏng; mọi đường dẫn /home/vibeyeuc/… cũ nay là /www/wwwroot/… -->
+
+VPS cPanel cũ (user `vibeyeuc`, `/home/vibeyeuc/…`) **đã hỏng và bị thay** bằng VPS aaPanel (hostname `interdata`, SSH `root@157.10.53.169`). Tài liệu, chat, phiên cũ còn ghi `/home/vibeyeuc/…`, `cPanel`, `virtfs`, `jailshell`, Apache `userdata` là **lỗi thời**. Đổi `/home/vibeyeuc/X` thành `/www/wwwroot/X`.
+
+| Thứ | Đường dẫn / cách chạy |
+|---|---|
+| Cell zalo-hub | `/www/wwwroot/zalo-hub` (Docker compose, image `zalo-hub:local`, host network, cổng 3900/3901/3903). Env ở `/www/wwwroot/zalo-hub/env/.env` (chủ `1000:1000`, quyền `600`); phiên Zalo nằm ở volume `zalo-hub_zalo_hub_data` (KHÔNG nằm trong thư mục mã) |
+| 9router | `/www/wwwroot/9router` (`docker-compose.yml`, image `decolua/9router`, dữ liệu bind `./data`, nghe `127.0.0.1:20128`) |
+| WordPress multisite (site + Hub `bizcity-llm-router` + `bizcity-twin-ai`) | `/www/wwwroot/huongnguyen.vibeyeu.com.vn/wp-content/plugins/…`; sau khi scp bằng root: `chown www:www <tệp>` |
+| Web server | **OpenLiteSpeed** (đọc `.htaccess`, giữ cổng 80/443 và 8088 cho WebAdmin). **Không** cài nginx/Apache. Không còn virtfs ⇒ lỗi `overlay2 … busy` kiểu cPanel không còn |
+| Sao lưu của script | `/www/backup/zalo-hub` (biến `BACKUP_DIR`) |
+| MySQL dữ liệu cell | máy từ xa (không nằm trên VPS này) |
+
+**Đưa mã cell lên:** nguồn chân lý là GitHub `main` (PR → chủ duyệt → merge), rồi trên VPS:
+
+```bash
+bash /www/wwwroot/zalo-hub/scripts/cap-nhat.sh --dry-run   # xem sẽ đổi gì
+bash /www/wwwroot/zalo-hub/scripts/cap-nhat.sh             # lấy main (git) → dựng image → thay container (swap-cell-image.sh) → kiểm
+bash /www/wwwroot/zalo-hub/scripts/cap-nhat.sh --rollback  # về image :prev
+```
+
+Lần đầu trên máy mới, thư mục chưa là kho git: script tự nén bản cũ vào `/www/backup/zalo-hub` rồi nối kho (cần Deploy Key). Tarball (`git archive … origin/main` + scp vào `/www/wwwroot/`) chỉ là đường dự phòng khi VPS chưa kéo được git.
+
+Không chạy hai cell cùng lúc (trùng phiên Zalo). Không `pnpm dev` / `pnpm start` ở máy local khi cell production đang chạy.
+
 ## Lệnh hay dùng
 
 ```bash
