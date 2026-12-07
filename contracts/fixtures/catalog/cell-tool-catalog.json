@@ -17,7 +17,8 @@
       { "key": "memory", "label": "Ghi nhớ & lịch" },
       { "key": "read", "label": "Đọc cơ bản" },
       { "key": "owner_agent", "label": "Agent của chủ" },
-      { "key": "mcp", "label": "Tool của website (MCP)" }
+      { "key": "mcp", "label": "Tool của website (MCP)" },
+      { "key": "kho", "label": "Đọc tệp vào Kho" }
     ],
     "tools": [
       { "key": "create_image", "label": "Tạo ảnh", "group": "media", "capability": "create_image", "metered": true, "unit": "image", "provider_ready": true, "limits": { "files_per_hour": 10 }, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
@@ -30,10 +31,11 @@
       { "key": "save_memory", "label": "Ghi nhớ", "group": "memory", "capability": "memory_schedule", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
       { "key": "get_datetime", "label": "Xem ngày giờ", "group": "read", "capability": "basic_read", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff", "customer"], "modes": null, "platform": null, "source": "cell" },
       { "key": "biz_sales", "label": "Doanh số", "group": "owner_agent", "capability": "owner_agent.sales", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff"], "modes": ["sales"], "platform": null, "source": "cell" },
-      { "key": "mcp_site", "label": "Tool của website (MCP) - cả nhóm", "group": "mcp", "capability": "mcp_site", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff"], "modes": null, "platform": null, "source": "site_mcp" }
+      { "key": "mcp_site", "label": "Tool của website (MCP) - cả nhóm", "group": "mcp", "capability": "mcp_site", "metered": false, "unit": null, "provider_ready": true, "limits": {}, "roles": ["owner", "staff"], "modes": null, "platform": null, "source": "site_mcp" },
+      { "key": "kho_read_document", "label": "Đọc tài liệu tải lên (PDF, Word, Excel, bản scan)", "group": "kho", "capability": "kho_read_document", "metered": true, "unit": "item", "provider_ready": true, "limits": {}, "roles": ["owner", "staff"], "modes": null, "platform": null, "source": "cell" }
     ]
   },
-  "capability_vocabulary": ["llm", "read_image", "stt", "create_voice", "create_image", "create_music", "create_video", "web_search", "search_free", "scrape_social_data", "create_file", "zalo_action", "group_admin", "poll", "memory_schedule", "basic_read", "mcp_site"],
+  "capability_vocabulary": ["llm", "read_image", "stt", "create_voice", "create_image", "create_music", "create_video", "web_search", "search_free", "scrape_social_data", "create_file", "zalo_action", "group_admin", "poll", "memory_schedule", "basic_read", "mcp_site", "kho_read_document"],
   "capability_prefixes": ["owner_agent."],
   "tool_keys": ["key", "label", "group", "capability", "metered", "unit", "provider_ready", "limits", "roles", "modes", "platform", "source"],
   "forbidden_anywhere": ["tenant", "key_id", "api_key", "secret", "token", "price", "plan", "per_day", "per_thread_day"],

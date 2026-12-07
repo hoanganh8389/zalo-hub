@@ -3,6 +3,6 @@
   "algorithm": "sha256",
   "normalization": "crlf-to-lf",
   "files": {
-    "cell-tool-catalog.json": "6390569190693654092d35249d1fac9e0851b97f280de7839b25fa9167c100e3"
+    "cell-tool-catalog.json": "e3a544f7e9477ffe8e82721c5457f6a85e16e4cae57d55512f329d5b4dba222f"
   }
 }

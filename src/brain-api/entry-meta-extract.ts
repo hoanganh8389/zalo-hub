@@ -27,6 +27,7 @@ import { autoFolderOf } from "./auto-folder.js"; // [2026-10-26 12:50 AM Johnny 
 import { get } from "./get.js";
 import { metaSet, vaultMaterialize } from "./meta.js";
 import type { BrainOpts } from "./types.js";
+import { meterRead, readPlanGate, type PlanGate, type PlanGateInput, type ReadKind } from "./entry-meta-plan.js"; // [2026-12-07 10:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q3
 import { bizcityReadDocument, bizcityReadImage, docReadText, finishRead, DOC_READ_AUTO_PAGES, type DocRead, type DocReadDeps, type DocReadOpts } from "../documents/doc-read.js";
 
 const log = createLogger("entry-meta");
@@ -74,6 +75,9 @@ export type ExtractDeps = {
   transcribe?: (job: EntryMetaJob, file: { data: Buffer; fileName: string; ext: string }) => Promise<RecordingTranscript>;
   /** seconds of a recording (tests inject); default = read from the file itself */
   recordingSeconds?: (data: Buffer, ext: string) => number;
+  /** [2026-12-07 10:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q3 — the plan gate (entry-meta-plan.ts) and the per-file meter; an injected `brain` (tests) ⇒ off unless given; null = off */
+  planGate?: ((i: PlanGateInput) => Promise<PlanGate>) | null;
+  meterRead?: ((i: { tenantId: number; accountId: string; threadId: string; ref: string; kind: ReadKind }) => Promise<void>) | null;
 };
 // [2026-10-24 06:25 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.133 S133-V3 — one model call per text document (with session 3f): the job answers what it read so a caller (auto-summary) can reuse it instead of a 2nd call.
 // `points` (≤ 5, ≤ 600 chars) ride ONLY in this result — never to journal.meta.set (entry-meta@1 is strict). Codes: already · not_file · no_text · vision_not_configured ·
@@ -219,7 +223,12 @@ async function runEntryMetaJobInner(job: EntryMetaJob, d: ExtractDeps): Promise<
   // [PHASE-0.140] one read-log row per pass (no text); filled along the way, written once at the end (not for "already" / not a file)
   const logRow: ReadLogRow = { tenantId: job.scope.keyId, accountId: job.who.accountId, threadId: job.who.threadId, channel: "zalo", journalRef: ref, subjectRef: ref, media: "text", contractVersion: "entry-meta@1.1", promptVersion: ENTRY_META_PROMPT_VERSION, attempt: 1 };
   let logIt = false;
+  let meterKind: ReadKind | null = null; // PHASE-0.153 S153-Q3: set once the plan gate passed; a done read counts one unit of read_image / read_document
   const settle = async (r: EntryMetaResult): Promise<EntryMetaResult> => {
+    if (r.status === "done" && meterKind) {
+      const m = d.meterRead !== undefined ? d.meterRead : d.brain ? null : meterRead;
+      if (m) await m({ tenantId: job.scope.keyId, accountId: job.who.accountId, threadId: job.who.threadId, ref, kind: meterKind }).catch(() => undefined);
+    }
     if (logIt && d.logRead !== null) {
       logRow.status = r.status === "done" ? (logRow.status === "partial" ? "partial" : "full") : r.status;
       if (r.status !== "done") logRow.reason = r.code ?? null;
@@ -331,6 +340,17 @@ async function runEntryMetaJobInner(job: EntryMetaJob, d: ExtractDeps): Promise<
     // A voice recording is no longer skipped: it is transcribed below (after the reread stamp is read).
     if (isVideoMime(mime) && !isRecordingFile(mime, fileName)) return fail("skipped", "video_not_read", "Video chưa được đọc thành chữ — bản gốc vẫn xem và tải được.", "Tải video về để xem; cần lời thoại thì gửi riêng tệp âm thanh.", "doc.read");
     if (isMediaMime(mime) && !isRecordingFile(mime, fileName)) return { status: "skipped", ref, code: "not_file" };
+    // [2026-12-07 10:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q3 — the key's plan decides BEFORE any download / model call (owner 07/12: Free inside its limits reads, expired / over the limit
+    // does not); a refusal is written as `failed plan_*` with the four fields, so the row says why and the sweep retries it when the plan reopens. A recording keeps its own STT gate.
+    if (!isRecordingFile(mime, fileName)) {
+      const kind: ReadKind = isImageMime(mime) || (!mime && /^(jpe?g|png|webp|gif|heic)$/.test(extOf(fileName))) ? "image" : "document";
+      const gate = d.planGate !== undefined ? d.planGate : d.brain ? null : readPlanGate;
+      if (gate) {
+        const g = await gate({ tenantId: job.scope.keyId, accountId: job.who.accountId, threadId: job.who.threadId, kind, now: now() });
+        if (!g.ok) return fail("failed", g.code, g.message, g.hint, "plan");
+      }
+      meterKind = kind;
+    }
     const runId = `em_${ref}_${now().getTime().toString(36)}`.slice(0, 64);
     logIt = true;
     logRow.mime = mime;

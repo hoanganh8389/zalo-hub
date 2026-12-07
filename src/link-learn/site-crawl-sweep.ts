@@ -8,7 +8,8 @@ import { callSiteTool, type SiteToolScope } from "../brain-core/mcp/site-tools.j
 import { interpretMcpResult } from "../agent/tools/mcp-result.js";
 import { callJournal } from "../brain-api/call.js";
 import { JOURNAL_TOOL, type BrainCall } from "../brain-api/types.js";
-import { listEnabledAccounts, type AccountConfig } from "../config/account-store.js";
+import type { AccountConfig } from "../config/account-store.js";
+import { khoPrincipalsOf, listKhoAccounts, unsweptTenantsOf, type KhoAccount } from "../brain-api/kho-principals.js"; // [2026-12-07 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q2 — a site without a Zalo number learns through its web home
 import { createLogger } from "../shared/logger.js";
 import { siteAckText } from "./link-intake.js";
 import { linkLearnOn } from "./link-learn-sweep.js";
@@ -23,7 +24,7 @@ export function siteCrawlOn(): boolean {
 }
 
 export type SiteSweepDeps = {
-  accounts?: () => Promise<readonly Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent">[]>;
+  accounts?: () => Promise<readonly (Pick<AccountConfig, "id" | "tenantId" | "ownerUserId" | "ownerAgent"> & { enabled?: boolean })[]>;
   call?: BrainCall;
   crawl?: CrawlDeps;
   step?: typeof stepSiteCrawl;
@@ -72,17 +73,15 @@ export async function sweepSiteCrawl(deps: SiteSweepDeps = {}): Promise<number> 
   let error: string | undefined;
   let nAcc = 0;
   try {
-    const accounts = await (deps.accounts ?? listEnabledAccounts)().catch(() => []);
+    const accounts = (await (deps.accounts ?? listKhoAccounts)().catch(() => [])) as readonly KhoAccount[];
     nAcc = accounts.length;
-    const seen = new Set<string>();
-    const ownedTenants = new Set(accounts.filter((a) => a.ownerAgent?.principal?.userHash && (a.ownerUserId ?? "").trim()).map((a) => a.tenantId));
-    for (const acc of accounts) {
-      const hash = acc.ownerAgent?.principal?.userHash;
-      const owner = (acc.ownerUserId ?? "").trim();
-      // [2026-11-23 11:18 AM Johnny Chu - Chu Hoàng Anh] HOTFIX-SITE-CRAWL-VIEW — a number without owner is listed (its tenant has no scanned Kho when none of its numbers has one)
-      if ((!hash || !owner) && !ownedTenants.has(acc.tenantId)) unowned.set(acc.tenantId, [...(unowned.get(acc.tenantId) ?? []), acc.id]);
-      if (!hash || !owner || seen.has(`${acc.tenantId}|${owner}`)) continue;
-      seen.add(`${acc.tenantId}|${owner}`);
+    // [2026-12-07 10:50 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q2 — numbers with an owner as before; a tenant with none goes through its web home (site owner's Kho). Still nothing ⇒ listed as unowned (HOTFIX-SITE-CRAWL-VIEW)
+    const principals = khoPrincipalsOf(accounts);
+    for (const [t, ids] of unsweptTenantsOf(accounts, principals)) unowned.set(t, ids);
+    for (const p of principals) {
+      const acc = { id: p.accountId, tenantId: p.tenantId };
+      const hash = p.principalHash;
+      const owner = p.ownerKey;
       const scope: SiteToolScope = { keyId: acc.tenantId, accountId: acc.id, principalHash: hash, turnId: `scs-${acc.tenantId}-${Date.now().toString(36)}` };
       const r = await callJournal(scope, "find", JOURNAL_TOOL.find, { kind: "common.link", meta_status: "pending", limit: 20 }, { readOnly: true, ...(deps.call ? { call: deps.call } : {}) }).catch(() => null);
       // [2026-11-22 07:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-C2 — a refused find and a found website job each leave one line (a silent beat could not be told from a beat that never ran)

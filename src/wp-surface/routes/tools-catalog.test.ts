@@ -60,13 +60,15 @@ describe("GET /wp/tools/catalog (cell-tool-catalog@1)", () => {
     assert.deepEqual(c.groups.map((g) => g.key), groupKeys);
   });
 
-  it("lists EVERY tool of TOOL_DEFINITIONS once + exactly one mcp_site row, each with exactly the fixture tool keys", async () => {
+  // [2026-12-07 11:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q6 — + one kho_read_document row (read-at-save of a saved document, not a model tool)
+  it("lists EVERY tool of TOOL_DEFINITIONS once + exactly one mcp_site row + one kho_read_document row, each with exactly the fixture tool keys", async () => {
     const { TOOL_DEFINITIONS } = await import("../../agent/tools/tool-catalog.js");
     const c = await get();
     const keys = c.tools.map((t) => t.key);
     assert.equal(new Set(keys).size, keys.length, "no duplicate row");
     for (const def of TOOL_DEFINITIONS) assert.ok(keys.includes(def.key), def.key);
-    assert.equal(c.tools.length, TOOL_DEFINITIONS.length + 1);
+    assert.equal(c.tools.length, TOOL_DEFINITIONS.length + 2);
+    assert.equal(c.tools.filter((t) => t.capability === "kho_read_document").length, 1);
     assert.equal(c.tools.filter((t) => t.capability === "mcp_site").length, 1);
     assert.equal(c.tools.find((t) => t.key === "mcp_site")?.source, "site_mcp");
     for (const t of c.tools) assert.deepEqual(Object.keys(t).sort(), [...fixture.tool_keys].sort(), t.key);

@@ -143,7 +143,8 @@ export function runCatalogSelfCheck(opts: CatalogSelfCheckOptions = {}): Catalog
       const mcp = tools.filter((t) => t.key === "mcp_site").length;
       const defs = new Set(TOOL_DEFINITIONS.map((d) => d.key));
       const missing = [...defs].filter((k) => !keys.includes(k));
-      const extra = keys.filter((k) => k !== "mcp_site" && !defs.has(k));
+      // [2026-12-07 11:05 PM Johnny Chu - Chu Hoàng Anh] PHASE-0.153 S153-Q6 — rows that are not model tools: mcp_site (the site's MCP group) and kho_read_document (read-at-save of a saved document)
+      const extra = keys.filter((k) => k !== "mcp_site" && k !== "kho_read_document" && !defs.has(k));
       const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
       const ok = mcp === 1 && missing.length === 0 && extra.length === 0 && dup.length === 0;
       return { ok, detail: ok ? `${defs.size} tools + mcp_site` : `mcp_site=${mcp} missing=${missing.slice(0, 6).join(",")} extra=${extra.slice(0, 6).join(",")} dup=${[...new Set(dup)].slice(0, 6).join(",")}` };
